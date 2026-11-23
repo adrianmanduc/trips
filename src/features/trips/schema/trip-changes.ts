@@ -23,6 +23,7 @@ import {
   text,
   timeZoneSchema,
   todoStatusSchema,
+  tripCountriesSchema,
   tripStatusSchema,
   visibilitySchema,
 } from "./trip-document";
@@ -228,6 +229,7 @@ export type TripChangeEntity = keyof typeof TRIP_CHANGE_ENTITIES;
 
 /** Trip-level fields. Dates change only through the date-range flow. */
 export const TRIP_FIELDS = {
+  countries: tripCountriesSchema,
   slug: z.string().min(1).max(TEXT_LIMITS.slug)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   status: tripStatusSchema,

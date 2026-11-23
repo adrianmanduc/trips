@@ -198,6 +198,7 @@ export const ENTITY_COLUMNS = {
 } as const satisfies EntityColumns;
 
 export const TRIP_COLUMNS = {
+  countries: "countries",
   slug: "slug",
   status: "status",
   summary: "summary",

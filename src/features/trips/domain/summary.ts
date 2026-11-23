@@ -4,6 +4,7 @@ import type { TripDocument } from "../schema/trip-document";
 export type TripDocumentSummary = {
   title: string,
   travelWindow: TripDocument["travelWindow"],
+  countries: TripDocument["countries"],
   days: number,
   undatedSections: number,
   items: number,
@@ -19,6 +20,7 @@ export type TripDocumentSummary = {
 export function summarizeTripDocument(document: TripDocument): TripDocumentSummary {
   return {
     accommodations: document.accommodations.length,
+    countries: document.countries,
     days: document.sections.filter((section) => section.date !== undefined).length,
     drivingPlans: document.drivingPlans.length,
     items: document.sections.reduce((total, section) => total + section.items.length, 0),

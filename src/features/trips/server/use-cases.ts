@@ -5,14 +5,16 @@ import { actorOf, permissionsOf } from "@/features/access/viewer";
 
 import { resolveTripDay } from "../domain/current-day";
 import { planDateRangeChange } from "../domain/date-range";
-import { eachDate } from "../domain/dates";
+import { daysBetween, eachDate } from "../domain/dates";
+import { localDateAt } from "../domain/local-time";
 import { parseTripDocument, parseTripDocumentValue } from "../domain/parse-trip-document";
 import { projectTrip } from "../domain/project-trip";
 import { remapTripIds } from "../domain/remap-ids";
 import { slugify } from "../domain/slug";
 import { summarizeTripDocument } from "../domain/summary";
+import { tripPhase } from "../domain/trip-list";
 import { validateTripDocument } from "../domain/validate-trip-document";
-import { sectionSchema, tripDocumentSchema } from "../schema/trip-document";
+import { TRIP_SCHEMA_VERSION, sectionSchema, tripDocumentSchema } from "../schema/trip-document";
 
 import { TripError } from "./errors";
 import { applyOperations } from "./persistence/apply-operations";
@@ -24,6 +26,7 @@ import { assertSnapshotConstraints } from "./persistence/snapshot-constraints";
 import type { TripChangeOperation, TripSnapshot } from "./persistence/trip-snapshot";
 import type { StoredTripSnapshot, TripsRepository } from "./repository";
 import type { NextTripWindow } from "../domain/date-range";
+import type { CreateTripRequest } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus, TripDocument, TripTravelWindow } from "../schema/trip-document";
 import type {
@@ -186,10 +189,36 @@ export function createTripService({
   }
 
   return {
+    /** The workspace's trips with where each sits in time; a trip in progress also gets today's day. */
     async listTrips(viewer: Viewer): Promise<TripListItem[]> {
       authorizeMember(viewer, "trip.view");
 
-      return repository.listTrips();
+      const at = now();
+      const rows = (await repository.listTrips()).map((row) => ({ ...row, phase: tripPhase(row, at) }));
+      const inProgress = rows.filter((row) => row.phase === "now");
+      // Only today's planned day matters, so read just those dates (each trip's own "today").
+      const days = await repository.listDaysOn(
+        inProgress.map((row) => ({ date: localDateAt(at, row.timeZone), tripId: row.id })),
+      );
+
+      return rows.map((row) => {
+        if (row.phase !== "now" || !row.startDate) {
+          return { ...row, today: null };
+        }
+
+        const todayDate = localDateAt(at, row.timeZone);
+        const day = days.find((candidate) => candidate.tripId === row.id && candidate.date === todayDate);
+
+        return {
+          ...row,
+          today: {
+            dayNumber: daysBetween(row.startDate, todayDate) + 1,
+            // Only a day planned for today; otherwise the shortcut opens Travel mode, which decides.
+            sectionId: day?.id ?? null,
+            title: day?.title ?? null,
+          },
+        };
+      });
     },
 
     getTrip,
@@ -219,7 +248,7 @@ export function createTripService({
 
     async createTrip(
       viewer: Viewer,
-      input: { title: string, timeZone?: string, travelWindow?: TripTravelWindow, operationKey: string },
+      input: CreateTripRequest,
       newDayTitle: NewDayTitle,
     ) {
       authorizeMember(viewer, "trip.create");
@@ -227,8 +256,9 @@ export function createTripService({
       const window = input.travelWindow;
       const dates = window && "startDate" in window ? window : null;
       const parsed = tripDocumentSchema.safeParse({
+        countries: input.countries,
         id: newId(),
-        schemaVersion: 1,
+        schemaVersion: TRIP_SCHEMA_VERSION,
         sections: [],
         slug: slugify(input.title),
         timeZone: input.timeZone,
@@ -262,7 +292,9 @@ export function createTripService({
 
       const result = parseTripDocument(text);
 
-      return result.ok ? { ok: true, summary: summarizeTripDocument(result.document) } : result;
+      return result.ok
+        ? { ok: true, summary: summarizeTripDocument(result.document), upgradedFrom: result.upgradedFrom }
+        : result;
     },
 
     /** Re-validates the file (the preview is never trusted) and creates a new trip with new ids. */
@@ -363,7 +395,7 @@ function assertValidWindow(next: NextTripWindow) {
 
   const issues = validateTripDocument(tripDocumentSchema.parse({
     id: "00000000-0000-4000-8000-000000000000",
-    schemaVersion: 1,
+    schemaVersion: TRIP_SCHEMA_VERSION,
     slug: "check",
     title: "check",
     travelWindow: next,

@@ -17,10 +17,11 @@ definition of done for every UI change.
 - Never store Tailwind class strings or arbitrary CSS as user-editable persisted
   data.
 - Dialogs use the shared `Dialog*` primitives in `src/components/ui/dialog.tsx`,
-  which own the look (rounded-xl popup, `p-6` header without divider, `px-6`
-  panel and footer, right-aligned footer buttons). Do not restyle the popup,
-  header, title or description per dialog; only set width (`max-w-md`) and
-  content layout. Use `DialogFooter variant="bare"` for form dialogs.
+  which own the look: a bottom sheet on phones (rounded top, grab handle,
+  safe-area padding, stacked full-width actions with the primary on top) and a
+  centred card from `sm`. Do not restyle the popup, header, title or
+  description per dialog; only set width (`sm:max-w-md`) and content layout.
+  In `DialogFooter`, put the secondary action first and the primary last.
 - Text areas and other free-text fields must wrap unbroken strings
   (`wrap-anywhere`, `min-w-0`) so long input never widens the container.
 - Preview components and tokens in development at `/dev/theme-playground`.
@@ -29,8 +30,9 @@ definition of done for every UI change.
 
 - Light and dark mode come from `next-themes` (`src/components/common/providers/theme-provider.tsx`):
   the `dark` class on `<html>`, defaulting to the system setting and stored per
-  browser. Use `ThemeToggle` (`src/components/common/theme-toggle.tsx`) rather
-  than toggling the class yourself. Every shell shows it.
+  browser. Use `ThemeMenu` (`src/components/common/theme-menu.tsx`, a dropdown
+  with Light, Dark and Match system) rather than toggling the class yourself.
+  Every shell shows it.
 - Neutrals follow the TRIPS kit: Paper `#F2F4F8` / Ink `#0B0C10`. `brand` is Sky
   Deep (light) / Sky (dark). Brand assets are described in `docs/brand/README.md`;
   render the logo with `Logo`, never an image of it.
@@ -39,9 +41,20 @@ definition of done for every UI change.
   `bg-priority-{must,flexible,optional,booked}` with `text-priority-*-foreground`,
   `bg-callout-{tip,idea,todo,alert}` with `border-callout-*-border`, and
   `border-timeline-spine` / `bg-timeline-dot` / `bg-timeline-meal`.
+- Every page ends with `SiteFooter` (the credit line); the shells include it.
 - Signed-in member pages render inside `MemberShell`
   (`src/components/layout/member-shell.tsx`), which owns the header (logo, page
   actions, theme switch). Feature controls come in through slots
-  (`actions`, `accountActions={<SignOutButton />}`), so the layout never
+  (`actions`, `accountActions={<SignOutButton />}`, and `mobileActions` for a
+  page's main actions in a bar at the bottom on phones), so the layout never
   imports a feature. Pages check membership first.
 - Animations use `motion-safe:` variants so reduced motion shows the final state.
+- Small controls get a 44px tap area on touch screens with the `touch-target`
+  utility (already on `Button` and `SegmentedControlItem`). Inputs and selects
+  use 16px text on phones (`text-base sm:text-sm`) so iOS never zooms in.
+- `Button` with `href` renders a real link; use it for navigation, never an
+  `onClick` that pushes a route.
+- Dates use `DateRangePicker` / `Calendar` (`src/components/ui/`), never a
+  native `type="date"` input, so they match the app in both themes. Values are
+  calendar dates (`YYYY-MM-DD`). Time zones use `TimeZonePicker`
+  (`src/components/common/`), searchable by city, region or GMT offset.

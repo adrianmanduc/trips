@@ -6,7 +6,7 @@ import { TripError } from "./errors";
 
 import type { TripChangeOperation, TripSnapshot } from "./persistence/trip-snapshot";
 import type { TodoStatus } from "../schema/trip-document";
-import type { TodoStatusResult, TripListItem } from "../types";
+import type { TodoStatusResult, TripListRow } from "../types";
 import type { Database, Json } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -131,16 +131,17 @@ export const TRIP_LIST_LIMIT = 200;
  */
 export function createTripsRepository(client: SupabaseClient<Database>, workspaceId: string) {
   return {
-    async listTrips(): Promise<TripListItem[]> {
+    async listTrips(): Promise<TripListRow[]> {
       const rows = unwrap(await client
         .from("trips")
-        .select("id, slug, title, status, summary, start_date, end_date, window_month, window_year, time_zone, revision, updated_at")
+        .select("id, slug, title, status, summary, countries, start_date, end_date, window_month, window_year, time_zone, revision, updated_at")
         .eq("workspace_id", workspaceId)
         .order("start_date", { ascending: true, nullsFirst: false })
         .order("updated_at", { ascending: false })
         .limit(TRIP_LIST_LIMIT));
 
       return (rows ?? []).map((row) => ({
+        countries: row.countries,
         endDate: row.end_date,
         id: row.id,
         revision: row.revision,
@@ -154,6 +155,25 @@ export function createTripsRepository(client: SupabaseClient<Database>, workspac
         windowMonth: row.window_month,
         windowYear: row.window_year,
       }));
+    },
+
+    /** The day planned on a given date in each of these trips (of this workspace), if any. */
+    async listDaysOn(requests: readonly { tripId: string, date: string }[]): Promise<{ tripId: string, id: string, title: string, date: string }[]> {
+      if (requests.length === 0) {
+        return [];
+      }
+
+      const rows = unwrap(await client
+        .from("trip_sections")
+        .select("trip_id, id, title, date, trips!inner(workspace_id)")
+        .in("trip_id", requests.map((request) => request.tripId))
+        .in("date", [...new Set(requests.map((request) => request.date))])
+        .eq("trips.workspace_id", workspaceId));
+
+      // At most one day per trip and date (a unique index); drop pairs nobody asked for.
+      return (rows ?? [])
+        .map((row) => ({ date: row.date as string, id: row.id, title: row.title, tripId: row.trip_id }))
+        .filter((row) => requests.some((request) => request.tripId === row.tripId && request.date === row.date));
     },
 
     async getSnapshot(tripId: string): Promise<StoredTripSnapshot | null> {

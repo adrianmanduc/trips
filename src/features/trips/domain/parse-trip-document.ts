@@ -1,7 +1,8 @@
 import { TRIP_DOCUMENT_LIMITS } from "../schema/limits";
-import { TRIP_SCHEMA_VERSION, tripDocumentSchema } from "../schema/trip-document";
+import { tripDocumentSchema } from "../schema/trip-document";
 
 import { MAX_ISSUES, formatPath } from "./document-issues";
+import { upgradeTripDocument } from "./trip-document-versions";
 import { validateTripDocument } from "./validate-trip-document";
 
 import type { TripDocumentIssue, TripDocumentIssueCode } from "./document-issues";
@@ -9,7 +10,8 @@ import type { TripDocument } from "../schema/trip-document";
 import type { z } from "zod";
 
 export type ParseTripDocumentResult =
-  | { ok: true, document: TripDocument }
+  /** `upgradedFrom`: the file's older schema version, when it was upgraded on the way in. */
+  | { ok: true, document: TripDocument, upgradedFrom: number | null }
   | { ok: false, issues: TripDocumentIssue[] };
 
 /** The envelope a share-link viewer download uses; never importable. */
@@ -44,8 +46,9 @@ function toIssue(issue: z.core.$ZodIssue): TripDocumentIssue {
 }
 
 /**
- * Validates an already-parsed JSON value as Trip JSON v1: version and
- * envelope, then shape, then meaning (references, dates, zones, order).
+ * Validates an already-parsed JSON value as Trip JSON: envelope, then
+ * version (upgrading older files to the current version), then shape, then
+ * meaning (references, dates, zones, order).
  */
 export function parseTripDocumentValue(value: unknown): ParseTripDocumentResult {
   if (!isPlainObject(value)) {
@@ -56,17 +59,15 @@ export function parseTripDocumentValue(value: unknown): ParseTripDocumentResult 
     return fail("viewer_snapshot", "format");
   }
 
-  if (!("schemaVersion" in value)) {
-    return fail("missing_version", "schemaVersion");
-  }
+  const upgraded = upgradeTripDocument(value);
 
-  if (value.schemaVersion !== TRIP_SCHEMA_VERSION) {
-    return fail("unsupported_version", "schemaVersion");
+  if (!upgraded.ok) {
+    return fail(upgraded.code, "schemaVersion");
   }
 
   // reportInput lets "missing" be told apart from "wrong type"; the input is
   // only inspected here and never copied into an issue.
-  const parsed = tripDocumentSchema.safeParse(value, { reportInput: true });
+  const parsed = tripDocumentSchema.safeParse(upgraded.document, { reportInput: true });
 
   if (!parsed.success) {
     return { issues: parsed.error.issues.slice(0, MAX_ISSUES).map(toIssue), ok: false };
@@ -74,7 +75,9 @@ export function parseTripDocumentValue(value: unknown): ParseTripDocumentResult 
 
   const issues = validateTripDocument(parsed.data);
 
-  return issues.length > 0 ? { issues, ok: false } : { document: parsed.data, ok: true };
+  return issues.length > 0
+    ? { issues, ok: false }
+    : { document: parsed.data, ok: true, upgradedFrom: upgraded.upgradedFrom };
 }
 
 /**

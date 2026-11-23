@@ -1,6 +1,9 @@
+import { TRIP_SCHEMA_VERSION } from "../../schema/trip-document";
+
 import { SENSITIVE_TARGET_COLUMNS } from "./trip-snapshot";
 
 import type { SnapshotRow, TripSnapshot } from "./trip-snapshot";
+
 import type {
   DayDetails,
   LocalDateTime,
@@ -194,6 +197,7 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
       visibility: todo.visibility,
     })),
     trip: {
+      countries: document.countries,
       end_date: orNull(exact?.endDate),
       id: document.id,
       slug: document.slug,
@@ -318,6 +322,8 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
   }
 
   return defined({
+    // Older rows (and the Highlights read before v2) may lack the column.
+    countries: (trip.countries ?? []) as TripDocument["countries"],
     accommodations: bySortOrder(snapshot.accommodations).map((row) => defined({
       address: optional(row.address),
       area: optional(row.area),
@@ -385,7 +391,7 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
       url: row.url,
       visibility: row.visibility,
     })),
-    schemaVersion: 1 as const,
+    schemaVersion: TRIP_SCHEMA_VERSION,
     sections: bySortOrder(snapshot.sections).map((row) => defined({
       accommodationId: optional(row.accommodation_id),
       bookingNote: optional(row.booking_note),

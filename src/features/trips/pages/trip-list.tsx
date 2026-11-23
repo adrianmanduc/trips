@@ -1,15 +1,58 @@
-import { MemberShell } from "@/components/layout/member-shell";
-import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { getText } from "@/i18n/get-text";
+import { Suspense } from "react";
 
-/** Member home. Placeholder until the trip list, create and import land (WP6). */
-export async function TripListPage() {
-  const t = await getText("trips.list");
+import { MemberShell } from "@/components/layout/member-shell";
+import { appConfig } from "@/config";
+import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { PrefetchBoundary } from "@/lib/react-query-server";
+
+import { tripQueries } from "../api/queries";
+import { TripDialogsProvider, TripListMobileActions } from "../components/list/trip-dialogs";
+import { TripListSkeleton } from "../components/list/trip-list-skeleton";
+import { TripListView } from "../components/list/trip-list-view";
+import { createTripsContext } from "../server/context";
+
+/**
+ * Loads the list on the server into React Query; the view finds it cached.
+ * Everything that can fail (session, membership, database) runs inside the
+ * prefetch, so a failure falls back to loading in the browser instead of the
+ * error page.
+ */
+function PrefetchedTripList() {
+  return (
+    <PrefetchBoundary
+      prefetch={async (queryClient) => {
+        const { service, viewer } = await createTripsContext();
+
+        // The key must equal the browser's (`tripQueries.list()`), which is
+        // per session, not per viewer argument.
+
+        await queryClient.prefetchQuery({ queryFn: () => service.listTrips(viewer), queryKey: tripQueries.list().queryKey });
+      }}
+    >
+      <TripListView />
+    </PrefetchBoundary>
+  );
+}
+
+/**
+ * Member home: the workspace's trips, with create, import, duplicate and
+ * delete. `appConfig.dataLoading.tripList` decides who loads the list: the
+ * server while rendering (streamed behind a skeleton) or the browser.
+ */
+export function TripListPage() {
+  const list = appConfig.dataLoading.tripList === "server"
+    ? (
+      <Suspense fallback={<TripListSkeleton />}>
+        <PrefetchedTripList />
+      </Suspense>
+    )
+    : <TripListView />;
 
   return (
-    <MemberShell accountActions={<SignOutButton />}>
-      <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="mt-2 text-muted-foreground">{t("empty")}</p>
-    </MemberShell>
+    <TripDialogsProvider>
+      <MemberShell accountActions={<SignOutButton />} mobileActions={<TripListMobileActions />}>
+        {list}
+      </MemberShell>
+    </TripDialogsProvider>
   );
 }

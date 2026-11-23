@@ -5,7 +5,7 @@ Build day-by-day itineraries, track bookings and keep every trip detail in one p
 ## Stack
 
 - Next.js App Router, React 19 with the React Compiler, strict TypeScript, Tailwind CSS v4 with semantic tokens, shadcn components on Base UI, react-hook-form and zod.
-- TanStack Query in the browser (`queryOptions` factories, optimistic updates) with lazy devtools; no server prefetching yet.
+- TanStack Query (`queryOptions` factories, optimistic updates, lazy devtools). Pages prefetch on the server and hydrate the cache, or leave loading to the browser, per page in `appConfig.dataLoading`.
 - next-intl with typed message namespaces and shared date and number formats.
 - Supabase SSR clients (server, proxy, service role; browser code never talks to Supabase directly), local stack config and generated database types.
 - Supabase Auth with Google sign-in only, workspace membership checked server-side, proxy-protected routes and same-origin checks on API writes.

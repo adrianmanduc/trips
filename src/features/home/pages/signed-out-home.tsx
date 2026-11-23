@@ -1,4 +1,5 @@
-import { ThemeToggle } from "@/components/common/theme-toggle";
+import { ThemeMenu } from "@/components/common/theme-menu";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { Button } from "@/components/ui/button";
 import { getText } from "@/i18n/get-text";
 import { brand } from "@/utils/brand";
@@ -32,7 +33,7 @@ export async function SignedOutHomePage() {
         />
       </div>
 
-      <ThemeToggle className="absolute top-4 right-4" />
+      <ThemeMenu className="absolute top-4 right-4" />
 
       <h1 className="sr-only">{brand.name}</h1>
 
@@ -55,12 +56,13 @@ export async function SignedOutHomePage() {
         </Button>
       )}
 
-      <p
-        className="absolute inset-x-0 bottom-8 text-xs tracking-[0.18em] text-muted-foreground/70 uppercase motion-safe:animate-fade-in"
+      <div
+        className="absolute inset-x-0 bottom-2 flex flex-col items-center motion-safe:animate-fade-in"
         style={{ animationDelay: "2300ms" }}
       >
-        {t("signature")}
-      </p>
+        <p className="text-xs tracking-[0.18em] text-muted-foreground/70 uppercase">{t("signature")}</p>
+        <SiteFooter className="pt-3 pb-4" variant="credit" />
+      </div>
     </main>
   );
 }

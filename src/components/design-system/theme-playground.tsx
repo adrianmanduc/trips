@@ -11,9 +11,12 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 
+import { useState } from "react";
 import { z } from "zod";
 
-import { ThemeToggle } from "@/components/common/theme-toggle";
+import { CountryPicker } from "@/components/common/country-picker";
+import { ThemeMenu } from "@/components/common/theme-menu";
+import { TimeZonePicker } from "@/components/common/time-zone-picker";
 import {
   Accordion,
   AccordionContent,
@@ -33,6 +36,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import {
   Dialog,
   DialogClose,
@@ -260,6 +264,9 @@ const playgroundNavigation = [
 ] as const;
 
 export function ThemePlayground() {
+  const [dateRange, setDateRange] = useState({ endDate: "", startDate: "" });
+  const [timeZone, setTimeZone] = useState("Europe/Bucharest");
+  const [countries, setCountries] = useState<string[]>(["NZ", "AU"]);
   const t = useText("themePlayground");
 
   return (
@@ -312,7 +319,7 @@ export function ThemePlayground() {
               <p className="mt-2 text-muted-foreground">{t("description")}</p>
             </div>
 
-            <ThemeToggle />
+            <ThemeMenu />
           </div>
 
           <section
@@ -574,6 +581,18 @@ export function ThemePlayground() {
                       id="playground-disabled-input"
                       placeholder={t("form.disabledInput")}
                     />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="playground-date-range">{t("form.dateRange")}</Label>
+                    <DateRangePicker id="playground-date-range" value={dateRange} onChange={setDateRange} />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="playground-time-zone">{t("form.timeZone")}</Label>
+                    <TimeZonePicker id="playground-time-zone" value={timeZone} onChange={setTimeZone} />
+                  </div>
+                  <div className="grid gap-2 sm:col-span-2">
+                    <Label htmlFor="playground-countries">{t("form.countries")}</Label>
+                    <CountryPicker id="playground-countries" value={countries} onChange={setCountries} />
                   </div>
                   <div className="grid gap-2 sm:col-span-2">
                     <Label htmlFor="playground-invalid-input">

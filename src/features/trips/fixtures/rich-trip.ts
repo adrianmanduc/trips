@@ -104,7 +104,8 @@ export const richTripDocument: TripDocumentInput = {
   resources: [
     { id: ids.driveFolder, kind: "google_drive", title: "Trip folder", url: "https://drive.google.com/drive/folders/SENTINEL-DRIVE" },
   ],
-  schemaVersion: 1,
+  countries: ["NZ", "AU"],
+  schemaVersion: 2,
   sections: [
     {
       id: ids.ideas,

@@ -1,4 +1,5 @@
-import { ThemeToggle } from "@/components/common/theme-toggle";
+import { ThemeMenu } from "@/components/common/theme-menu";
+import { SiteFooter } from "@/components/layout/site-footer";
 
 import type { ReactNode } from "react";
 
@@ -8,7 +9,7 @@ type AuthShellProps = {
 
 export function AuthShell({ children }: AuthShellProps) {
   return (
-    <div className="relative flex min-h-svh items-center justify-center bg-muted/30 px-4 py-8 sm:px-6 md:bg-background">
+    <div className="relative flex min-h-svh flex-col items-center justify-center bg-muted/30 px-4 pt-8 sm:px-6 md:bg-background">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 hidden md:block"
@@ -35,10 +36,11 @@ export function AuthShell({ children }: AuthShellProps) {
           }}
         />
       </div>
-      <ThemeToggle className="absolute top-4 right-4 z-20" />
-      <div className="relative z-10 flex w-full justify-center">
+      <ThemeMenu className="absolute top-4 right-4 z-20" />
+      <div className="relative z-10 flex w-full flex-1 items-center justify-center">
         {children}
       </div>
+      <SiteFooter className="relative z-10" variant="credit" />
     </div>
   );
 }

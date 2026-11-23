@@ -11,7 +11,7 @@ function Skeleton({ className, ref, ...props }: SkeletonProps) {
     <div
       ref={ref}
       aria-hidden="true"
-      className={cn("animate-pulse rounded-md bg-muted", className)}
+      className={cn("rounded-md bg-muted motion-safe:animate-pulse", className)}
       data-slot="skeleton"
       {...props}
     />

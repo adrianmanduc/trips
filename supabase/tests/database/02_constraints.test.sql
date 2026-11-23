@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(47);
 
 insert into public.workspaces (id, name) values ('0a000000-0000-4000-8000-000000000000', 'Workspace');
 
@@ -215,6 +215,33 @@ select is(
   (select count(*)::integer from public.trip_places where trip_id = 'b0000000-0000-4000-8000-000000000000'),
   1,
   'deleting one trip leaves other trips untouched'
+);
+
+-- Countries: ISO alpha-2 codes, upper case, at most 30.
+select lives_ok(
+  $$update public.trips set countries = '{NZ,AU}' where id = 'b0000000-0000-4000-8000-000000000000'$$,
+  'a trip keeps its countries as country codes'
+);
+select throws_ok(
+  $$update public.trips set countries = '{nz}' where id = 'b0000000-0000-4000-8000-000000000000'$$,
+  '23514', null, 'country codes are upper-case two-letter codes'
+);
+select throws_ok(
+  $$update public.trips set countries = array_fill('NZ'::text, array[31]) where id = 'b0000000-0000-4000-8000-000000000000'$$,
+  '23514', null, 'a trip lists at most 30 countries'
+);
+
+select throws_ok(
+  $$update public.trips set countries = '{""}' where id = 'b0000000-0000-4000-8000-000000000000'$$,
+  '23514', null, 'an empty country code is refused'
+);
+select throws_ok(
+  $$update public.trips set countries = '{NULL,NZ}' where id = 'b0000000-0000-4000-8000-000000000000'$$,
+  '23514', null, 'a missing country code is refused'
+);
+select throws_ok(
+  $$update public.trips set countries = '{NZ,NZ}' where id = 'b0000000-0000-4000-8000-000000000000'$$,
+  '23514', null, 'a country is listed once'
 );
 
 select * from finish();

@@ -1,5 +1,6 @@
 import auth from "../../messages/en/auth.json";
 import common from "../../messages/en/common.json";
+import countries from "../../messages/en/countries.json";
 import themePlayground from "../../messages/en/theme-playground.json";
 import trips from "../../messages/en/trips.json";
 
@@ -12,6 +13,7 @@ import type { AppLocale } from "./config";
 export const messages = {
   auth,
   common,
+  countries,
   themePlayground,
   trips,
 } as const;

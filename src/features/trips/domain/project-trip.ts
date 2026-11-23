@@ -31,7 +31,8 @@ export type SharedSection = Omit<TripSection, "bookingNote" | "bookings" | "note
 /** No resources: in v1 they are for workspace members and Full trip viewers only. */
 export type SharedTripView = Pick<
   TripDocument,
-  "schemaVersion" | "id" | "slug" | "title" | "status" | "summary" | "travelWindow" | "timeZone" | "places" | "drivingPlans"
+  "schemaVersion" | "id" | "slug" | "title" | "status" | "summary" | "travelWindow" | "countries" | "timeZone" | "places"
+  | "drivingPlans"
 > & {
   planningNotes: SharedNote[],
   sections: SharedSection[],
@@ -70,7 +71,7 @@ export function projectShareable(trip: TripDocument): SharedTripView {
   const usedCategories = new Set(todos.map((todo) => todo.categoryId));
 
   return {
-    ...pick(trip, ["schemaVersion", "id", "slug", "title", "status", "summary", "travelWindow", "timeZone"]),
+    ...pick(trip, ["schemaVersion", "id", "slug", "title", "status", "summary", "travelWindow", "countries", "timeZone"]),
     accommodations: trip.accommodations.map((stay) => pick(stay, [
       "id", "name", "area", "address", "placeId", "checkIn", "checkOut", "checkInWindow", "checkOutWindow", "links",
     ])),

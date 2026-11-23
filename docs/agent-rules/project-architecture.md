@@ -77,3 +77,25 @@ Workspaces are the tenant boundary. A member Viewer carries its
 `workspaceId`; the trips repository is created for that workspace, and every
 trip database function checks it, so another workspace's trip is "not found".
 Workspace-level actions (list, create, import) use `authorizeMember`.
+
+## Data loading
+
+Client components read data only from React Query (`<feature>Queries`), never
+from props, so the same component works however its data arrives. Each page
+picks who loads it in `appConfig.dataLoading` (`src/config.ts`):
+
+- `server` (default): the page prefetches inside `PrefetchBoundary`
+  (`src/lib/react-query-server.tsx`) with the same query key and the server
+  use-case, behind `<Suspense fallback={<…Skeleton />}>`. The data arrives with
+  the HTML in one request; the skeleton shows while it streams.
+- `client`: the page renders the component directly; it shows the same
+  skeleton while the browser fetches `/api/...`.
+
+Every page that loads data has a skeleton shaped like its content (no layout
+shift) and an error state with a retry. To add a page: a query in
+`api/queries.ts`, a view that handles pending, error and data, a skeleton, a
+`dataLoading` entry, and the switch in the page (see `TripListPage`).
+
+Exception: share-link viewer pages (WP10) render on the server only and never
+hydrate trip data into the browser cache; they do not use this switch.
+

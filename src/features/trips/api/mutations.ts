@@ -126,9 +126,9 @@ export function useDeleteTrip() {
 
   return useMutation({
     ...tripMutations.delete(),
-    onSuccess: async (_data, { tripId }) => {
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tripQueries.list().queryKey }),
+    onSuccess: (_data, { tripId }) => {
       queryClient.removeQueries({ queryKey: tripQueries.detail(tripId).queryKey });
-      await queryClient.invalidateQueries({ queryKey: tripQueries.list().queryKey });
     },
   });
 }

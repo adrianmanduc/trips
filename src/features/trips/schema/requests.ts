@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { TEXT_LIMITS, TRIP_DOCUMENT_LIMITS } from "./limits";
-import { nonBlank, timeZoneSchema, travelWindowSchema } from "./trip-document";
+import {
+  nonBlank, timeZoneSchema, travelWindowSchema, tripCountriesSchema
+} from "./trip-document";
 
 /**
  * Request bodies of the trip API, shared by route handlers and the browser
@@ -13,6 +15,7 @@ const operationKey = z.uuid();
 const revision = z.int().positive();
 
 export const createTripRequestSchema = z.strictObject({
+  countries: tripCountriesSchema.optional(),
   operationKey,
   timeZone: timeZoneSchema.optional(),
   title: nonBlank(TEXT_LIMITS.title),

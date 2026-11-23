@@ -6,7 +6,8 @@
     "label": "Colour theme",
     "light": "Light",
     "dark": "Dark",
-    "system": "Match system"
+    "system": "Match system",
+    "buttonLabel": "Colour theme: {current}"
   },
   "home": {
     "eyebrow": "Private trip planner",
@@ -42,5 +43,32 @@
     "title": "Request failed",
     "unauthorized": "Please sign in and try again.",
     "validation": "Please check the information and try again."
+  },
+  "footer": {
+    "motto": "Planned in detail. Travelled lightly.",
+    "credit": "© {year} · Created by <author>{name}</author>"
+  },
+  "datePicker": {
+    "rangePlaceholder": "Choose dates",
+    "clear": "Clear",
+    "done": "Done",
+    "pickEnd": "Now pick the last day",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
+  },
+  "timeZonePicker": {
+    "placeholder": "Choose a time zone",
+    "search": "Search city, region or GMT offset",
+    "empty": "No time zone matches"
+  },
+  "dates": {
+    "range": "{start} – {end}"
+  },
+  "countryPicker": {
+    "placeholder": "Search countries",
+    "addMore": "Add another",
+    "empty": "No country matches",
+    "remove": "Remove {name}",
+    "full": "A trip can list up to {max, number} countries. Remove one to add another."
   }
 }

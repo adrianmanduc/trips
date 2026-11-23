@@ -365,9 +365,9 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
 - **Verify**: unit tests for proxy rules, `requireAdmin` (admin / non-admin / signed-out / auth outage),
   same-origin rejection. Grep proves no link to `/sign-in` in rendered UI.
 
-### WP2 — Theme and app shell (after WP1) — ✅ done (`MemberShell`, `ThemeToggle`, trip tokens)
+### WP2 — Theme and app shell (after WP1) — ✅ done (`MemberShell`, `ThemeMenu`, trip tokens)
 - `next-themes` provider in `client-providers.tsx`; `suppressHydrationWarning` on `<html>`
-  (`src/app/layout.tsx:33`); `ThemeToggle` built on `segmented-control.tsx`.
+  (`src/app/layout.tsx:33`); `ThemeMenu` (a dropdown: Light, Dark, Match system).
 - `src/styles/tokens.css`: brand tokens already follow the TRIPS kit; align neutrals with Ink
   `#0B0C10` / Paper `#F2F4F8` and add semantic tokens for pace pills, priority chips,
   note/optional/alert boxes and the timeline spine — light and dark values, contrast-checked.
@@ -493,7 +493,32 @@ helpers), the manifest is generated from `brand`, touch targets reach 44px on to
   details, private notes and reservation links must be absent); a link viewer is denied any other
   trip.
 
-### WP6 — Trip list, create, import, duplicate (after WP2, WP5)
+### WP6 — Trip list, create, import, duplicate (after WP2, WP5) — ✅ done
+Built as `src/features/trips/components/list/` (`TripListView`, `TripCard`, the New trip, Import
+and Duplicate dialogs) and `domain/trip-list.ts` (`tripPhase`, `groupTrips`). Notes for later
+packages: the list is read from React Query only; `TripListPage` prefetches it on the server behind
+a skeleton, or leaves it to the browser, per `appConfig.dataLoading.tripList` (see Data loading in
+`docs/agent-rules/project-architecture.md`); each item carries a `phase` (`now` / `upcoming` / `later` / `past`, computed in the
+trip's time zone, archived counts as past) and, while in progress, `today` (day number and planned
+day) for the "Today" shortcut. Cards, dialogs and the shortcut link to `routes.tripPlan`,
+`routes.tripTravelDay` and `routes.tripTravel`, which WP7 builds (until then they show Not found).
+Every dialog generates its operation key once per opening, so a double submit creates one trip.
+Cards are full width. Card menu: Duplicate, "Download trip file", Share (disabled, "Soon", until
+WP10) and Delete trip, which asks for the trip name and sends the listed revision (a changed trip
+answers 409 and the list refreshes); WP9 adds the same delete to trip settings. List actions read
+Import, then New trip (the main action last). Dates are formatted by `useCalendarDates`, never by
+`Intl` range formatting, whose spacing differs between server and browser ICU builds and broke
+hydration. Trip JSON versions are upgraded on import (see `docs/product/02-TRIP-JSON.md`,
+Versioning). Trips also carry `countries` (ISO alpha-2 codes, visiting order; Trip JSON v2,
+migration `20261123230000`), picked in New trip with `CountryPicker` and listed on the card next to
+a trip icon (`TripIcon`, `plane` for now; `TRIP_ICONS` is the set a future per-trip icon picks from).
+Country names are app copy in `messages/en/countries.json`, never `Intl.DisplayNames`, whose data
+differs between server and browser. New trip asks for
+a name, optional first and last day, and the destination's time zone; a month-only window is
+not offered there (it stays in Trip JSON and comes back with trip settings in WP8). `Button` with `href`
+now renders a real link, `TimeZonePicker` and `CountryPicker` (searchable Base UI comboboxes) serve long pickers, and inputs use 16px text
+on phones.
+
 - `/` trip list (title, dates or window, status badge), blank-trip dialog, import dialog (file →
   preview with title, dates, counts, errors/notices → confirm), duplicate dialog with editable
   "… copy" title; all open the new trip in Plan mode. Loading, empty, error/retry states. Copy in

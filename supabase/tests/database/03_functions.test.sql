@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(58);
+select plan(59);
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'owner@example.test');
 
@@ -460,6 +460,11 @@ select ok(
 select ok(
   public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000')::text !~ 'SENTINEL',
   'no private value appears anywhere in the Highlights snapshot'
+);
+
+select ok(
+  public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'trip' ? 'countries',
+  'Highlights shows the countries a trip visits'
 );
 
 select ok(

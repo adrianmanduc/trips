@@ -493,14 +493,14 @@ export type Database = {
       },
       trips: {
         Row: {
-          created_at: string, created_by: string | null, end_date: string | null, id: string, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null, workspace_id: string
+          countries: (string)[], created_at: string, created_by: string | null, end_date: string | null, id: string, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null, workspace_id: string
         },
         ComputedFields: never,
         Insert: {
-          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id: string
+          countries?: (string)[], created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id: string
         },
         Update: {
-          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id?: string
+          countries?: (string)[], created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id?: string
         },
         Relationships: [
           {
@@ -572,6 +572,8 @@ export type Database = {
       { Args: { p_ids: (string)[] }, Returns: (string)[] },
       highlights_trip_snapshot:
       { Args: { p_trip_id: string, p_workspace_id: string }, Returns: Json },
+      is_country_list:
+      { Args: { p_codes: (string)[] }, Returns: boolean },
       is_link_list:
       { Args: { p_value: Json }, Returns: boolean },
       is_valid_time_zone:

@@ -10,6 +10,7 @@ const withNextIntl = createNextIntlPlugin({
     createMessagesDeclaration: [
       "./messages/en/auth.json",
       "./messages/en/common.json",
+      "./messages/en/countries.json",
       "./messages/en/theme-playground.json",
       "./messages/en/trips.json",
     ],

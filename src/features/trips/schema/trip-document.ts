@@ -1,11 +1,15 @@
 import { z } from "zod";
 
+import { COUNTRY_CODES, MAX_TRIP_COUNTRIES } from "@/utils/countries";
+
 import { TRIP_DOCUMENT_LIMITS as LIMITS, TEXT_LIMITS } from "./limits";
 
 /**
- * Trip JSON v1: the canonical, versioned file format for import and full
- * export. It is the authority for document shape; `trip.v1.schema.json` is
- * generated from it for editor autocomplete (`pnpm schema:generate`).
+ * Trip JSON (current version: `TRIP_SCHEMA_VERSION`): the canonical, versioned
+ * file format for import and full export. It is the authority for document
+ * shape; `schemas/trip.v<version>.schema.json` is generated from it for editor
+ * autocomplete (`pnpm schema:generate`). Older versions are upgraded on import
+ * (`domain/trip-document-versions.ts`).
  *
  * Conventions:
  * - camelCase keys; optional fields are omitted rather than null.
@@ -339,7 +343,14 @@ export const sensitiveSchema = z.discriminatedUnion("category", [
 // Document
 // ---------------------------------------------------------------------------
 
-export const TRIP_SCHEMA_VERSION = 1;
+/** See `domain/trip-document-versions.ts` before changing: every bump needs an upgrade step. */
+export const TRIP_SCHEMA_VERSION = 2;
+
+/** ISO 3166-1 alpha-2, e.g. "NZ". */
+export const countryCodeSchema = z.enum(COUNTRY_CODES);
+
+export const tripCountriesSchema = z.array(countryCodeSchema).max(MAX_TRIP_COUNTRIES)
+  .refine((codes) => new Set(codes).size === codes.length, { message: "Countries must not repeat" });
 
 export const tripDocumentSchema = z.strictObject({
   schemaVersion: z.literal(TRIP_SCHEMA_VERSION),
@@ -350,6 +361,8 @@ export const tripDocumentSchema = z.strictObject({
   status: tripStatusSchema.default("draft"),
   summary: text(TEXT_LIMITS.note).optional(),
   travelWindow: travelWindowSchema.optional(),
+  /** Countries the trip visits, in the planner's order (v2). */
+  countries: tripCountriesSchema.default([]),
   /** The trip's home time zone; "today" in Travel mode is computed in it. */
   timeZone: timeZoneSchema.default("UTC"),
   /** Trip-wide notes (preferences, open questions, ideas, ...). */

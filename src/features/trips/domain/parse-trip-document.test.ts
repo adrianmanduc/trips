@@ -53,7 +53,8 @@ describe("parseTripDocument", () => {
 
   it("reports missing and unsupported versions explicitly", () => {
     expect(issuesOf({ title: "x" })).toEqual([{ code: "missing_version", path: "schemaVersion" }]);
-    expect(issuesOf({ schemaVersion: 2 })).toEqual([{ code: "unsupported_version", path: "schemaVersion" }]);
+    expect(issuesOf({ schemaVersion: 99 })).toEqual([{ code: "newer_version", path: "schemaVersion" }]);
+    expect(issuesOf({ schemaVersion: "one" })).toEqual([{ code: "unsupported_version", path: "schemaVersion" }]);
   });
 
   it("reports missing fields, unknown fields and bad formats with paths", () => {

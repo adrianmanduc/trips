@@ -182,45 +182,22 @@ export function Button({
   const isDisabled = disabled || loading;
   const hasHref = href !== undefined;
 
-  return (
-    <BaseButton
-      {...buttonProps}
-      ref={ref}
-      aria-busy={loading || undefined}
-      className={cn(
-        buttonVariants({
-          color: resolvedColor,
-          size: resolvedSize,
-          variant: resolvedVariant,
-        }),
-        buttonColorVariants[resolvedColor][resolvedVariant],
-        fullWidth && "w-full",
-        className,
-      )}
-      data-slot="button"
-      disabled={isDisabled}
-      nativeButton={!hasHref}
-      render={
-        hasHref ? (
-          <NextLink
-            as={as}
-            href={href}
-            prefetch={prefetch}
-            rel={rel}
-            replace={replace}
-            scroll={scroll}
-            shallow={shallow}
-            target={target}
-            transitionTypes={transitionTypes}
-            onNavigate={onNavigate}
-          />
-        ) : undefined
-      }
-      type={hasHref ? undefined : type}
-    >
+  const classes = cn(
+    buttonVariants({
+      color: resolvedColor,
+      size: resolvedSize,
+      variant: resolvedVariant,
+    }),
+    buttonColorVariants[resolvedColor][resolvedVariant],
+    fullWidth && "w-full",
+    className,
+  );
+
+  const content = (
+    <>
       <span
         className={cn(
-          "inline-flex items-center justify-center gap-2",
+          "inline-flex min-w-0 items-center justify-center gap-2",
           loading && "opacity-0",
         )}
       >
@@ -233,9 +210,56 @@ export function Button({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-center justify-center"
         >
-          <LoaderCircle className="animate-spin" />
+          <LoaderCircle className="motion-safe:animate-spin" />
         </span>
       )}
+    </>
+  );
+
+  // A link styled as a button keeps link semantics (role, keyboard, "open in
+  // new tab"); Base UI's Button would announce it as a button. Like the app's
+  // Link, it does not prefetch unless asked to.
+  if (hasHref) {
+    return (
+      <NextLink
+        ref={ref as React.Ref<HTMLAnchorElement>}
+        aria-current={buttonProps["aria-current"]}
+        aria-describedby={buttonProps["aria-describedby"]}
+        aria-disabled={isDisabled || undefined}
+        aria-label={buttonProps["aria-label"]}
+        as={as}
+        className={classes}
+        data-slot="button"
+        href={href}
+        id={buttonProps.id}
+        prefetch={prefetch ?? false}
+        rel={rel}
+        replace={replace}
+        scroll={scroll}
+        shallow={shallow}
+        tabIndex={isDisabled ? -1 : undefined}
+        target={target}
+        title={buttonProps.title}
+        transitionTypes={transitionTypes}
+        onClick={buttonProps.onClick as React.MouseEventHandler<HTMLAnchorElement> | undefined}
+        onNavigate={onNavigate}
+      >
+        {content}
+      </NextLink>
+    );
+  }
+
+  return (
+    <BaseButton
+      {...buttonProps}
+      ref={ref}
+      aria-busy={loading || undefined}
+      className={classes}
+      data-slot="button"
+      disabled={isDisabled}
+      type={type}
+    >
+      {content}
     </BaseButton>
   );
 }

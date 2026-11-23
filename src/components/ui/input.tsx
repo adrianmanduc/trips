@@ -18,9 +18,9 @@ function Input({
 }: InputProps) {
   const inputClassName = cn(
     `
-      h-9 w-full min-w-0 rounded-[inherit] border-0 bg-transparent px-3 text-sm leading-9
-      text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-0
-      disabled:cursor-not-allowed
+      h-9 w-full min-w-0 rounded-[inherit] border-0 bg-transparent px-3 text-base leading-9 text-foreground
+      outline-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed
+      sm:text-sm
     `,
     size === "sm" && "h-8 px-2.5 leading-8",
     size === "lg" && "h-10 px-3.5 leading-10",
@@ -40,10 +40,10 @@ function Input({
       className={cn(
         !unstyled &&
           `
-            relative inline-flex w-full rounded-md border border-input bg-background text-sm
-            transition-colors has-focus-visible:border-ring has-focus-visible:ring-2
-            has-focus-visible:ring-ring/20 has-disabled:cursor-not-allowed has-disabled:opacity-50
-            has-aria-invalid:border-destructive has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20
+            relative inline-flex w-full rounded-md border border-input bg-background text-base transition-colors
+            has-focus-visible:border-ring has-focus-visible:ring-2 has-focus-visible:ring-ring/20
+            has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-invalid:border-destructive
+            has-aria-invalid:ring-2 has-aria-invalid:ring-destructive/20 sm:text-sm
           `,
         className
       )}

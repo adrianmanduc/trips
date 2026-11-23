@@ -9,7 +9,8 @@ type EntityType =
   | "section" | "item" | "bookingItem" | "note" | "place" | "accommodation" | "drivingPlan"
   | "stop" | "todoCategory" | "todo" | "resource" | "sensitive";
 
-const MAX_WINDOW_DAYS = 366;
+/** The longest trip, in days between start and end. */
+export const MAX_WINDOW_DAYS = 366;
 
 let supportedCurrencies: Set<string> | undefined;
 

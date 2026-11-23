@@ -11,6 +11,8 @@ export type TripDocumentIssueCode =
   | "viewer_snapshot"
   | "missing_version"
   | "unsupported_version"
+  /** Made by a newer version of the app than this one. */
+  | "newer_version"
   // Shape
   | "required"
   | "invalid_type"

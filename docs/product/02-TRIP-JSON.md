@@ -6,7 +6,7 @@ Use strict, versioned Zod schemas as the authority and generate JSON Schema for 
 
 | Field | Contract |
 | --- | --- |
-| `schemaVersion` | Literal `1`. Report unsupported versions explicitly. The parser accepts the original v1 shape and normalizes the legacy fields described below. |
+| `schemaVersion` | The current version (`2`). Older versions are upgraded on import; newer, missing or malformed versions are reported explicitly (see Versioning below). Legacy normalisation was dropped (DECISIONS.md). |
 | `id`, `slug`, `title` | Document UUID, portable slug, and nonempty title. Slugs are metadata. The share path uses the database trip UUID. |
 | `status`, `summary` | Draft, planned, or archived, plus an optional plain-text summary. |
 | `travelWindow` | Optional month with optional year, or an inclusive start and end date. Use local calendar dates. |
@@ -31,3 +31,29 @@ Normalized notes have a stable ID, text, and private or shareable visibility. If
 ## Private New Zealand draft
 
 Use the supplied trip brief to prepare a private New Zealand draft for January with no year. Record Bucharest departure, a possible one- or two-night Singapore stop, and onward travel as tentative, undated ideas. Capture a relaxed self-drive trip, comfortable lodging, scenic landscapes, short beginner-friendly hikes, and the preferences to avoid a campervan, hostels, and strenuous or technical hikes. Leave dates, routes, accommodation, bookings, and prices open. Use synthetic data in committed fixtures.
+
+## Versioning (implementation)
+
+`schemaVersion` is an integer that changes whenever the format changes in a way older code would read
+wrongly. The rules live in `src/features/trips/domain/trip-document-versions.ts`:
+
+- **Older files are upgraded on import.** Each released change adds one step to
+  `TRIP_DOCUMENT_UPGRADES` that turns version *n* into *n + 1*. A file runs through every step from
+  its own version to the current one, then through the full schema and validation. Import tells the
+  person when a file was upgraded; the file itself never changes.
+- **Newer files are refused** (`newer_version`): a file from a newer TRIPS may hold fields this
+  build would silently drop. The message asks the person to reload the app.
+- **Malformed versions are refused** (`unsupported_version`), and so is a version whose upgrade
+  chain has a gap (a bug in the build, caught by tests).
+- **Exports always write the current version.**
+- **Released steps are never edited or removed**: old files still need them. Each format change
+  keeps a fixture of the previous version with a test that it imports, and regenerates
+  `schemas/trip.v<n>.schema.json` (`pnpm schema:generate`).
+
+### Version history
+
+| Version | Change | Upgrade from the previous version |
+| --- | --- | --- |
+| 1 | First release. | — |
+| 2 | `countries`: ISO 3166-1 alpha-2 codes of the countries the trip visits, in visiting order (at most 30, no repeats). | Adds `countries: []`. |
+

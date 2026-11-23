@@ -314,6 +314,20 @@ describe("trip service against the database", () => {
     await expect(service.getTrip(member, tripId)).rejects.toMatchObject({ kind: "not_found" });
   });
 
+  it("lists a trip in progress with today's day, in the trip's time zone", async () => {
+    const tripId = await importRichTrip();
+    // 06:00 UTC on 2 March is 19:00 the same day in Auckland, the fixture's zone.
+    const onDayTwo = createTripService({ now: () => new Date("2030-03-02T06:00:00Z"), repository });
+    const listed = (await onDayTwo.listTrips(member)).find((trip) => trip.id === tripId);
+
+    expect(listed).toMatchObject({ phase: "now", today: { dayNumber: 2, title: "Lake day" } });
+
+    const afterwards = createTripService({ now: () => new Date("2030-04-01T12:00:00Z"), repository });
+
+    expect((await afterwards.listTrips(member)).find((trip) => trip.id === tripId))
+      .toMatchObject({ phase: "past", today: null });
+  });
+
   it("keeps fixture ids out of imported trips", async () => {
     const tripId = await importRichTrip();
 

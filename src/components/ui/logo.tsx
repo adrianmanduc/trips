@@ -6,7 +6,7 @@ import { cn } from "@/utils/styles";
 import type { Route } from "next";
 
 type LogoVariant = "icon" | "logo";
-type LogoSize = "xs" | "sm" | "md" | "lg";
+type LogoSize = "2xs" | "xs" | "sm" | "md" | "lg";
 
 export type LogoProps = {
   /** `icon` renders the route mark only, `logo` the mark with the TRIPS wordmark. */
@@ -69,8 +69,10 @@ export const logoGeometry = {
   viewBox: "0 0 343 88",
 } as const;
 
-// Lockup heights keep the wordmark at or above the kit's 140px minimum width.
+// Lockup heights from `xs` up keep the wordmark at or above the kit's 140px
+// minimum width. `2xs` (about 110px) is for the footer sign-off only.
 const SIZE_CLASSES: Record<LogoSize, { icon: string, logo: string }> = {
+  "2xs": { icon: "h-5", logo: "h-7" },
   xs: { icon: "h-6", logo: "h-9" },
   sm: { icon: "h-7", logo: "h-9" },
   md: { icon: "h-9", logo: "h-11" },
