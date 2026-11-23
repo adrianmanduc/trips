@@ -8,7 +8,7 @@ export const routes = {
 export const routePrefixes = {
   api: "/api/",
   authApi: "/api/auth/",
-  /** Password-protected guest views; access is checked by the share service. */
+  /** Password-protected share links (/share/<linkId>); access is checked by the share service. */
   share: "/share/",
   /** Development-only pages and routes; 404 everywhere else. */
   dev: "/dev/",

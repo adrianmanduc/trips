@@ -1,3 +1,5 @@
+import { ThemeToggle } from "@/components/common/theme-toggle";
+
 import type { ReactNode } from "react";
 
 type AuthShellProps = {
@@ -33,6 +35,7 @@ export function AuthShell({ children }: AuthShellProps) {
           }}
         />
       </div>
+      <ThemeToggle className="absolute top-4 right-4 z-20" />
       <div className="relative z-10 flex w-full justify-center">
         {children}
       </div>

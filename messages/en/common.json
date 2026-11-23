@@ -1,6 +1,12 @@
 {
   "description": "Build day-by-day itineraries, track bookings and keep every trip detail in one place.",
   "close": "Close",
+  "theme": {
+    "label": "Colour theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Match system"
+  },
   "home": {
     "eyebrow": "Private trip planner",
     "tagline": "Day-by-day itineraries, bookings and every trip detail, in one place.",

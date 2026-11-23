@@ -1,5 +1,11 @@
 # Styling guidance
 
+**Mobile first.** The phone is the primary device. Build and review every screen
+at 375px width first, keep main actions within thumb reach, make touch targets at
+least 44px, and never allow horizontal scrolling. The full checklist is
+"Mobile-first principles" in `docs/implementation-plan.md`; it is part of the
+definition of done for every UI change.
+
 - Use Tailwind and application-owned shadcn/Base UI components for application
   UI. Generated primitives live in `src/components/ui` and consume semantic CSS
   variables from `src/styles/tokens.css`.
@@ -18,3 +24,22 @@
 - Text areas and other free-text fields must wrap unbroken strings
   (`wrap-anywhere`, `min-w-0`) so long input never widens the container.
 - Preview components and tokens in development at `/dev/theme-playground`.
+
+## Theme and brand
+
+- Light and dark mode come from `next-themes` (`src/components/common/providers/theme-provider.tsx`):
+  the `dark` class on `<html>`, defaulting to the system setting and stored per
+  browser. Use `ThemeToggle` (`src/components/common/theme-toggle.tsx`) rather
+  than toggling the class yourself. Every shell shows it.
+- Neutrals follow the TRIPS kit: Paper `#F2F4F8` / Ink `#0B0C10`. `brand` is Sky
+  Deep (light) / Sky (dark). Brand assets are described in `docs/brand/README.md`;
+  render the logo with `Logo`, never an image of it.
+- Trip views use the semantic trip tokens instead of ad-hoc colours:
+  `bg-pace-{relaxed,moderate,busy,travel}` with `text-pace-*-foreground`,
+  `bg-priority-{must,flexible,optional,booked}` with `text-priority-*-foreground`,
+  `bg-callout-{tip,idea,todo,alert}` with `border-callout-*-border`, and
+  `border-timeline-spine` / `bg-timeline-dot` / `bg-timeline-meal`.
+- Signed-in admin pages render inside `AdminShell`
+  (`src/features/app-shell/components/admin-shell.tsx`), which owns the header
+  (logo, page actions, theme switch, sign out). Pages check admin access first.
+- Animations use `motion-safe:` variants so reduced motion shows the final state.

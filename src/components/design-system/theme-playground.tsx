@@ -11,9 +11,9 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 
-import { useEffect, useState } from "react";
 import { z } from "zod";
 
+import { ThemeToggle } from "@/components/common/theme-toggle";
 import {
   Accordion,
   AccordionContent,
@@ -145,6 +145,33 @@ const swatches = [
   },
 ] as const;
 
+const paceExamples = [
+  { className: "bg-pace-relaxed text-pace-relaxed-foreground", label: "trip.pace.relaxed" },
+  { className: "bg-pace-moderate text-pace-moderate-foreground", label: "trip.pace.moderate" },
+  { className: "bg-pace-busy text-pace-busy-foreground", label: "trip.pace.busy" },
+  { className: "bg-pace-travel text-pace-travel-foreground", label: "trip.pace.travel" },
+] as const;
+
+const priorityExamples = [
+  { className: "bg-priority-must text-priority-must-foreground", label: "trip.priority.must" },
+  { className: "bg-priority-flexible text-priority-flexible-foreground", label: "trip.priority.flexible" },
+  { className: "bg-priority-optional text-priority-optional-foreground", label: "trip.priority.optional" },
+  { className: "bg-priority-booked text-priority-booked-foreground", label: "trip.priority.booked" },
+] as const;
+
+const calloutExamples = [
+  { className: "border-callout-tip-border bg-callout-tip", text: "trip.callout.tipText", title: "trip.callout.tip" },
+  { className: "border-callout-idea-border bg-callout-idea", text: "trip.callout.ideaText", title: "trip.callout.idea" },
+  { className: "border-callout-todo-border bg-callout-todo", text: "trip.callout.todoText", title: "trip.callout.todo" },
+  { className: "border-callout-alert-border bg-callout-alert", text: "trip.callout.alertText", title: "trip.callout.alert" },
+] as const;
+
+const timelineExamples = [
+  { dotClassName: "bg-timeline-dot", label: "trip.timeline.first", time: "08:30" },
+  { dotClassName: "bg-timeline-meal", label: "trip.timeline.second", time: "12:30" },
+  { dotClassName: "bg-timeline-dot", label: "trip.timeline.third", time: "19:45" },
+] as const;
+
 const buttonColors = [
   { color: "primary", label: "button.primary" },
   { color: "brand", label: "button.brand" },
@@ -220,6 +247,7 @@ const badgeExamples = [
 
 const playgroundNavigation = [
   { href: "#playground-colors", label: "navigation.colors" },
+  { href: "#playground-trip", label: "navigation.trip" },
   { href: "#playground-button", label: "navigation.button" },
   { href: "#playground-form", label: "navigation.form" },
   { href: "#playground-alert", label: "navigation.alert" },
@@ -233,15 +261,6 @@ const playgroundNavigation = [
 
 export function ThemePlayground() {
   const t = useText("themePlayground");
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-
-    return () => {
-      document.documentElement.classList.remove("dark");
-    };
-  }, [isDark]);
 
   return (
     <section
@@ -293,13 +312,7 @@ export function ThemePlayground() {
               <p className="mt-2 text-muted-foreground">{t("description")}</p>
             </div>
 
-            <Button
-              aria-pressed={isDark}
-              size="sm"
-              onClick={() => setIsDark((current) => !current)}
-            >
-              {isDark ? t("switchToLight") : t("switchToDark")}
-            </Button>
+            <ThemeToggle />
           </div>
 
           <section
@@ -343,6 +356,74 @@ export function ThemePlayground() {
                 )
               )}
             </div>
+          </section>
+
+          <section
+            aria-labelledby="trip-playground-title"
+            className="mt-12 scroll-mt-6"
+            id="playground-trip"
+          >
+            <div className="max-w-2xl">
+              <p className="text-sm font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                {t("trip.eyebrow")}
+              </p>
+              <h3
+                className="mt-3 text-2xl font-semibold tracking-tight"
+                id="trip-playground-title"
+              >
+                {t("trip.title")}
+              </h3>
+              <p className="mt-2 text-muted-foreground">{t("trip.description")}</p>
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <div className="grid gap-2">
+                <h4 className="text-sm font-semibold">{t("trip.paceLabel")}</h4>
+                <div className="flex flex-wrap gap-2">
+                  {paceExamples.map(({ className, label }) => (
+                    <span key={label} className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", className)}>
+                      {t(label)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <h4 className="text-sm font-semibold">{t("trip.priorityLabel")}</h4>
+                <div className="flex flex-wrap gap-2">
+                  {priorityExamples.map(({ className, label }) => (
+                    <span key={label} className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", className)}>
+                      {t(label)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <h4 className="mt-8 text-sm font-semibold">{t("trip.calloutLabel")}</h4>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {calloutExamples.map(({ className, text, title }) => (
+                <div key={title} className={cn("rounded-lg border p-4", className)}>
+                  <p className="text-sm font-semibold">{t(title)}</p>
+                  <p className="mt-1 min-w-0 text-sm wrap-anywhere text-muted-foreground">{t(text)}</p>
+                </div>
+              ))}
+            </div>
+
+            <h4 className="mt-8 text-sm font-semibold">{t("trip.timelineLabel")}</h4>
+            <ol className="mt-3 grid gap-4 border-l-2 border-timeline-spine pl-5">
+              {timelineExamples.map(({ dotClassName, label, time }) => (
+                <li key={label} className="relative">
+                  <span
+                    aria-hidden="true"
+                    className={cn("absolute top-1.5 left-[-27px] size-3 rounded-full ring-4 ring-card", dotClassName)}
+                  />
+                  <span className="mr-2 rounded-md bg-brand-subtle px-1.5 py-0.5 text-xs font-semibold text-brand tabular-nums">
+                    {time}
+                  </span>
+                  <span className="text-sm">{t(label)}</span>
+                </li>
+              ))}
+            </ol>
           </section>
 
           <section

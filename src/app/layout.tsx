@@ -39,7 +39,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html className={`${font.variable} font-sans`} lang="en">
+    // next-themes sets the `dark` class before hydration.
+    <html suppressHydrationWarning className={`${font.variable} font-sans`} lang="en">
       <body>
         <Providers>
           {children}

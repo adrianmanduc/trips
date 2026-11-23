@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { getText } from "@/i18n/get-text";
 import { brand } from "@/utils/brand";
@@ -30,6 +31,8 @@ export async function SignedOutHomePage() {
           }}
         />
       </div>
+
+      <ThemeToggle className="absolute top-4 right-4" />
 
       <h1 className="sr-only">{brand.name}</h1>
 

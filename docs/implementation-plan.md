@@ -1,11 +1,11 @@
-# Trip Planner — implementation plan (v1 web app + ChatGPT MCP)
+# TRIPS — implementation plan (v1 web app, ChatGPT MCP, Maps)
 
 ## Context
 
 `C:\Dev\trip-planner` is a working starter (Next 16.4 App Router, React 19, strict TS, Supabase SSR,
 React Query, next-intl, Tailwind 4 + shadcn/Base UI, Vitest). It has no trip code at all: one table
 (`user_preferences`), a dashboard stub, and passwordless/Google auth scaffolding. The handoff
-(`trip-planner-plan/*.md`) defines a two-admin trip planner with password-protected guest sharing,
+(`docs/product/*.md`) defines a two-admin trip planner with password-protected sharing,
 and a follow-on ChatGPT MCP. The hand-made `New_Zealand_Trip_Guide_Redacted.html` is the visual and
 structural reference.
 
@@ -24,20 +24,29 @@ implementation agent as one prompt. Each WP lists scope, files, dependencies and
 | Day extras in v1 | Timeline priority chips + free-text time labels + must-see filter; per-day bookings (note + items with status); meal slots linking to several venues; theme tag, rhythm note, pace pill, overnight chip. | Extends schema, JSON and views. |
 | Guide extras in v1 | Driving stops with parking tips, notes, copy-stops and map links; full accommodation details; external links on records; to-do categories, due dates, urgent flag. | Driving "legs" become ordered **stops**. |
 | Expenses | Deferred. Prices stay private details. | — |
+| Trip resources | A **Resources** page per trip: a short ordered list of external links with a title (v1 use: one Google Drive folder link). Admins manage it in Plan mode. Visible to admins and **Full trip** viewers; Highlights viewers don't get the page or its navigation entry. Built as a generic link list so files, uploads or other kinds can be added later. | Handoff deferred trip resources. |
 | Legacy import | **Dropped.** Canonical Trip JSON v1 only; no resource-omission preview. | Removes legacy normalisation rules in `02-TRIP-JSON.md`. |
 | Real trip | After deploy, convert the HTML guide to canonical Trip JSON and import it privately. Committed fixtures stay synthetic. | Replaces the "January draft from brief". |
-| Guest session | 7 days. | — |
-| Guest disclosure | Stay name, area, dates, check-in/out windows, **street address and directions/pin links**; booking items as name + status only. Never: prices, booking refs, reservation links, booking detail lines/notes, personal details, private notes/to-dos. | — |
+| Share links | A trip can have **several share links**, each with its own URL (`/share/<linkId>`), name only you see (e.g. "Parents", "Travel buddies"), password and **access level**. v1 ships two access levels, **Full trip** and **Highlights**; more can be added later without schema changes beyond an enum value. Links are created disabled-by-default per trip, and rotated, disabled or deleted individually. See [Access model](#access-model). | Handoff had one share per trip at `/share/<tripid>`. |
+| Viewer session | 7 days per link, per browser. Rotating, disabling or changing a link's access level ends its sessions. | — |
+| Full trip access level | Sees **everything** in the trip, unredacted: prices, booking references and reservation links, personal details, private notes and private to-dos. View only. Never sees admin operations: share links and passwords, audit data, account data. | New. |
+| Level names | Admins see the levels as **Full trip** (`full`) and **Highlights** (`highlights`), named after what the link shows, not who gets it. Viewers never see a level name or any sign that content was left out. | — |
+| Highlights access level | Sees shareable content only: stay name, area, dates, check-in/out windows, **street address and directions/pin links**; booking items as name + status only. Never: prices, booking refs, reservation links, booking detail lines/notes, personal details, private notes/to-dos. View only. | Was the single "guest" view. |
+| Modes are views, not permissions | **Plan** and **Travel** are two layouts of the same trip. Every viewer (admins and both link levels) can switch between them. What a person can do comes only from their access level, never from the mode: admins edit in Plan mode (edit controls appear only there) and **tick to-dos in either mode**; link viewers are read-only in both. | Handoff tied Plan to admins and made Travel fully read-only. |
+| **Mobile first** | The phone is the **primary** device, for Travel mode and for quick Plan edits on the go. Every screen is designed and accepted at 375px width first, then scaled up. See [Mobile-first principles](#mobile-first-principles). | The handoff asked for "mobile-friendly"; this makes mobile the acceptance baseline for every UI work package. |
+| To-do completion | Admins can mark to-dos done or not done **in both Plan and Travel mode** (status only; adding, editing, moving and deleting are Plan-mode editing). Link viewers cannot change to-dos at any access level in v1; a future access level can allow it. | Handoff said every to-do control is read-only in Travel. |
+| Travel opens on today | When the trip is in progress (today in the trip's time zone falls on a dated day), opening Travel mode (admins and link viewers alike) lands on **today's day**, with a "Today" marker in the day list. Before or after the trip, or for an undated trip, it opens the Summary. A "Today" button stays available while the trip is in progress. Share links open in Travel mode by default. | Makes the handoff's "surface the current day" the default landing behaviour. |
+| MCP parity | Every capability is built as a trip-service use-case plus a typed change operation, never as UI-only logic, so the MCP milestone can expose it. In particular, to-do completion and "today's day" must be reachable from MCP. | Extends `06-CHATGPT-MCP.md`. |
 
 Left out of v1 unless requested (present in the HTML): expense tracker, South/North region grouping
-of days, maps/KML, trip resources, print stylesheet, a per-day generic "resources" panel (covered by
-links on booking items, places, walks and timeline entries). The HTML's rental-car alert,
+of days, maps/KML (Milestone 3, prepared for from the start), print stylesheet, a per-day generic
+"resources" panel (covered by links on booking items, places, walks and timeline entries). The HTML's rental-car alert,
 trip-update and decision notes map to **notes with a kind** (`tip`, `warning`, `decision`).
 
 ## Material assumptions (routine defaults — say if any is wrong)
 
 - **New dependencies** (AGENTS.md requires they be named): `next-themes`, `@node-rs/argon2`,
-  `@playwright/test` (dev). M2 adds `@modelcontextprotocol/sdk`. Nothing else: guest cookies are
+  `@playwright/test` (dev). M2 adds `@modelcontextprotocol/sdk`. Nothing else: share-link cookies are
   signed with `node:crypto` HMAC, JSON Schema comes from Zod 4's built-in `z.toJSONSchema`, time-zone
   checks use `Intl`.
 - **Reordering** uses move up/down buttons and a "move to day" select (keyboard-accessible, no
@@ -50,6 +59,118 @@ trip-update and decision notes map to **notes with a kind** (`tip`, `warning`, `
   "this trip changed, reload" state.
 - **Transactions** run in Postgres functions called by the server with the service role
   (supabase-js cannot hold a transaction). Browser code keeps going through `/api/...`.
+- **Ticking a to-do** is an optimistic update: the checkbox flips at once, the request runs in the
+  background, and a failure rolls it back with a retry toast. It is last-write-wins (no revision
+  check) and records who completed it and when. Full offline use (queueing changes with no signal)
+  is **not** in v1; it can be a later PWA phase.
+
+## Access model
+
+One pipeline decides what anyone sees and may do, whether they arrive through the web app, a share
+link or (later) MCP. Adding an audience means adding data to it, not new code paths.
+
+```
+request → resolve Viewer → permissions(viewer) → authorize(action) → load → project(view, viewer) → render
+```
+
+- **Viewer** (`src/features/access/viewer.ts`): who is asking, as a discriminated union.
+  - `{ kind: "admin", userId }` from a Supabase session plus `app_admins`.
+  - `{ kind: "link", linkId, tripId, accessLevel }` from a verified share-link cookie.
+  - Reserved for later, not built in v1: `{ kind: "member", userId, tripId, accessLevel }` for named
+    viewer accounts, and `{ kind: "mcp", userId, scopes }` for M2 (resolves to an admin with scopes).
+- **Permissions** are a fixed, code-defined vocabulary: `trip.view`, `trip.viewPrivate`,
+  `todo.setStatus`, `trip.edit`, `trip.share.manage`, `trip.export.full`, `trip.delete`.
+- **Access levels** map to permission sets in one registry (`src/features/access/access-levels.ts`):
+
+  | Access level | Permissions |
+  | --- | --- |
+  | admin (implicit for `app_admins`) | all |
+  | `full` (Full trip) | `trip.view`, `trip.viewPrivate` |
+  | `highlights` (Highlights) | `trip.view` |
+
+  A future level is one registry entry plus one enum value, for example `full_helper`
+  (`full` + `todo.setStatus`) or `viewer_no_addresses`. Nothing else changes.
+- **`authorize(viewer, permission, tripId)`** is the only authorization check. Every route handler,
+  server page loader, trip-service use-case and MCP tool calls it. A link viewer is always scoped to
+  its own `tripId`, so it can never reach another trip.
+- **Visibility tiers on content.** Notes, to-dos, resources and other optional-visibility records carry
+  `visibility` = `shareable` | `private` (default `private`). Private details (prices, booking
+  references, personal details, private notes), reservation links and booking detail lines are
+  always tier `private`. The projection keeps a record when the viewer holds the permission for its
+  tier: `trip.view` → `shareable`, `trip.viewPrivate` → `private`. A third tier (e.g. `admin_only`
+  with a matching permission) can be added later the same way.
+- **Projection** (`src/features/access/project-trip.ts`): `projectTrip(snapshot, permissions)`
+  builds the view model from an explicit allowlist per tier and drops admin-only operational data
+  (share links, password hashes, audit fields) for every non-admin. `HighlightsTripView` is a separate
+  type without private fields, so leaking one into the Highlights view is a compile error. The
+  Highlights path also reads through a database function that never selects private columns or rows
+  (defence in depth); the Full trip path reads the full snapshot and projects it.
+- **No visible gaps.** A viewer must never be able to tell that anything was left out, and never
+  sees the name of their access level. Projected views contain no "private" or "hidden"
+  placeholders, locked or greyed-out sections, empty section headers, "N more" or "3 of 5" counts
+  that include hidden records, or navigation entries for sections they cannot see (for example
+  Resources for Highlights viewers). Copy shown to viewers is neutral: "Shared by Adrian & …", never
+  "limited view". Pages are designed so the Highlights view reads as a complete trip.
+- **Modes never enter this pipeline.** `mode` is a view parameter; the UI asks `can(permission)` to
+  decide which controls to render, and the server re-checks every write regardless of mode.
+
+## Designing for maps now
+
+Maps ship in Milestone 3 (embedded Google Maps with custom, day-coloured markers in the style of
+Wanderlog). v1 does not render a map, but it must not need reworking when maps arrive:
+
+- **One source of map data.** Every location (restaurants, cafés, attractions, stays, parking,
+  weather towns, driving origins, stops and destinations, airports) is a `trip_places` row,
+  referenced by ID from the record that uses it. No record keeps its own private copy of
+  coordinates. A marker in Milestone 3 = a place + its context (day, order within the day, kind,
+  status).
+- **Capture coordinates when they are free.** Place forms accept a Google Maps link; when the link
+  contains coordinates or a place ID, store them (`coordinate_source = maps_url`). Imported Trip JSON
+  may carry `lat`/`lng`/`googlePlaceId` (the real trip's HTML guide already has many coordinate
+  pins). Nothing in v1 requires coordinates.
+- **Day colours from day one.** A fixed palette of day colours (`--day-1` … `--day-10`, cycling,
+  light and dark, contrast-checked against white text) is assigned by day order. v1 uses it for day
+  badges, the day list and timeline accents; Milestone 3 uses the same colours for markers and route
+  lines, so the map matches the itinerary.
+- **Place-kind icons from day one.** One icon per place kind (lucide), used in v1 lists and cards and
+  reused inside the custom markers.
+- **Layouts leave room for a map.** Desktop Plan and Travel layouts are a list column that can sit
+  beside a sticky map panel; on phones the bottom bar has space for a **Map** tab, and the day view
+  can host a collapsible map strip above the timeline. In v1 those regions are simply absent.
+- **Privacy carries over.** Coordinates are projected with the record they belong to: a Highlights
+  map can only show markers for things the Highlights view shows.
+- **Google terms to respect** (verify at M3-1): store Google `place_id`s freely, but treat
+  coordinates fetched from the Places API as cacheable only temporarily; coordinates you type, paste
+  or import are your own data.
+
+## Mobile-first principles
+
+The app is used mostly on phones, often outdoors, one-handed and on weak mobile data. These rules
+apply to **every** UI work package (WP6–WP10) and are part of its definition of done.
+
+- **Design at 375px first.** Build and review each screen at 375×812, then 390, 430, tablet and
+  desktop. No horizontal scrolling at any width; long names, addresses and URLs wrap
+  (`wrap-anywhere min-w-0`).
+- **Thumb reach.** Primary navigation and the actions used most in Travel mode (day picker,
+  previous/next day, Today, to-do ticks) sit in a bottom bar or within the lower half of the screen.
+  Respect safe areas (`env(safe-area-inset-*)`) for notched phones and home-screen mode.
+- **Touch targets** are at least 44×44px with at least 8px between them; checkboxes have a
+  full-row tap area, not just the box.
+- **Readable outdoors.** Body text at least 16px on phones, contrast at least 4.5:1 in both themes,
+  important status (booked, must-see, pace) shown with text and not colour alone.
+- **Fast on weak connections.** Server-render the trip views; keep client JavaScript to interactive
+  parts; show skeletons, not spinners on blank pages; no layout shift when data arrives. Lighthouse
+  mobile performance and accessibility of at least 90 on the day view.
+- **Phone-friendly patterns.** Dialogs become full-height bottom sheets on phones; forms use
+  the right mobile keyboards (`inputmode`, `type="date"`/`time`) and save without losing input when
+  the screen locks; long lists use sticky section headers; tap-to-copy for addresses and booking
+  references (admins only); links open maps and phone apps directly.
+- **Installable.** The manifest, icons and theme colour are in place; "Add to Home Screen" must open
+  the app full-screen and keep the session.
+- **Plan mode on a phone too.** Quick edits (fix a time, add a note, tick or add a to-do) must be
+  comfortable on a phone. Heavier editing may be easier on desktop but must still work on mobile.
+- **Verification.** Every UI work package is checked in a 375px viewport in both themes, and
+  Playwright (WP11) runs its main flows on a mobile device profile first and desktop second.
 
 ## Architecture
 
@@ -59,13 +180,18 @@ trip-update and decision notes map to **notes with a kind** (`tip`, `warning`, `
 | --- | --- |
 | `/` | Signed-out: blank branded page. Admin: trip list (create, import, duplicate). Non-admin: no-access page. Replaces `/dashboard`. |
 | `/sign-in` | Google button only. |
-| `/trips/[tripId]/plan/…` | Editor. Sub-pages: summary (index), `itinerary`, `days/[sectionId]`, `accommodations`, `driving`, `restaurants`, `todos`, `settings` (trip settings, sharing, date range, delete), `preview` (guest preview). |
-| `/trips/[tripId]/travel/…` | Read-only, same sub-pages minus `settings`/`preview`. |
+| `/trips/[tripId]/plan/…` | Admin, Plan layout with edit controls. Sub-pages: summary (index), `itinerary`, `days/[sectionId]`, `accommodations`, `driving`, `restaurants`, `todos`, `resources`, `settings` (trip settings, share links, date range, delete), `preview/[accessLevel]` (what a Full trip or Highlights viewer sees). |
+| `/trips/[tripId]/travel/…` | Admin, Travel layout. Same content sub-pages; to-do ticks only, no edit controls. |
 | `/trips/[tripId]/export` | Route handler: canonical JSON attachment. |
-| `/share/[tripId]/…` | Gate, then guest view (same sub-pages as travel). `unlock` and `lock` POST handlers nested here. |
-| `/api/trips…` | `GET/POST /api/trips`; `import/preview`, `import/confirm`; `[tripId]` (GET, PATCH, DELETE); `[tripId]/changes` (typed change set); `[tripId]/duplicate`; `[tripId]/date-range/preview|confirm`; `[tripId]/share`. |
+| `/share/[linkId]` | Generic password gate. After unlock it redirects into the viewer's Travel layout. `unlock` and `lock` POST handlers nested here. |
+| `/share/[linkId]/travel/…`, `/share/[linkId]/plan/…` | Link viewer, both layouts, read-only, content projected for the link's access level. Same content sub-pages as admins (no `settings`, no `preview`). |
+| `/api/trips…` | `GET/POST /api/trips`; `import/preview`, `import/confirm`; `[tripId]` (GET, PATCH, DELETE); `[tripId]/changes` (typed change set); `[tripId]/todos/[todoId]/status` (PUT, done/open; used from both modes); `[tripId]/duplicate`; `[tripId]/date-range/preview|confirm`; `[tripId]/share-links` (GET, POST) and `[tripId]/share-links/[linkId]` (PATCH name/level/enabled, POST `rotate`, DELETE). |
 
-Day to-dos anchor: `/…/days/<sectionId>#todos`.
+The same page components render both route trees: admins and link viewers differ only in the
+`Viewer` they resolve to. Day to-dos anchor: `/…/days/<sectionId>#todos`. The Travel root
+(`/trips/[tripId]/travel` or `/share/[linkId]/travel`) redirects to today's day while the trip is in
+progress, otherwise renders the Summary. The mode switch keeps the current page (day N in Travel ↔
+day N in Plan).
 
 ### Modules (feature-folder layout from `docs/agent-rules/project-architecture.md`)
 
@@ -73,27 +199,37 @@ Day to-dos anchor: `/…/days/<sectionId>#todos`.
 src/features/trips/
   schema/        trip-document.ts (Zod v1), trip-changes.ts (typed change ops), limits.ts
   domain/        remap-ids.ts, validate-references.ts, local-time.ts, date-range.ts,
-                 snapshot-to-document.ts, document-to-snapshot.ts, trip-view.ts (view model)
+                 snapshot-to-document.ts, document-to-snapshot.ts, trip-view.ts (view model),
+                 current-day.ts (resolveTripDay(trip, now) → before | during {sectionId} | after | undated)
   api/           context.ts (requireAdmin + repos), db.ts (repository over RPCs), trip-service.ts
                  (server use-cases), service.ts / queries.ts / mutations.ts (browser)
-  components/    views/ (shared read views), editor/ (Plan forms), list/, import/, settings/
-  pages/         trip-list.tsx, plan-*.tsx, travel-*.tsx
+  components/    views/ (shared views: layout = plan | travel, controls gated by can()),
+                 editor/ (Plan forms), list/, import/, settings/
+  pages/         trip-list.tsx, trip-page.tsx (one page per sub-page, used by both route trees)
+src/features/access/
+  viewer.ts, access-levels.ts (registry), permissions.ts, authorize.ts,
+  project-trip.ts (explicit allowlists per visibility tier), resolve-viewer.ts
 src/features/share/
-  api/           context.ts, db.ts, guest-session.ts (HMAC cookie), password.ts (argon2id),
-                 throttle.ts, guest-projection.ts (explicit allowlist)
-  components/    share-gate.tsx, share-settings.tsx, guest-download.tsx
+  api/           context.ts, db.ts (share links), link-session.ts (HMAC cookie per link),
+                 password.ts (argon2id), throttle.ts
+  components/    share-gate.tsx, share-links-settings.tsx, viewer-download.tsx
   pages/
 src/features/mcp/   (milestone 2)
 ```
 
-`trip-service.ts` is the single entry point for every use-case (list, get, create, applyChanges,
-previewImport/confirmImport, duplicate, previewDateRange/confirmDateRange, delete, export). Route
-handlers and, later, MCP tools call only this. UI components never contain validation, projection,
-data access or authorization.
+`trip-service.ts` is the single entry point for every use-case (list, get, getDay, getToday,
+create, applyChanges, setTodoStatus, previewImport/confirmImport, duplicate,
+previewDateRange/confirmDateRange, delete, export). Route handlers and, later, MCP tools call only
+this. UI components never contain validation, projection, data access or authorization. **Rule for
+every new feature:** if a person can do it in the UI, it exists as a service use-case with a typed
+input schema first, so the MCP adapter can call it without new business logic.
 
-One view model, three renderers: read views take `{ trip: TripView, mode: 'plan'|'travel'|'guest', basePath }`.
-`TripView` for guests is produced only by `guest-projection.ts`; a type-level `GuestTripView` omits
-every private field so a leak is a compile error.
+"Today" is computed on the server by `resolveTripDay` from the trip's IANA time zone, never from the
+phone's clock or time zone, so it is correct before you land and identical for web and MCP.
+
+One view model, two layouts: views take `{ trip: TripView, layout: "plan" | "travel", can, basePath }`,
+where `can(permission)` comes from the viewer's permissions. Link viewers only ever receive a
+`TripView` produced by `projectTrip` (see [Access model](#access-model)).
 
 ### Database (`supabase/migrations/`)
 
@@ -116,23 +252,41 @@ Tables — every trip-owned table has `trip_id uuid not null references trips on
   links, sort_order, `accommodation_id`, `driving_plan_id`.
 - `itinerary_item_places` — (item_id, place_id, sort_order): one row for a single venue/attraction,
   several for a meal slot's candidates.
-- `trip_places` — name, kind (restaurant|cafe|attraction|parking|weather|other), locality, address,
-  meal types, notes, links, nullable lat/lng (unused until maps).
+- `trip_places` — name, kind (restaurant|cafe|attraction|parking|weather|lodging|airport|stop|other),
+  locality, address, meal types, notes, links, and map fields, all optional in v1: `lat`, `lng`,
+  `google_place_id`, `maps_url`, `coordinate_source` (`manual` | `maps_url` | `import` |
+  `google_places`). **Every location in the trip is a place row**, so Milestone 3 draws markers from
+  one table (see [Designing for maps now](#designing-for-maps-now)).
 - `trip_accommodations` — name, area, address, check-in/out dates, status + status note, check-in/out
   windows, breakfast, kitchen, parking, facilities, free-cancellation date, links (reservation =
   admin-only; directions/pin = shareable), note.
-- `trip_driving_plans` — title, origin, destination, estimated travel text, distance text, notes,
-  links; `trip_driving_stops` — plan_id, sort_order, label, optional flag, parking tip, optional place_id.
+- `trip_driving_plans` — title, origin and destination (text plus optional `origin_place_id` /
+  `destination_place_id`), estimated travel text, distance text, notes, links, optional
+  `route_polyline` (unused until Milestone 3); `trip_driving_stops` — plan_id, sort_order, label,
+  optional flag, parking tip, optional place_id.
+- `trip_accommodations` also gets an optional `place_id` (its pin), alongside the address text.
 - `trip_booking_items` — section_id, name, status (booked_paid|booked|required|optional|no_booking|pending),
   detail (admin-only), link, sort_order.
 - `trip_todo_categories` — title, subtitle, urgent, sort_order; `trip_todos` — optional section_id
-  (null = trip-wide), optional category_id, title, details, status, due_date, sort_order, visibility.
+  (null = trip-wide), optional category_id, title, details, status (open|done), due_date,
+  sort_order, visibility, `completed_at`, `completed_by` (admin user id; cleared when reopened).
 - `trip_notes` — optional section_id, optional item_id, kind, text, sort_order, visibility.
+- `trip_resources` — title, url (https only), `kind` (`google_drive` | `link`, detected from the URL
+  and used for the icon), optional description, sort_order, visibility (always `private` in v1, so
+  only admins and Full trip viewers see resources; the column lets a resource be shared more widely
+  later). Room to add `file` resources with storage later without changing the page.
 - `trip_private_details` — category (price|personal|booking_reference|private_note), `fields jsonb`,
   and one nullable target column per target type (section, item, accommodation, booking item, place,
   driving plan) with a CHECK that at most one is set (none = trip-scoped).
-- `trip_shares` (one per trip: enabled, password_hash, share_revision), `share_attempts` (throttle
-  buckets), `trip_operations` (operation key → result, for retry-safe import/duplicate).
+- `trip_share_links` — `id` (opaque UUID used in the URL), `trip_id`, `name`, `access_level`
+  (enum `share_access_level`: `full` | `highlights`), `enabled`, `password_hash`, `revision`
+  (bumped on rotate, disable or access-level change), nullable `expires_at` (unused in v1, ready for
+  expiring links), `created_by`, `last_used_at`, timestamps. Many per trip. Never copied by
+  duplicate or import.
+- `share_attempts` (throttle buckets per link + source, plus a global ceiling), `trip_operations`
+  (operation key → result, for retry-safe import/duplicate).
+- Reserved for later, not created in v1: `trip_members(trip_id, user_id, access_level)` for named
+  viewer accounts, resolving to the same access levels.
 
 **Same-trip enforcement.** Every relationship is a composite foreign key
 `(trip_id, x_id) references x(trip_id, id)`, for required and optional links alike (optional ones
@@ -147,15 +301,17 @@ every incoming row with the authorised trip's ID.
 | --- | --- |
 | `trip_snapshot(trip_id)` | One statement → one consistent JSON snapshot incl. revision. |
 | `trip_apply_changes(trip_id, expected_revision?, changes jsonb)` | All upserts/deletes/reorders of one change set + revision bump, or nothing. Tables allowlisted; row `version` checks. |
-| `trip_create_from_snapshot(snapshot jsonb, op_key, actor)` | Whole new trip + children + disabled share row atomically; a repeated `op_key` returns the already-created trip. Used by create, **import** and **duplicate**. |
-| `trip_delete(trip_id, expected_revision)` | Trip, all dependants and its share in one transaction (FK cascade). |
-| `guest_trip_snapshot(trip_id)` / `share_lookup(trip_id)` / `share_attempt_hit(…)` | The guest service's only read path: allowlisted columns, `visibility = 'shareable'` filter applied in SQL, never touches `trip_private_details`. |
+| `trip_create_from_snapshot(snapshot jsonb, op_key, actor)` | Whole new trip + children atomically, with no share links; a repeated `op_key` returns the already-created trip. Used by create, **import** and **duplicate**. |
+| `trip_delete(trip_id, expected_revision)` | Trip, all dependants and all its share links in one transaction (FK cascade); open link sessions fail at the next request. |
+| `trip_set_todo_status(trip_id, todo_id, status, actor)` | One row: status and `completed_at/by`; bumps only the to-do's `version`, **not** the trip `revision`, so ticking during the trip never invalidates an open date-range or MCP preview. Fails if the to-do is not in that trip. Last-write-wins. |
+| `share_link_lookup(link_id)` / `share_attempt_hit(…)` | Link verification: returns trip ID, access level, enabled, revision and password hash for the server only. |
+| `highlights_trip_snapshot(trip_id)` | The Highlights level's only read path: allowlisted columns, `visibility = 'shareable'` filter applied in SQL, never touches `trip_private_details`. Full trip viewers use `trip_snapshot` plus `projectTrip`. |
 
 - **Import**: Zod parse → reference/ordering/date validation → `remap-ids` → preview. Confirm sends the
   remapped snapshot + op key to `trip_create_from_snapshot`.
 - **Duplicate**: `trip_snapshot` (consistent read) → same `remap-ids` routine (one old→new map per
   entity type, so three days pointing at one accommodation point at one copied accommodation; any
-  unresolved reference throws) → status `draft`, title "… copy" (editable), fresh share row disabled
+  unresolved reference throws) → status `draft`, title "… copy" (editable), no share links
   → `trip_create_from_snapshot` with op key. Deviation from the handoff: read and write are two
   database calls rather than one transaction; the read is still a single consistent snapshot and the
   source is never written.
@@ -169,19 +325,20 @@ every incoming row with the authorised trip's ID.
 
 1. `src/proxy.ts` — session presence; public prefixes `/`, `/sign-in`, `/api/auth/*`, `/share/*`;
    unauthenticated `/api/*` returns **401 JSON** instead of a redirect.
-2. `requireAdmin()` (new, beside `requireUser` in `src/features/auth/api/context.ts:18`) — used by
-   `createTripsContext`, hence by every admin page loader, API route, mutation and the export route.
-3. `routeHandler` (`src/lib/api/route-handler.ts:63`) — new same-origin check on non-GET requests
-   (`Origin`/`Sec-Fetch-Site`), plus `ApiError.forbidden`/`conflict` in `src/lib/api/errors.ts`.
-4. Guest: `requireGuest(tripId)` verifies cookie signature, audience, expiry, trip ID and the
-   current `share_revision` on every guest page and download.
-5. Database: composite FKs, grants, service-role-only functions.
+2. `resolveViewer()` — admins via `requireAdmin()` (done in WP1, `src/features/auth/api/context.ts`);
+   link viewers via the link cookie: signature, audience `share-link`, expiry, link ID matching the
+   URL, link enabled, link `revision` and access level unchanged. Then `authorize(viewer, permission,
+   tripId)` in every page loader, API route, trip-service use-case and the export route.
+3. `routeHandler` (`src/lib/api/route-handler.ts`) — same-origin check on non-GET requests (done in
+   WP1), plus `ApiError.forbidden`/`conflict`.
+4. Projection — every non-admin response is built by `projectTrip` for the viewer's permissions.
+5. Database: composite FKs, grants, service-role-only functions, and the SQL-filtered Highlights read.
 
 ## Milestone 1 — v1 web app
 
 Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`, and a docs update.
 
-### WP1 — Specs, cleanup and auth (no dependencies)
+### WP1 — Specs, cleanup and auth (no dependencies) — ✅ done (`840b58f`)
 - Copy the seven handoff files into `docs/product/` and add `docs/product/DECISIONS.md` (the table above).
 - Remove: `(auth)/sign-up`, OTP routes (`api/auth/otp/**`), `email-code-form`, `captcha.tsx`,
   hCaptcha config/env, `(account)/api/account/delete`, `delete-account*`, sign-in/up links in
@@ -194,7 +351,7 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
 - **Verify**: unit tests for proxy rules, `requireAdmin` (admin / non-admin / signed-out / auth outage),
   same-origin rejection. Grep proves no link to `/sign-in` in rendered UI.
 
-### WP2 — Theme and app shell (after WP1)
+### WP2 — Theme and app shell (after WP1) — ✅ done (`AdminShell`, `ThemeToggle`, trip tokens)
 - `next-themes` provider in `client-providers.tsx`; `suppressHydrationWarning` on `<html>`
   (`src/app/layout.tsx:33`); `ThemeToggle` built on `segmented-control.tsx`.
 - `src/styles/tokens.css`: brand tokens already follow the TRIPS kit; align neutrals with Ink
@@ -210,62 +367,127 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
 - Migrations for all tables, constraints, indexes, RLS, grants and functions above; `pnpm db:types`.
 - `supabase/tests/*.sql` (pgTAP via `supabase test db`): cross-trip reference rejected for every
   relationship; one dated section per date; window CHECK; cascade on delete; anon / authenticated
-  non-admin / authenticated admin cannot read or execute anything directly; guest snapshot never
-  returns private columns or private rows.
+  non-admin / authenticated admin cannot read or execute anything directly; the Highlights snapshot
+  never returns private columns or private rows; share links of one trip cannot point at another; `trip_set_todo_status` rejects a to-do from another trip,
+  sets and clears `completed_at/by`, and leaves the trip `revision` unchanged.
 - Scripts: `test:db`; schema drift = `pnpm db:types && git diff --exit-code src/types/database.ts`.
 - **Verify** against the local stack only (`SUPABASE_TARGET=local`).
 
 ### WP4 — Trip JSON contract and pure domain (after WP3; parallel with WP2)
 - `schema/trip-document.ts`: strict Zod v1 (`schemaVersion: 1`, unknown versions reported explicitly)
-  covering every entity above, incl. `sensitive`. `pnpm schema:generate` writes
+  covering every entity above, incl. `sensitive`, `resources` and the optional map fields on places
+  (see [Designing for maps now](#designing-for-maps-now)), so Milestone 3 needs no schema version
+  bump. `pnpm schema:generate` writes
   `schemas/trip.v1.schema.json`; a test fails on drift.
 - `domain/`: reference and ordering validation with path-specific errors that never echo values,
   real-date/range/IANA-zone/currency checks, ambiguous or nonexistent local time detection, size cap
-  before parsing, guest-snapshot detection (`format: "trip-share"` → "please supply canonical Trip
-  JSON"), `remap-ids`, document ⇄ snapshot mapping, date-range planner.
+  before parsing, viewer-download detection (`format: "trip-share"` at any access level → "please
+  supply canonical Trip JSON"), `remap-ids`, document ⇄ snapshot mapping, date-range planner,
+  `maps-url.ts` (extract coordinates or a place ID from a pasted Google Maps link when present; never
+  fetches), and `current-day.ts`
+  (`resolveTripDay`: the trip's local date from its IANA zone, mapped to the dated section for that
+  date; `before` / `after` / `undated` otherwise; a gap day inside the window resolves to the
+  nearest earlier day).
 - Synthetic fixtures in `src/features/trips/fixtures/` (rich trip with shared accommodation across
   three days, meal slot with three venues, private details on several targets; plus invalid variants).
 - **Verify**: unit tests incl. document → snapshot → document equality and remap completeness
-  (no old ID survives; shared references stay shared).
+  (no old ID survives; shared references stay shared); `resolveTripDay` across midnight in the trip
+  zone while the device is in another zone (e.g. 23:30 Bucharest vs 10:30 next day Auckland), first
+  and last day, before/after the trip, month-only windows and DST changes.
 
-### WP5 — Trip service and admin API (after WP3, WP4)
+### WP5 — Access model, trip service and admin API (after WP3, WP4)
+- `src/features/access/`: `Viewer`, the permission vocabulary, the access-level registry
+  (`full`, `highlights`), `authorize(viewer, permission, tripId)`, `projectTrip(snapshot,
+  permissions)` with per-tier allowlists and the `HighlightsTripView` type, and `resolveViewer` for
+  admins (link viewers are added in WP10). Every use-case below takes a `Viewer` and calls
+  `authorize` first.
 - `api/db.ts`, `api/context.ts`, `api/trip-service.ts`, route handlers under `(trips)/api/trips/**`,
   export route, browser `service.ts`/`queries.ts`/`mutations.ts` following
   `src/features/account/api/*` and `validatePathUuid` (`src/lib/api/validate.ts:63`).
 - `schema/trip-changes.ts`: discriminated union of typed changes with a per-entity mutable-field
-  allowlist (reused verbatim by MCP).
+  allowlist (reused verbatim by MCP), including `todo.setStatus`.
+- `setTodoStatus` use-case and `PUT /api/trips/[tripId]/todos/[todoId]/status` (body `{ status }`,
+  admin only, same-origin, rate-limited); `getDay` and `getToday` use-cases on top of
+  `resolveTripDay`. Browser mutation `useSetTodoStatus` with optimistic update and rollback, shared
+  by both layouts, the day view and Trip To-dos. The route checks `todo.setStatus`, never the mode.
 - **Verify**: integration tests (`*.int.test.ts`, `pnpm test:int`, local stack): two trips edited
   independently; import atomic rollback on a mid-way failure; confirm retry returns the same trip;
   duplicate isolation (edit copy's accommodation, change a to-do, delete a copied entity → original
   byte-identical); stale revision → 409; export → import → export round trip equal modulo IDs;
-  non-admin and signed-out get 403/401 on every route.
+  non-admin and signed-out get 403/401 on every route; a to-do status change with a to-do ID from
+  another trip is rejected, and a tick does not make an open date-range preview stale.
+- Unit tests for the access model: the permission table per access level; `projectTrip` with
+  `full` keeps every private field and drops only admin-operational data; with `highlights` it
+  keeps only allowlisted shareable fields (fixture sentinel values for prices, references, personal
+  details, private notes and reservation links must be absent); a link viewer is denied any other
+  trip.
 
 ### WP6 — Trip list, create, import, duplicate (after WP2, WP5)
 - `/` trip list (title, dates or window, status badge), blank-trip dialog, import dialog (file →
   preview with title, dates, counts, errors/notices → confirm), duplicate dialog with editable
   "… copy" title; all open the new trip in Plan mode. Loading, empty, error/retry states. Copy in
   `messages/en/trips.json` (register in `src/i18n/messages.ts` and `next.config.ts`).
-- **Verify**: RTL tests for dialogs and states; double-submit creates one trip.
+- Mobile: the list is a single column of large tappable cards; a trip in progress is pinned on top
+  with a "Today: Day N · <title>" shortcut straight into Travel mode; create/import/duplicate open as
+  bottom sheets on phones; importing accepts a file from the phone's Files app.
+- **Verify**: RTL tests for dialogs and states; double-submit creates one trip; manual check at
+  375px in both themes.
 
-### WP7 — Read views: Travel mode (after WP5; parallel with WP6)
+### WP7 — Trip views and both layouts (after WP5; parallel with WP6)
+- **Plan and Travel are layouts, not permissions.** The same view components render both; the
+  layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode
+  switch in the header keeps the current page. This WP builds both layouts read-only plus to-do
+  ticks; WP8 adds the Plan-only edit controls.
 - Shared components in `components/views/` for Summary (day rows with route, stay-change marker),
   Itinerary, Accommodations, Driving guide (collapsible cards, numbered stops, parking tips, copy
   stops, map links, `#drive-<id>` opens the card), Restaurants and cafés (grouped by day + meal slot,
-  then unlinked places), Trip To-dos (categories, scope label, link to `…/days/<id>#todos`).
+  then unlinked places), Trip To-dos (categories, scope label, link to `…/days/<id>#todos`),
+  Resources (title, icon by kind, opens in a new tab; page and navigation entry only for viewers
+  who can see private-tier content).
+- Map-ready presentation (see [Designing for maps now](#designing-for-maps-now)): day colour tokens
+  `--day-1` … `--day-10` in `tokens.css` (light and dark) used for day badges, the day list and
+  timeline accents; one icon per place kind in lists and cards; layout components built as a list
+  column that can later sit beside a map panel.
 - Day detail in the handoff's order: Overview (title, summary, theme tag, Start/Travel/Pace pill,
   rhythm note, overnight chip) → Logistics (driving plan link, stay card, parking) → Bookings →
   Timeline (time label, priority chip, links, meal slot "see options") → To-dos → Notes & tips →
   Optional ideas → Plan B → Walking and trails → Weather. Empty optional sections hidden.
-- Travel shell: phone-first, sticky bar with Overview/Days drawers, "Today" (trip time zone;
-  disabled outside the trip with a reason), previous/next day, must-see highlight toggle
-  (per-browser preference). No mutation controls rendered or reachable.
-- **Verify**: RTL per section incl. empty states; view built from the rich fixture.
+- **Travel shell, designed for the phone first:**
+  - Opening Travel mode while the trip is in progress lands on **today's day** (`getToday`,
+    trip time zone); otherwise on the Summary. Today is highlighted in the day list and Summary.
+  - A bottom bar within thumb reach: **Today** (hidden outside the trip, with a short reason in the
+    day list), **Days** (a sheet listing every day with date, title and overnight town),
+    **Guides** (Summary, Itinerary, Accommodations, Driving, Restaurants & cafés, and Resources
+    when the viewer can see it) and **To-dos**. A **Map** tab joins this bar in Milestone 3; leave
+    space for a fifth item.
+  - A sticky day header with previous/next day buttons; swipe between days as an enhancement only.
+  - The must-see highlight toggle (per-browser preference).
+  - On desktop the same content uses side rails instead of the bottom bar.
+- **Plan layout (read side):** the denser, overview-first arrangement used for planning: whole
+  itinerary with all days expanded, guide pages, Trip To-dos with categories and due dates. Viewers
+  with share links see it read-only.
+- **To-do ticks in both layouts:** whoever holds `todo.setStatus` (admins in v1) ticks and unticks
+  to-dos in Plan and in Travel (full-row tap target, optimistic update via `useSetTodoStatus`).
+  Viewers without it see the status as a read-only mark. Adding, editing, moving and deleting are
+  Plan-layout edit controls (WP8).
+- The day view on a phone puts what you need in the moment first: overview, then logistics (drive,
+  stay with tap-to-navigate address, parking), then the timeline; longer sections (walks, Plan B,
+  bookings) are collapsible.
+- **Verify**: RTL per section incl. empty states; view built from the rich fixture; landing on today
+  vs Summary with a mocked clock; to-do tick in either layout updates both the day view and Trip
+  To-dos and rolls back on failure; Travel renders no edit controls apart from to-do checkboxes; a
+  viewer without `todo.setStatus` gets no checkbox in either layout; the mode switch keeps the page;
+  manual check at 375px in both themes.
 
 ### WP8 — Plan-mode editor (after WP6, WP7)
-- Same views with `mode="plan"` adding edit affordances: forms via the existing `Form`
+- The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
+  link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking
   places/accommodation/driving plan, meal-slot candidates), places, accommodations, driving plans +
-  stops, booking items, notes, to-dos + categories, private details; visibility switch (default
+  stops, booking items, notes, to-dos + categories, resources (title + https URL), private details.
+  Every location field (stay, stop, parking, venue, weather town) picks or creates a place; place
+  forms take an optional Google Maps link and keep any coordinates it contains;
+  visibility switch (default
   private); move up/down and move-to-day; delete with `ConfirmationDialog`
   (`src/components/common/confirmation-dialog.tsx:24`).
 - **To-dos, one record two surfaces**: Trip To-dos and the day view both read `tripQueries.detail`
@@ -273,38 +495,70 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
   the React Query cache is updated once, so both reflect it. Trip To-dos can create trip-wide or
   day-assigned tasks.
 - Mode switch Plan ⇄ Travel, full export button in both modes.
-- **Verify**: RTL for forms; integration test that a to-do edited from either surface is the same row.
+- Mobile: each record edits in a full-height bottom sheet with a sticky Save bar above the keyboard;
+  "add a note / add a to-do / change a time" are reachable in two taps from the day view; unsaved
+  input survives the screen locking or the app going to the background.
+- **Verify**: RTL for forms; integration test that a to-do edited from either surface is the same row;
+  quick edits completed on a 375px viewport.
 
 ### WP9 — Destructive flows (after WP8)
 - Settings page: **date-range change** (preview dialog with old/new window, days kept, days becoming
   undated, days created → second confirmation; stale revision message) and **delete trip** (second
-  confirmation requiring the trip title, stating data and share are removed).
+  confirmation requiring the trip title, stating that its data and all share links are removed).
 - **Verify**: cancel leaves data untouched; out-of-range days keep content, notes, to-dos and task
-  status; concurrent change invalidates the confirmation; deleted trip's admin and share URLs 404.
+  status; concurrent change invalidates the confirmation; the deleted trip's admin URLs and every
+  one of its share links stop working immediately.
 
-### WP10 — Sharing and guest view (after WP7; settings UI after WP8)
-- Settings → Sharing: enable with password, copy link, rotate, disable; **guest preview** page
-  rendered from `guest-projection.ts`.
-- `/share/[tripId]`: generic gate (generic title/metadata, identical "unavailable" page for unknown
-  and disabled shares), `unlock` (bounded input, argon2id verify, throttle by trip + source with a
-  global ceiling, stored in `share_attempts`; source = Vercel's forwarded client IP), cookie
-  `Secure; HttpOnly; SameSite=Lax; Path=/share/<tripId>; Max-Age=7d`, signed with
-  `GUEST_SESSION_SECRET`, audience `guest`. `lock` clears it. Rotation/disable bump `share_revision`.
-- Guest pages are server-rendered only (no trip data in client caches or storage). Redacted download
-  built in the browser from the same projection, envelope `format: "trip-share"`.
+### WP10 — Share links and viewer access (after WP7; settings UI after WP8)
+- **Settings → Share links** (admins, `trip.share.manage`): list the trip's links with name, access
+  level, enabled state and last used; create a link (name, access level `Full trip` or `Highlights`,
+  password), copy its URL, rotate its password, change its access level, disable or delete it. The
+  form states plainly what each level reveals ("Full trip shows everything, including prices and
+  booking references"). Rotating, disabling or changing the level bumps the link `revision` and ends
+  its open sessions.
+- **Preview as viewer**: `/trips/[tripId]/plan/preview/[accessLevel]` renders the trip through
+  `projectTrip` for that level, so you can check what Full trip and Highlights viewers see.
+- `/share/[linkId]`: generic gate (generic title and metadata; one identical "unavailable" page for
+  unknown, disabled, expired and deleted links), `unlock` (bounded input, argon2id verify, throttle
+  by link + source with a global ceiling, stored in `share_attempts`; source = Vercel's forwarded
+  client IP), cookie `Secure; HttpOnly; SameSite=Lax; Path=/share/<linkId>; Max-Age=7d`, signed with
+  `SHARE_LINK_SECRET`, audience `share-link`, carrying link ID, trip ID, access level and link
+  revision. `lock` clears it. `resolveViewer` turns a valid cookie into a link `Viewer`.
+- **Viewer route tree**: `/share/[linkId]/travel/…` and `/share/[linkId]/plan/…` render the same
+  page components as admins, read-only, with a mode switch; the Travel root opens on today's day
+  while the trip is in progress. No to-do checkboxes, edit controls, share settings, export or delete
+  appear for any v1 access level, and the matching API routes refuse link viewers.
+- Viewer pages are server-rendered (no trip data in client caches or browser storage). A **viewer
+  download** is generated from the same projection, envelope `format: "trip-share"` with the access
+  level recorded; the Full trip download therefore contains private data, the Highlights one does not.
 - Headers on every `/share/*` response incl. the gate: `X-Robots-Tag: noindex, nofollow`,
   `Cache-Control: private, no-store` (set in `next.config.ts` `headers()` and in handlers).
-- **Verify**: unit tests for cookie tamper/expiry/cross-trip/revision, throttle, projection allowlist;
-  integration: fixture sentinel values (prices, refs, private notes, reservation links) appear in no
-  guest HTML, RSC payload, metadata or download; download equals projection.
+- **Verify**: unit tests for cookie tamper, expiry, wrong link, cross-trip, stale revision and
+  changed access level, and throttling; integration: with a Highlights link the fixture sentinel
+  values (prices, references, personal details, private notes, reservation links) appear in no HTML,
+  RSC payload, metadata or download, while with a Full trip link they all appear; neither level ever
+  receives share-link data or another trip; downloads equal the projection; two links on one trip
+  are rotated and disabled independently; the Resources page, its navigation entry and the Drive URL
+  are present for Full trip and absent for Highlights (a direct request to the Highlights
+  resources URL returns the same not-found page as any unknown page); Highlights pages contain no
+  access-level name, "hidden"/"private" wording, empty sections or counts that include hidden items.
 
 ### WP11 — End-to-end acceptance (after WP9, WP10)
 - Playwright against a production build + local Supabase with seeded admin sessions and synthetic
-  trips (`e2e/`, `pnpm test:e2e`). Cover every row of the handoff's acceptance table that is still in
-  scope: admin access and non-admin denial, trip management, duplication, modes (no edit control in
-  Travel; direct write calls rejected), JSON import errors and round trip, every day section and
-  guide, to-do edit from both surfaces and after a date-range move, guest access (wrong/correct
-  password, throttle, lock, expiry, rotation, disable, direct URL), redaction, both themes, mobile viewport.
+  trips (`e2e/`, `pnpm test:e2e`). Two projects: **mobile (iPhone-size, touch) runs first and is the
+  release gate**, desktop second. Cover every row of the handoff's acceptance table that is still in
+  scope: admin access and non-admin denial, trip management, duplication, modes as layouts (edit
+  controls only in the admin Plan layout; to-do ticks in both admin layouts; direct write calls
+  rejected for link viewers), JSON import errors and round trip, every day section and guide, to-do
+  edit from both surfaces and after a date-range move, share-link access for **both access levels**
+  (wrong/correct password, throttle, lock, expiry, rotation, disable, level change, direct URL),
+  redaction per level, both themes.
+- New flows: Travel opens on today's day during a trip (clock fixed inside the trip window) and on
+  the Summary before it, for admins and link viewers; ticking a to-do in Travel and in Plan on a
+  phone and seeing it everywhere; Full trip and Highlights viewers switch between both layouts and can
+  never tick or edit (UI and direct API calls).
+- Mobile audits: no horizontal scroll at 375px on every route, tap targets at least 44px, Lighthouse
+  mobile (performance and accessibility at least 90) on the day view.
 - Record results in `docs/verification.md`, separating local passes from live-only checks.
 
 ### WP12 — Deployment and real trip (needs live access; after WP11)
@@ -312,15 +566,18 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
    (Google Cloud OAuth client: authorised redirect = Supabase callback), Site URL and redirect URLs
    for `https://trips.adrianmanduc.com`.
 2. Vercel project: env vars (`NEXT_PUBLIC_SITE_URL`, Supabase URL + publishable key,
-   `SUPABASE_SECRET_KEY`, `GUEST_SESSION_SECRET`), Node runtime, domain + DNS. Preview deployments:
+   `SUPABASE_SECRET_KEY`, `SHARE_LINK_SECRET`), Node runtime, domain + DNS. Preview deployments:
    protected and never pointed at the production database.
 3. Both admins sign in with Google → insert two rows in `app_admins` → **disable sign-ups** in
    Supabase → confirm a third Google account is refused.
 4. Live checks: HTTPS cookies, two simultaneous admin sessions, `noindex`/`no-store` headers on
-   `/share/*`, sitemap/robots, guest flow on a phone.
+   `/share/*`, sitemap/robots. **On both of your real phones** (iOS Safari and Android Chrome if you
+   have both): sign in, Add to Home Screen and reopen, Travel mode on mobile data, tick a to-do in
+   each mode, open a Full trip and a Highlights link in a private window and compare, both themes.
 5. Backups: document Supabase backups for the chosen plan plus a `supabase db dump` routine; test a
    restore into a disposable project. Per-trip full JSON export is the second line.
-6. `docs/operations.md`: env, admin add/remove, share password rotation, backup/restore.
+6. `docs/operations.md`: env, admin add/remove, creating and revoking share links and what each
+   access level reveals, password rotation, backup/restore.
 7. Convert the HTML guide to canonical Trip JSON (kept out of git), validate against the schema,
    import privately, review against the HTML in both themes. Strip the leftovers the HTML still
    contains (one unredacted price) into private details.
@@ -335,10 +592,19 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
 - **M2-2 Authorization.** `/mcp` (Streamable HTTP, Node runtime) with its own bearer-token check,
   protected-resource metadata, scopes `trips:read` and `trips:write`. Token subject → Auth user →
   must be in `app_admins` **and** flagged `mcp_enabled` (Adrian only at first). Revocation by
-  clearing the flag or revoking the grant. Guest cookies and admin browser sessions are not accepted here.
-- **M2-3 Read tools.** `list_trips`, `get_trip`, `get_trip_day`: explicit `tripId` on every detail
-  call, return stable IDs + `revision`, built from a projection that excludes private details and
-  contacts by default; free text is returned as data fields, never as instructions.
+  clearing the flag or revoking the grant. Share-link cookies and admin browser sessions are not
+  accepted here. The token resolves to an `mcp` `Viewer` whose permissions are the admin set narrowed
+  by its scopes (`trips:read` → `trip.view`, i.e. shareable content only, per the handoff's "exclude
+  private details by default"; an optional `trips:read_private` adds `trip.viewPrivate`;
+  `trips:write` adds `trip.edit` and `todo.setStatus`), so every tool runs through the same `authorize` and `projectTrip` as the web
+  app. Share-link management, deletion and date-range changes are not granted to MCP.
+- **M2-3 Read tools.** `list_trips` (marks a trip in progress and its current day), `get_trip`,
+  `get_trip_day` (by section ID, or `day: "today"` resolved by `resolveTripDay` in the trip's time
+  zone, returning a clear "trip not in progress" result outside the trip), `list_todos` (trip-wide
+  and per-day, with status and due date): explicit `tripId` on every detail call, return stable IDs +
+  `revision`, built from a projection that excludes private details and contacts by default; free
+  text is returned as data fields, never as instructions. All of them call the same `trip-service`
+  use-cases as the web app (`getToday`, `getDay`, …).
 - **M2-4 Preview/apply.** `preview_trip_changes` validates a `trip-changes.ts` change set (same
   schema and allowlist as the web editor; no sharing, deletion, date-range or account operations),
   resolves every ID inside the one named trip, stores `trip_change_previews(id, actor, trip_id,
@@ -347,9 +613,45 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
   `trip_apply_changes` once. Changed trip → "stale preview, preview again". A retried apply returns
   the recorded result (preview ID is the operation key). `trip_audit_log` records actor, trip,
   operation, revision; no sensitive values in logs.
+- **M2-4b To-do completion.** Recommended: a dedicated `set_todo_status(tripId, todoId, status)`
+  write tool that calls the same `setTodoStatus` use-case as the Travel-mode checkbox. It changes one
+  reversible field, so ChatGPT's own write-approval prompt serves as the confirmation instead of a
+  separate preview step; it is audited like any write and needs the `trips:write` scope. Any other
+  to-do change (title, day, deletion) goes through preview/apply. This is a deliberate exception to
+  the handoff's "preview before every write"; confirm it at M2-1 or fall back to preview/apply for
+  ticks too.
 - **M2-5 Verification.** Integration tests: unauthorised/expired/revoked tokens, read-only scope
   cannot apply, cross-trip IDs rejected at service and database, stale preview, concurrent browser
-  edit, double apply. Then connect in ChatGPT against **synthetic trips** before real data (live-only).
+  edit, double apply, `get_trip_day("today")` before/during/after a trip with a fixed clock, and a to-do
+  ticked through MCP showing as done in the web app (and the reverse). Then connect in ChatGPT
+  against **synthetic trips** before real data (live-only).
+
+## Milestone 3 — Maps (V2, after M1; independent of M2)
+
+- **M3-1 Setup and checks (no code).** Google Cloud project with billing and budget alerts; enable
+  Maps JavaScript API, Places API (New) and Routes API; a browser key restricted to the production
+  and local origins and to those APIs (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`), a Map ID with light and
+  dark map styles (`NEXT_PUBLIC_GOOGLE_MAP_ID`). Confirm current pricing and the storage terms for
+  place IDs and coordinates. Embedded iframes cannot show custom markers, so the Maps JavaScript API
+  with Advanced Markers is the target.
+- **M3-2 Map features.** A pure selector `getMapFeatures(tripView, scope)` (scope: trip, one day,
+  one guide such as Restaurants) returns markers (place, day colour, order number, kind icon,
+  label) and route lines (driving plans in stop order). It runs on the projected view, so access
+  levels are respected automatically. Unit-tested with the fixtures.
+- **M3-3 `TripMap` component.** Lazy-loaded only when a map is opened (saves mobile data); Advanced
+  Markers drawn as custom HTML in the TRIPS style (day colour, order number, kind icon), clustering
+  for dense areas, tap a marker for a bottom-sheet place card with "Open in Google Maps" and
+  directions; follows the app theme.
+- **M3-4 Where maps appear.** Map tab in the Travel bottom bar (today's day by default, day filter);
+  a map strip on the day view; a sticky map panel beside the list on desktop Plan and Travel layouts
+  and on guide pages (Accommodations, Driving, Restaurants & cafés). Same for share-link viewers.
+- **M3-5 Placing things on the map.** Plan editor gets Places autocomplete to pick a place (stores
+  `google_place_id`, name and address), drag-to-adjust pins, and a "missing location" list to fill
+  in places without coordinates. Driving plans can fetch a route polyline once and store it.
+- **M3-6 MCP.** Read tools include place coordinates and IDs (as allowed by the terms), and the
+  change set can set a place's location, so ChatGPT can help place things on the map.
+- **Verification.** Selector tests; Playwright on the mobile profile with the Maps API stubbed
+  (markers, day filter, place card, theme); a live check on real phones with the real key.
 
 ## Verification summary
 
@@ -359,8 +661,10 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
 | pgTAP constraints/grants, integration tests, Playwright | Local Supabase (Docker) |
 | Google sign-in, sign-up disabled, real cookies over HTTPS, headers via Vercel, DNS, backups/restore | Live Supabase + domain |
 | ChatGPT connection, approvals, write actions | Live ChatGPT account |
+| Maps rendering, Places autocomplete, real markers on phones | Live Google Maps Platform key (Milestone 3) |
 
 ## Open items that need Adrian
 
 - Google Cloud OAuth client and Supabase/Vercel/DNS access at WP12.
-- M2-1 outcome decides the OAuth approach for MCP.
+- M2-1 outcome decides the OAuth approach for MCP, and whether to-do ticks may skip the preview step
+  (M2-4b).

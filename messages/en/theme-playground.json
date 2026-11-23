@@ -1,9 +1,7 @@
 {
   "eyebrow": "Application theme playground",
   "title": "A calm palette for every screen.",
-  "description": "Light is the default theme. Use the toggle to preview the dark token set.",
-  "switchToLight": "Use light theme",
-  "switchToDark": "Preview dark theme",
+  "description": "The theme follows your system by default. Use the switch to preview light and dark.",
   "lightTheme": "Light",
   "darkTheme": "Dark",
   "navigation": {
@@ -11,6 +9,7 @@
     "title": "TRIPS UI",
     "label": "Design system sections",
     "colors": "Colors",
+    "trip": "Trip tokens",
     "button": "Button",
     "form": "Form controls",
     "alert": "Alerts",
@@ -25,6 +24,42 @@
     "eyebrow": "Foundations",
     "title": "Semantic color tokens.",
     "description": "A shared palette keeps application surfaces, actions and feedback consistent."
+  },
+  "trip": {
+    "eyebrow": "Trip planning",
+    "title": "Pace, priority and day boxes.",
+    "description": "Tokens for the itinerary views. Each pairs a surface with a readable foreground in both themes.",
+    "paceLabel": "Pace",
+    "pace": {
+      "relaxed": "Relaxed",
+      "moderate": "Moderate",
+      "busy": "Busy",
+      "travel": "Travel day"
+    },
+    "priorityLabel": "Priority",
+    "priority": {
+      "must": "Must-see",
+      "flexible": "Flexible",
+      "optional": "Optional",
+      "booked": "Booked"
+    },
+    "calloutLabel": "Day boxes",
+    "callout": {
+      "tip": "Notes & tips",
+      "tipText": "Fuel up before the pass; there are no stations for 120 km.",
+      "idea": "Optional ideas",
+      "ideaText": "Short walk to the lookout if the weather holds.",
+      "todo": "To-dos for this day",
+      "todoText": "Confirm the boat departure time.",
+      "alert": "Decision needed",
+      "alertText": "Choose between the ferry and the flight by Friday."
+    },
+    "timelineLabel": "Timeline",
+    "timeline": {
+      "first": "Depart for the coast",
+      "second": "Lunch · harbour café",
+      "third": "Sunset walk"
+    }
   },
   "swatches": {
     "background": "Background",
