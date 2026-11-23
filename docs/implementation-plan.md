@@ -363,7 +363,15 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
   dropdown menu, sheet (mobile drawers), popover. Extend `/dev/theme-playground` with the new tokens.
 - **Verify**: playground in both themes; no hydration warning; no flash on reload.
 
-### WP3 — Database schema and functions (after WP1)
+### WP3 — Database schema and functions (after WP1) — ✅ done
+Built as `supabase/migrations/20261124000100_create_trip_schema.sql` and
+`20261124000200_create_trip_functions.sql`, tested by `supabase/tests/database/*.test.sql`
+(93 tests). Notes for later packages: RLS is enabled with **no policies** and browser roles have no
+grants (the service role does everything, so admin policies were unnecessary); a dated day requires
+trip start/end dates and must fall inside them (checked by `trip_validate` in every write);
+functions raise `TR404` / `TR409` / `TR422`, which WP5 maps to HTTP 404 / 409 / 422; the
+change-set column allowlist lives in `trip_mutable_columns` and must match `trip-changes.ts`.
+
 - Migrations for all tables, constraints, indexes, RLS, grants and functions above; `pnpm db:types`.
 - `supabase/tests/*.sql` (pgTAP via `supabase test db`): cross-trip reference rejected for every
   relationship; one dated section per date; window CHECK; cascade on delete; anon / authenticated

@@ -66,6 +66,8 @@ Requires Node.js 24 or newer and pnpm.
 | `pnpm db:migrate` | Apply pending migrations to the `SUPABASE_TARGET` database |
 | `pnpm db:reset` | Rebuild the local database from migrations (local target only) |
 | `pnpm db:types` | Regenerate `src/types/database.ts` from the `SUPABASE_TARGET` database |
+| `pnpm db:drift` | Regenerate the types and fail if they differ from the committed file |
+| `pnpm test:db` | Run the pgTAP database tests in `supabase/tests` (local stack only) |
 
 ## Project structure
 
@@ -104,6 +106,10 @@ Schema changes are SQL migrations in `supabase/migrations/`. After adding one:
 2. Regenerate `src/types/database.ts` with `pnpm db:types`. The output is formatted for you.
 
 `pnpm db:reset` rebuilds the local database from scratch and refuses to touch the hosted one.
+
+The local stack uses ports 55321–55329 (API on 55321, database on 55322, Studio on 55323) so it can run beside other local Supabase projects.
+
+Trip data is reachable only through the service role: browser roles have no table grants and RLS has no policies. Multi-row writes go through the `trip_*` database functions in `supabase/migrations/20261124000200_create_trip_functions.sql`, which raise `TR404` (not found or another trip's record), `TR409` (stale revision or version) or `TR422` (invalid change). `pnpm test:db` covers same-trip foreign keys, access and those functions.
 
 Browser code never queries tables directly: it calls `/api/...` routes, and server repositories map rows to DTOs.
 

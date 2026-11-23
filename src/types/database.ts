@@ -1,64 +1,576 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.18"
-  },
+
   public: {
     Tables: {
       app_admins: {
         Row: {
-          created_at: string,
-          user_id: string
+          created_at: string, user_id: string
         },
+        ComputedFields: never,
         Insert: {
-          created_at?: string,
-          user_id: string
+          created_at?: string, user_id: string
         },
         Update: {
-          created_at?: string,
-          user_id?: string
+          created_at?: string, user_id?: string
         },
-        Relationships: []
+        Relationships: [
+
+        ]
+      },
+      itinerary_item_places: {
+        Row: {
+          created_at: string, item_id: string, place_id: string, sort_order: number, trip_id: string
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, item_id: string, place_id: string, sort_order?: number, trip_id: string
+        },
+        Update: {
+          created_at?: string, item_id?: string, place_id?: string, sort_order?: number, trip_id?: string
+        },
+        Relationships: [
+          {
+            foreignKeyName: "itinerary_item_places_item_fk",
+            columns: ["trip_id", "item_id"],
+            isOneToOne: false,
+            referencedRelation: "itinerary_items",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "itinerary_item_places_place_fk",
+            columns: ["trip_id", "place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "itinerary_item_places_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      itinerary_items: {
+        Row: {
+          accommodation_id: string | null, created_at: string, description: string | null, driving_plan_id: string | null, end_date: string | null, end_time: string | null, end_time_zone: string | null, id: string, links: NonNullable<Json>, location: string | null, priority: Database["public"]["Enums"]["item_priority"] | null, section_id: string, sort_order: number, start_date: string | null, start_time: string | null, start_time_zone: string | null, state: Database["public"]["Enums"]["item_state"], time_label: string | null, title: string, trip_id: string, type: Database["public"]["Enums"]["item_type"], updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          accommodation_id?: string | null, created_at?: string, description?: string | null, driving_plan_id?: string | null, end_date?: string | null, end_time?: string | null, end_time_zone?: string | null, id?: string, links?: NonNullable<Json>, location?: string | null, priority?: Database["public"]["Enums"]["item_priority"] | null, section_id: string, sort_order: number, start_date?: string | null, start_time?: string | null, start_time_zone?: string | null, state?: Database["public"]["Enums"]["item_state"], time_label?: string | null, title: string, trip_id: string, type: Database["public"]["Enums"]["item_type"], updated_at?: string, version?: number
+        },
+        Update: {
+          accommodation_id?: string | null, created_at?: string, description?: string | null, driving_plan_id?: string | null, end_date?: string | null, end_time?: string | null, end_time_zone?: string | null, id?: string, links?: NonNullable<Json>, location?: string | null, priority?: Database["public"]["Enums"]["item_priority"] | null, section_id?: string, sort_order?: number, start_date?: string | null, start_time?: string | null, start_time_zone?: string | null, state?: Database["public"]["Enums"]["item_state"], time_label?: string | null, title?: string, trip_id?: string, type?: Database["public"]["Enums"]["item_type"], updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "itinerary_items_accommodation_fk",
+            columns: ["trip_id", "accommodation_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_accommodations",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "itinerary_items_driving_plan_fk",
+            columns: ["trip_id", "driving_plan_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_driving_plans",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "itinerary_items_section_fk",
+            columns: ["trip_id", "section_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_sections",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "itinerary_items_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      share_attempts: {
+        Row: {
+          attempts: number, bucket: string, window_start: string
+        },
+        ComputedFields: never,
+        Insert: {
+          attempts?: number, bucket: string, window_start: string
+        },
+        Update: {
+          attempts?: number, bucket?: string, window_start?: string
+        },
+        Relationships: [
+
+        ]
+      },
+      trip_accommodations: {
+        Row: {
+          address: string | null, area: string | null, breakfast: string | null, check_in_date: string | null, check_in_window: string | null, check_out_date: string | null, check_out_window: string | null, created_at: string, facilities: string | null, free_cancellation_until: string | null, id: string, kitchen: string | null, links: NonNullable<Json>, name: string, note: string | null, parking: string | null, place_id: string | null, reservation_url: string | null, sort_order: number, status: Database["public"]["Enums"]["booking_status"] | null, status_note: string | null, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          address?: string | null, area?: string | null, breakfast?: string | null, check_in_date?: string | null, check_in_window?: string | null, check_out_date?: string | null, check_out_window?: string | null, created_at?: string, facilities?: string | null, free_cancellation_until?: string | null, id?: string, kitchen?: string | null, links?: NonNullable<Json>, name: string, note?: string | null, parking?: string | null, place_id?: string | null, reservation_url?: string | null, sort_order?: number, status?: Database["public"]["Enums"]["booking_status"] | null, status_note?: string | null, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          address?: string | null, area?: string | null, breakfast?: string | null, check_in_date?: string | null, check_in_window?: string | null, check_out_date?: string | null, check_out_window?: string | null, created_at?: string, facilities?: string | null, free_cancellation_until?: string | null, id?: string, kitchen?: string | null, links?: NonNullable<Json>, name?: string, note?: string | null, parking?: string | null, place_id?: string | null, reservation_url?: string | null, sort_order?: number, status?: Database["public"]["Enums"]["booking_status"] | null, status_note?: string | null, trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_accommodations_place_fk",
+            columns: ["trip_id", "place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_accommodations_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_booking_items: {
+        Row: {
+          created_at: string, detail: string | null, id: string, link: string | null, name: string, section_id: string, sort_order: number, status: Database["public"]["Enums"]["booking_status"], trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, detail?: string | null, id?: string, link?: string | null, name: string, section_id: string, sort_order: number, status?: Database["public"]["Enums"]["booking_status"], trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          created_at?: string, detail?: string | null, id?: string, link?: string | null, name?: string, section_id?: string, sort_order?: number, status?: Database["public"]["Enums"]["booking_status"], trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_booking_items_section_fk",
+            columns: ["trip_id", "section_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_sections",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_booking_items_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_driving_plans: {
+        Row: {
+          created_at: string, destination_place_id: string | null, destination_text: string | null, distance: string | null, estimated_travel: string | null, id: string, links: NonNullable<Json>, notes: string | null, origin_place_id: string | null, origin_text: string | null, route_polyline: string | null, sort_order: number, title: string, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, destination_place_id?: string | null, destination_text?: string | null, distance?: string | null, estimated_travel?: string | null, id?: string, links?: NonNullable<Json>, notes?: string | null, origin_place_id?: string | null, origin_text?: string | null, route_polyline?: string | null, sort_order?: number, title: string, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          created_at?: string, destination_place_id?: string | null, destination_text?: string | null, distance?: string | null, estimated_travel?: string | null, id?: string, links?: NonNullable<Json>, notes?: string | null, origin_place_id?: string | null, origin_text?: string | null, route_polyline?: string | null, sort_order?: number, title?: string, trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_driving_plans_destination_fk",
+            columns: ["trip_id", "destination_place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_driving_plans_origin_fk",
+            columns: ["trip_id", "origin_place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_driving_plans_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_driving_stops: {
+        Row: {
+          created_at: string, id: string, is_optional: boolean, label: string, parking_tip: string | null, place_id: string | null, plan_id: string, sort_order: number, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, id?: string, is_optional?: boolean, label: string, parking_tip?: string | null, place_id?: string | null, plan_id: string, sort_order: number, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          created_at?: string, id?: string, is_optional?: boolean, label?: string, parking_tip?: string | null, place_id?: string | null, plan_id?: string, sort_order?: number, trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_driving_stops_place_fk",
+            columns: ["trip_id", "place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_driving_stops_plan_fk",
+            columns: ["trip_id", "plan_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_driving_plans",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_driving_stops_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_notes: {
+        Row: {
+          created_at: string, id: string, item_id: string | null, kind: Database["public"]["Enums"]["note_kind"], section_id: string | null, sort_order: number, text: string, trip_id: string, updated_at: string, version: number, visibility: Database["public"]["Enums"]["content_visibility"]
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, id?: string, item_id?: string | null, kind?: Database["public"]["Enums"]["note_kind"], section_id?: string | null, sort_order: number, text: string, trip_id: string, updated_at?: string, version?: number, visibility?: Database["public"]["Enums"]["content_visibility"]
+        },
+        Update: {
+          created_at?: string, id?: string, item_id?: string | null, kind?: Database["public"]["Enums"]["note_kind"], section_id?: string | null, sort_order?: number, text?: string, trip_id?: string, updated_at?: string, version?: number, visibility?: Database["public"]["Enums"]["content_visibility"]
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_notes_item_fk",
+            columns: ["trip_id", "item_id"],
+            isOneToOne: false,
+            referencedRelation: "itinerary_items",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_notes_section_fk",
+            columns: ["trip_id", "section_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_sections",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_notes_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_operations: {
+        Row: {
+          actor: string | null, created_at: string, kind: string, op_key: string, trip_id: string | null
+        },
+        ComputedFields: never,
+        Insert: {
+          actor?: string | null, created_at?: string, kind: string, op_key: string, trip_id?: string | null
+        },
+        Update: {
+          actor?: string | null, created_at?: string, kind?: string, op_key?: string, trip_id?: string | null
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_operations_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_places: {
+        Row: {
+          address: string | null, coordinate_source: Database["public"]["Enums"]["coordinate_source"] | null, created_at: string, google_place_id: string | null, id: string, kind: Database["public"]["Enums"]["place_kind"], lat: number | null, links: NonNullable<Json>, lng: number | null, locality: string | null, maps_url: string | null, meal_types: (string)[], name: string, notes: string | null, sort_order: number, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          address?: string | null, coordinate_source?: Database["public"]["Enums"]["coordinate_source"] | null, created_at?: string, google_place_id?: string | null, id?: string, kind?: Database["public"]["Enums"]["place_kind"], lat?: number | null, links?: NonNullable<Json>, lng?: number | null, locality?: string | null, maps_url?: string | null, meal_types?: (string)[], name: string, notes?: string | null, sort_order?: number, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          address?: string | null, coordinate_source?: Database["public"]["Enums"]["coordinate_source"] | null, created_at?: string, google_place_id?: string | null, id?: string, kind?: Database["public"]["Enums"]["place_kind"], lat?: number | null, links?: NonNullable<Json>, lng?: number | null, locality?: string | null, maps_url?: string | null, meal_types?: (string)[], name?: string, notes?: string | null, sort_order?: number, trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_places_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_private_details: {
+        Row: {
+          accommodation_id: string | null, booking_item_id: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at: string, driving_plan_id: string | null, fields: NonNullable<Json>, id: string, item_id: string | null, place_id: string | null, section_id: string | null, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          accommodation_id?: string | null, booking_item_id?: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          accommodation_id?: string | null, booking_item_id?: string | null, category?: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields?: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_private_details_accommodation_fk",
+            columns: ["trip_id", "accommodation_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_accommodations",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_booking_item_fk",
+            columns: ["trip_id", "booking_item_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_booking_items",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_driving_plan_fk",
+            columns: ["trip_id", "driving_plan_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_driving_plans",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_item_fk",
+            columns: ["trip_id", "item_id"],
+            isOneToOne: false,
+            referencedRelation: "itinerary_items",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_place_fk",
+            columns: ["trip_id", "place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_section_fk",
+            columns: ["trip_id", "section_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_sections",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_resources: {
+        Row: {
+          created_at: string, description: string | null, id: string, kind: Database["public"]["Enums"]["resource_kind"], sort_order: number, title: string, trip_id: string, updated_at: string, url: string, version: number, visibility: Database["public"]["Enums"]["content_visibility"]
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, description?: string | null, id?: string, kind?: Database["public"]["Enums"]["resource_kind"], sort_order: number, title: string, trip_id: string, updated_at?: string, url: string, version?: number, visibility?: Database["public"]["Enums"]["content_visibility"]
+        },
+        Update: {
+          created_at?: string, description?: string | null, id?: string, kind?: Database["public"]["Enums"]["resource_kind"], sort_order?: number, title?: string, trip_id?: string, updated_at?: string, url?: string, version?: number, visibility?: Database["public"]["Enums"]["content_visibility"]
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_resources_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_sections: {
+        Row: {
+          accommodation_id: string | null, booking_note: string | null, created_at: string, date: string | null, details: NonNullable<Json>, driving_plan_id: string | null, id: string, overnight_kind: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label: string | null, pace: Database["public"]["Enums"]["section_pace"] | null, parking_place_id: string | null, rhythm_note: string | null, sort_order: number, start_text: string | null, summary: string | null, theme_tag: string | null, title: string, travel_text: string | null, trip_id: string, updated_at: string, version: number, weather_place_id: string | null
+        },
+        ComputedFields: never,
+        Insert: {
+          accommodation_id?: string | null, booking_note?: string | null, created_at?: string, date?: string | null, details?: NonNullable<Json>, driving_plan_id?: string | null, id?: string, overnight_kind?: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label?: string | null, pace?: Database["public"]["Enums"]["section_pace"] | null, parking_place_id?: string | null, rhythm_note?: string | null, sort_order: number, start_text?: string | null, summary?: string | null, theme_tag?: string | null, title: string, travel_text?: string | null, trip_id: string, updated_at?: string, version?: number, weather_place_id?: string | null
+        },
+        Update: {
+          accommodation_id?: string | null, booking_note?: string | null, created_at?: string, date?: string | null, details?: NonNullable<Json>, driving_plan_id?: string | null, id?: string, overnight_kind?: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label?: string | null, pace?: Database["public"]["Enums"]["section_pace"] | null, parking_place_id?: string | null, rhythm_note?: string | null, sort_order?: number, start_text?: string | null, summary?: string | null, theme_tag?: string | null, title?: string, travel_text?: string | null, trip_id?: string, updated_at?: string, version?: number, weather_place_id?: string | null
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_sections_accommodation_fk",
+            columns: ["trip_id", "accommodation_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_accommodations",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_sections_driving_plan_fk",
+            columns: ["trip_id", "driving_plan_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_driving_plans",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_sections_parking_place_fk",
+            columns: ["trip_id", "parking_place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_sections_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }, {
+            foreignKeyName: "trip_sections_weather_place_fk",
+            columns: ["trip_id", "weather_place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }
+        ]
+      },
+      trip_share_links: {
+        Row: {
+          access_level: Database["public"]["Enums"]["share_access_level"], created_at: string, created_by: string | null, enabled: boolean, expires_at: string | null, id: string, last_used_at: string | null, name: string, password_hash: string | null, revision: number, trip_id: string, updated_at: string
+        },
+        ComputedFields: never,
+        Insert: {
+          access_level: Database["public"]["Enums"]["share_access_level"], created_at?: string, created_by?: string | null, enabled?: boolean, expires_at?: string | null, id?: string, last_used_at?: string | null, name: string, password_hash?: string | null, revision?: number, trip_id: string, updated_at?: string
+        },
+        Update: {
+          access_level?: Database["public"]["Enums"]["share_access_level"], created_at?: string, created_by?: string | null, enabled?: boolean, expires_at?: string | null, id?: string, last_used_at?: string | null, name?: string, password_hash?: string | null, revision?: number, trip_id?: string, updated_at?: string
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_share_links_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_todo_categories: {
+        Row: {
+          created_at: string, id: string, is_urgent: boolean, sort_order: number, subtitle: string | null, title: string, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, id?: string, is_urgent?: boolean, sort_order: number, subtitle?: string | null, title: string, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          created_at?: string, id?: string, is_urgent?: boolean, sort_order?: number, subtitle?: string | null, title?: string, trip_id?: string, updated_at?: string, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_todo_categories_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_todos: {
+        Row: {
+          category_id: string | null, completed_at: string | null, completed_by: string | null, created_at: string, details: string | null, due_date: string | null, id: string, section_id: string | null, sort_order: number, status: Database["public"]["Enums"]["todo_status"], title: string, trip_id: string, updated_at: string, version: number, visibility: Database["public"]["Enums"]["content_visibility"]
+        },
+        ComputedFields: never,
+        Insert: {
+          category_id?: string | null, completed_at?: string | null, completed_by?: string | null, created_at?: string, details?: string | null, due_date?: string | null, id?: string, section_id?: string | null, sort_order: number, status?: Database["public"]["Enums"]["todo_status"], title: string, trip_id: string, updated_at?: string, version?: number, visibility?: Database["public"]["Enums"]["content_visibility"]
+        },
+        Update: {
+          category_id?: string | null, completed_at?: string | null, completed_by?: string | null, created_at?: string, details?: string | null, due_date?: string | null, id?: string, section_id?: string | null, sort_order?: number, status?: Database["public"]["Enums"]["todo_status"], title?: string, trip_id?: string, updated_at?: string, version?: number, visibility?: Database["public"]["Enums"]["content_visibility"]
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_todos_category_fk",
+            columns: ["trip_id", "category_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_todo_categories",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_todos_section_fk",
+            columns: ["trip_id", "section_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_sections",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_todos_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trips: {
+        Row: {
+          created_at: string, created_by: string | null, end_date: string | null, id: string, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null
+        },
+        Update: {
+          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null
+        },
+        Relationships: [
+
+        ]
       },
       user_preferences: {
         Row: {
-          created_at: string,
-          key: string,
-          updated_at: string,
-          user_id: string,
-          value: Json
+          created_at: string, key: string, updated_at: string, user_id: string, value: NonNullable<Json>
         },
+        ComputedFields: never,
         Insert: {
-          created_at?: string,
-          key: string,
-          updated_at?: string,
-          user_id: string,
-          value: Json
+          created_at?: string, key: string, updated_at?: string, user_id: string, value: NonNullable<Json>
         },
         Update: {
-          created_at?: string,
-          key?: string,
-          updated_at?: string,
-          user_id?: string,
-          value?: Json
+          created_at?: string, key?: string, updated_at?: string, user_id?: string, value?: NonNullable<Json>
         },
-        Relationships: []
+        Relationships: [
+
+        ]
       }
     },
     Views: Record<never, never>,
     Functions: {
-      is_app_admin: { Args: never, Returns: boolean }
+      highlights_trip_snapshot:
+      { Args: { p_trip_id: string }, Returns: Json },
+      is_app_admin:
+      { Args: Record<PropertyKey, never>, Returns: boolean },
+      is_link_list:
+      { Args: { p_value: Json }, Returns: boolean },
+      is_valid_time_zone:
+      { Args: { p_zone: string }, Returns: boolean },
+      share_attempt_hit:
+      { Args: { p_bucket: string, p_limit: number, p_window_seconds: number }, Returns: boolean },
+      share_link_lookup:
+      { Args: { p_link_id: string },
+        Returns: {
+          access_level: Database["public"]["Enums"]["share_access_level"], enabled: boolean, expires_at: string, link_id: string, password_hash: string, revision: number, trip_id: string
+        }[] },
+      trip_apply_changes:
+      { Args: { p_actor: string, p_changes: Json, p_expected_revision: number, p_trip_id: string }, Returns: number },
+      trip_child_tables:
+      { Args: Record<PropertyKey, never>,
+        Returns: {
+          defaults: Json, snapshot_key: string, table_name: string
+        }[] },
+      trip_create_from_snapshot:
+      { Args: { p_actor: string, p_kind: string, p_op_key: string, p_snapshot: Json }, Returns: string },
+      trip_delete:
+      { Args: { p_expected_revision: number, p_trip_id: string }, Returns: undefined },
+      trip_mutable_columns:
+      { Args: { p_table: string }, Returns: (string)[] },
+      trip_set_todo_status:
+      { Args: { p_actor: string, p_status: Database["public"]["Enums"]["todo_status"], p_todo_id: string, p_trip_id: string }, Returns: Json },
+      trip_snapshot:
+      { Args: { p_trip_id: string }, Returns: Json },
+      trip_validate:
+      { Args: { p_trip_id: string }, Returns: undefined }
     },
-    Enums: Record<never, never>,
+    Enums: {
+      booking_status: "booked_paid" | "booked" | "required" | "optional" | "no_booking" | "pending", content_visibility: "shareable" | "private", coordinate_source: "manual" | "maps_url" | "import" | "google_places", item_priority: "must" | "flexible" | "optional" | "booked", item_state: "idea" | "tentative" | "confirmed", item_type: "flight" | "drive" | "lodging" | "activity" | "venue" | "meal" | "note", note_kind: "note" | "tip" | "warning" | "decision" | "preference" | "open_question" | "idea", overnight_kind: "place" | "in_transit" | "none", place_kind: "restaurant" | "cafe" | "attraction" | "parking" | "weather" | "lodging" | "airport" | "stop" | "other", private_detail_category: "price" | "personal" | "booking_reference" | "private_note", resource_kind: "google_drive" | "link", section_pace: "relaxed" | "moderate" | "busy" | "travel_day" | "flexible", share_access_level: "full" | "highlights", todo_status: "open" | "done", trip_status: "draft" | "planned" | "archived"
+    },
     CompositeTypes: Record<never, never>
   }
 };
@@ -71,25 +583,21 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
     Row: infer R
   }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
       Row: infer R
     }
       ? R
@@ -100,14 +608,12 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
     Insert: infer I
   }
@@ -125,14 +631,12 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
     Update: infer U
   }
@@ -150,14 +654,12 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -167,14 +669,12 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
@@ -182,6 +682,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
-  },
+    Enums: {
+      booking_status: ["booked_paid", "booked", "required", "optional", "no_booking", "pending"], content_visibility: ["shareable", "private"], coordinate_source: ["manual", "maps_url", "import", "google_places"], item_priority: ["must", "flexible", "optional", "booked"], item_state: ["idea", "tentative", "confirmed"], item_type: ["flight", "drive", "lodging", "activity", "venue", "meal", "note"], note_kind: ["note", "tip", "warning", "decision", "preference", "open_question", "idea"], overnight_kind: ["place", "in_transit", "none"], place_kind: ["restaurant", "cafe", "attraction", "parking", "weather", "lodging", "airport", "stop", "other"], private_detail_category: ["price", "personal", "booking_reference", "private_note"], resource_kind: ["google_drive", "link"], section_pace: ["relaxed", "moderate", "busy", "travel_day", "flexible"], share_access_level: ["full", "highlights"], todo_status: ["open", "done"], trip_status: ["draft", "planned", "archived"]
+    }
+  }
 } as const;

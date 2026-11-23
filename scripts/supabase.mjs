@@ -6,7 +6,9 @@
  *
  * SUPABASE_TARGET is read from the environment, then .env.local, then .env.
  *
- * Usage: node scripts/supabase.mjs <types|migrate|reset>
+ * Usage: node scripts/supabase.mjs <types|migrate|reset|test>
+ *
+ * `test` runs the pgTAP tests in supabase/tests against the local stack only.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
@@ -89,6 +91,16 @@ switch (command) {
     break;
   }
 
+  case "test": {
+    if (target === "remote") {
+      fail("Database tests write fixture data and run against the local stack only. "
+        + "Set SUPABASE_TARGET=local and run `pnpm db:start`.");
+    }
+
+    run("supabase test db");
+    break;
+  }
+
   default:
-    fail(`Unknown command "${command ?? ""}". Use types, migrate or reset.`);
+    fail(`Unknown command "${command ?? ""}". Use types, migrate, reset or test.`);
 }

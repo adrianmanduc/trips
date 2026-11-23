@@ -57,9 +57,10 @@ export function createUserPreferencesRepository(client: SupabaseClient<Database>
 
     /** Upserts every given key. Values must already be validated. */
     async update(userId: string, preferences: UserPreferences): Promise<void> {
+      // The column is NOT NULL; known preference values are never null.
       const rows = Object.entries(preferences)
-        .filter(([key, value]) => isPreferenceKey(key) && value !== undefined)
-        .map(([key, value]) => ({ key, user_id: userId, value: value as Json }));
+        .filter(([key, value]) => isPreferenceKey(key) && value !== undefined && value !== null)
+        .map(([key, value]) => ({ key, user_id: userId, value: value as NonNullable<Json> }));
 
       if (rows.length === 0) {
         return;

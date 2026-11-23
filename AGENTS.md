@@ -62,6 +62,9 @@ the change directly affects.
   stack). Never run destructive commands against the remote target.
 - Browser code never queries Supabase tables directly. It calls the
   application API (`/api/...`); server repositories map rows to DTOs.
+- Database changes come with pgTAP tests in `supabase/tests/database/`, run with
+  `pnpm test:db` against the local stack. `pnpm db:drift` must pass before a
+  commit that touches migrations.
 
 ## Git commits
 
