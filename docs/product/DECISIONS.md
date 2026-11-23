@@ -7,7 +7,8 @@ differs from them, this table wins. The work-package plan is in
 | Topic | Decision | Effect on the handoff |
 | --- | --- | --- |
 | Admin sign-in | **Google only.** No email code or magic link, no `/sign-up`, no captcha, no self-service account deletion. | No password or recovery flow. |
-| Admin provisioning | Both admins sign in with Google once after deploy. Their Auth user IDs are inserted into `app_admins` with SQL, then sign-up is disabled in the Supabase dashboard. | Replaces "provision out of band". A signed-in non-admin sees a generic "no access" page. |
+| Admin provisioning | Both admins sign in with Google once after deploy. One creates the workspace and adds the other as a member with SQL (see README), then sign-up is disabled in the Supabase dashboard. | Replaces "provision out of band". A signed-in account in no workspace sees a generic "no access" page. |
+| Tenancy | Workspaces from the start, because the app may become a SaaS. Every trip belongs to one workspace; its members (roles `owner`, `admin`) are the admins of its trips. Another workspace's trips do not exist for them. v1: one workspace, no switcher, no sign-up. | Replaces the handoff's global admin allowlist (`app_admins`). |
 | Signed-out behaviour | `/` is a minimal branded page with **no links**. Admin URLs redirect to `/sign-in?redirectTo=…`. `/sign-in` is linked nowhere and absent from `robots.txt` and the sitemap. | The handoff said `/` redirects to sign-in. |
 | Hosting | **Vercel** and **hosted Supabase**. | No Dockerfile, Compose, reverse proxy or trusted-proxy work. Headers are set by the app. |
 | Theme and brand | Light **and** dark, system default, toggle in every shell. Branded **TRIPS** with the dot-matrix kit in [docs/brand](../brand/README.md): brand colour Sky Deep `#007A93` (light) and Sky `#2EE6FF` (dark) on Ink/Paper neutrals. | New. Replaces the earlier teal-green proposal. |

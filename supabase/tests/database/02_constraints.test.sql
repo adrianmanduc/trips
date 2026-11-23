@@ -11,9 +11,13 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(41);
 
-insert into public.trips (id, slug, title, start_date, end_date, time_zone) values
-  ('a0000000-0000-4000-8000-000000000000', 'trip-a', 'Trip A', '2027-01-24', '2027-01-30', 'Pacific/Auckland'),
-  ('b0000000-0000-4000-8000-000000000000', 'trip-b', 'Trip B', null, null, 'Europe/Bucharest');
+insert into public.workspaces (id, name) values ('0a000000-0000-4000-8000-000000000000', 'Workspace');
+
+insert into public.trips (id, workspace_id, slug, title, start_date, end_date, time_zone) values
+  ('a0000000-0000-4000-8000-000000000000', '0a000000-0000-4000-8000-000000000000', 'trip-a', 'Trip A',
+   '2027-01-24', '2027-01-30', 'Pacific/Auckland'),
+  ('b0000000-0000-4000-8000-000000000000', '0a000000-0000-4000-8000-000000000000', 'trip-b', 'Trip B',
+   null, null, 'Europe/Bucharest');
 
 insert into public.trip_places (id, trip_id, name, kind) values
   ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000000', 'Harbour cafe', 'cafe'),
@@ -138,13 +142,13 @@ select throws_ok($$update public.trip_private_details set driving_plan_id = 'b00
 select throws_ok($$insert into public.trip_sections (trip_id, date, title, sort_order) values
   ('a0000000-0000-4000-8000-000000000000', '2027-01-24', 'Second arrival', 2)$$,
   '23505', null, 'one dated day per trip per date');
-select throws_ok($$insert into public.trips (slug, title, start_date, end_date) values ('x', 'X', '2027-02-01', '2027-01-01')$$,
+select throws_ok($$insert into public.trips (workspace_id, slug, title, start_date, end_date) values ('0a000000-0000-4000-8000-000000000000', 'x', 'X', '2027-02-01', '2027-01-01')$$,
   '23514', null, 'end date cannot be before start date');
-select throws_ok($$insert into public.trips (slug, title, window_year) values ('x', 'X', 2027)$$,
+select throws_ok($$insert into public.trips (workspace_id, slug, title, window_year) values ('0a000000-0000-4000-8000-000000000000', 'x', 'X', 2027)$$,
   '23514', null, 'a window year needs a month');
-select throws_ok($$insert into public.trips (slug, title, window_month, start_date, end_date) values ('x', 'X', 1, '2027-01-01', '2027-01-02')$$,
+select throws_ok($$insert into public.trips (workspace_id, slug, title, window_month, start_date, end_date) values ('0a000000-0000-4000-8000-000000000000', 'x', 'X', 1, '2027-01-01', '2027-01-02')$$,
   '23514', null, 'a trip has either a month window or dates, not both');
-select throws_ok($$insert into public.trips (slug, title, time_zone) values ('x', 'X', 'Mars/Olympus')$$,
+select throws_ok($$insert into public.trips (workspace_id, slug, title, time_zone) values ('0a000000-0000-4000-8000-000000000000', 'x', 'X', 'Mars/Olympus')$$,
   'TR422', null, 'unknown time zones are rejected');
 select throws_ok($$update public.itinerary_items set end_time_zone = 'Mars/Olympus'
   where id = 'a0000000-0000-4000-8000-000000000006'$$,

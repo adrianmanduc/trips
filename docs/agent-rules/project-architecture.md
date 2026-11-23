@@ -17,7 +17,7 @@
 src/app/                 Routes, route groups and metadata routes (thin files)
 src/components/ui/       shadcn-derived primitives (application-owned code)
 src/components/common/   Providers, error screen, shared app widgets
-src/components/layout/   Shared page chrome (footer)
+src/components/layout/   Shared page chrome (member shell); feature controls come in as slots
 src/features/<feature>/  Product features (see below)
 src/lib/                 Infrastructure: api (route handler, rate limit), http, logger, storage
 src/hooks/               Cross-feature hooks
@@ -28,27 +28,51 @@ src/types/               Shared types
 
 ## Feature folders
 
-Each feature owns its UI, data access and logic:
+Each feature owns its UI, data access and logic. A feature uses only the
+folders it needs:
 
 ```text
 src/features/<feature>/
   api/service.ts      Browser HTTP calls over browserHttpClient
   api/queries.ts      queryOptions factories (<feature>Queries) and query hooks
   api/mutations.ts    Mutation hooks, each with a mutationKey
-  api/context.ts      Server route context (server-only)
-  api/db.ts           Server repository: rows to DTOs (server-only)
-  api/errors.ts       Feature error codes, when needed
+  api/context.ts      Server route context, for small features without server/
+  schema/             Zod contracts shared by browser and server (request bodies,
+                      documents, change sets); no storage details
+  domain/             Pure logic with colocated *.test.ts; no I/O, no server code
+  server/             Server-only code, each file starting with `import "server-only"`:
+    context.ts        Route context (viewer + service) and shared routeHandler options
+    use-cases.ts      Every use-case; authorises the viewer first
+    repository.ts     Database access: rows to DTOs
+    errors.ts         Transport-neutral errors and their API mapping
+    persistence/      Mapping between documents, snapshots and database operations
+  fixtures/           Synthetic test data (never real trips)
   components/         Feature UI
   pages/<name>.tsx    Page components; src/app route files re-export them
-  types.ts            Feature types
-  <logic>.ts          Pure, client-safe logic, with a colocated *.test.ts
+  types.ts            Read models and DTOs shared by browser and server
 ```
 
 - File names are kebab-case. Group hooks by kind in `queries.ts` and
   `mutations.ts` instead of one file per hook.
+- `api/` is browser code: it never imports `server/`. Neither do `schema/`,
+  `domain/`, `components/` or `types.ts`. Routes, pages and other server
+  code import `server/`.
 - A feature may import another feature only along a clear dependency (for
-  example, `account` uses `requireUser` from `auth`). Infrastructure
-  (`src/lib`, `src/components/ui`) never imports from a feature.
+  example, `trips` uses `access`, and `access` uses `auth` to resolve a
+  viewer). `access` never imports `trips`.
+- Infrastructure (`src/lib`, `src/components`, `src/utils`, `src/hooks`)
+  never imports from a feature; feature controls come in as props or slots.
+- ESLint (`no-restricted-imports` in `eslint.config.mjs`) enforces the three
+  rules above.
 - Shared infrastructure belongs in `src/lib`, not in a feature.
 - Route files in `src/app` stay thin: pages re-export a component from
   `features/<feature>/pages/`, and route handlers call feature services.
+  Route params come from `routeHandler`'s `params` (`uuidParam(params,
+  "tripId")`), never from the URL path by position.
+
+## Tenancy
+
+Workspaces are the tenant boundary. A member Viewer carries its
+`workspaceId`; the trips repository is created for that workspace, and every
+trip database function checks it, so another workspace's trip is "not found".
+Workspace-level actions (list, create, import) use `authorizeMember`.

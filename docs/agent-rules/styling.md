@@ -40,6 +40,8 @@ definition of done for every UI change.
   `bg-callout-{tip,idea,todo,alert}` with `border-callout-*-border`, and
   `border-timeline-spine` / `bg-timeline-dot` / `bg-timeline-meal`.
 - Signed-in admin pages render inside `AdminShell`
-  (`src/features/app-shell/components/admin-shell.tsx`), which owns the header
-  (logo, page actions, theme switch, sign out). Pages check admin access first.
+  (`src/components/layout/admin-shell.tsx`), which owns the header (logo, page
+  actions, theme switch). Feature controls come in through slots
+  (`actions`, `accountActions={<SignOutButton />}`), so the layout never
+  imports a feature. Pages check admin access first.
 - Animations use `motion-safe:` variants so reduced motion shows the final state.

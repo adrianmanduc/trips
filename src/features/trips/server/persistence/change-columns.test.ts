@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { tripChangeSchema, tripChangeSetSchema } from "../../schema/trip-changes";
+
+import { changeSetColumns, toDatabaseOperations } from "./change-columns";
+
+vi.mock("server-only", () => ({}));
+
+const id = "10000000-0000-4000-8000-000000000001";
+const sectionId = "10000000-0000-4000-8000-000000000002";
+
+describe("toDatabaseOperations", () => {
+  it("inserts a created record with its columns and id", () => {
+    const change = tripChangeSchema.parse({
+      entity: "item",
+      fields: {
+        sectionId, sortOrder: 2, startTime: "13:05", startTimeZone: "Pacific/Auckland", title: "Lunch", type: "meal"
+      },
+      id,
+      op: "create",
+    });
+
+    expect(toDatabaseOperations([change])).toEqual([{
+      op: "insert",
+      row: {
+        id,
+        section_id: sectionId,
+        sort_order: 2,
+        start_time: "13:05",
+        start_time_zone: "Pacific/Auckland",
+        title: "Lunch",
+        type: "meal",
+      },
+      table: "itinerary_items",
+    }]);
+  });
+
+  it("updates only the changed columns, with the expected version", () => {
+    const change = tripChangeSchema.parse({
+      entity: "accommodation", expectedVersion: 3, fields: { checkOut: null }, id, op: "update"
+    });
+
+    expect(toDatabaseOperations([change])).toEqual([
+      {
+        expectedVersion: 3, id, op: "update", row: { check_out_date: null }, table: "trip_accommodations"
+      },
+    ]);
+  });
+
+  it("links and unlinks item places by insert and delete", () => {
+    const { changes } = tripChangeSetSchema.parse({
+      changes: [
+        {
+          entity: "itemPlace", itemId: id, op: "link", placeId: sectionId, sortOrder: 1
+        },
+        { entity: "itemPlace", itemId: id, op: "unlink", placeId: sectionId },
+      ],
+      expectedRevision: 4,
+    });
+
+    expect(toDatabaseOperations(changes)).toEqual([
+      { op: "insert", row: { item_id: id, place_id: sectionId, sort_order: 1 }, table: "itinerary_item_places" },
+      { op: "delete", row: { item_id: id, place_id: sectionId }, table: "itinerary_item_places" },
+    ]);
+  });
+
+  it("sends every private-detail target so moving a detail clears the old one", () => {
+    const change = tripChangeSchema.parse({
+      entity: "privateDetail",
+      fields: { category: "price", fields: { amount: 120, currency: "EUR" }, placeId: id },
+      id,
+      op: "update",
+    });
+
+    expect(toDatabaseOperations([change])[0]).toMatchObject({
+      op: "update",
+      row: {
+        accommodation_id: null, booking_item_id: null, driving_plan_id: null, item_id: null, place_id: id, section_id: null,
+      },
+    });
+  });
+
+  it("updates the trip row itself", () => {
+    const change = tripChangeSchema.parse({ entity: "trip", fields: { timeZone: "Europe/Bucharest" }, op: "update" });
+
+    expect(toDatabaseOperations([change])).toEqual([{ op: "update", row: { time_zone: "Europe/Bucharest" }, table: "trips" }]);
+  });
+});
+
+describe("changeSetColumns", () => {
+  it("lists every writable column per table", () => {
+    const columns = changeSetColumns();
+
+    expect(columns.trip_todos).not.toContain("status");
+    expect(columns.trip_todos).not.toContain("completed_by");
+    // Written by the date-range flow only; editor change sets cannot set it.
+    expect(columns.trips).toContain("start_date");
+    expect(Object.keys(columns)).toHaveLength(14);
+  });
+});

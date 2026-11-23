@@ -19,8 +19,9 @@
     "db:migrate": "node scripts/supabase.mjs migrate",
     "db:reset": "node scripts/supabase.mjs reset",
     "db:types": "node scripts/supabase.mjs types",
-    "db:drift": "pnpm db:types && git diff --exit-code -- src/types/database.ts",
+    "db:drift": "node scripts/supabase.mjs drift",
     "test:db": "node scripts/supabase.mjs test",
+    "test:int": "node scripts/supabase.mjs test-int",
     "schema:generate": "vitest run src/features/trips/schema --update",
     "prepare": "husky"
   },

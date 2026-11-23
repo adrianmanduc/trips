@@ -60,15 +60,16 @@ export async function validate<TSchema extends z.ZodTypeAny>(
   return result.data;
 }
 
-export function validatePathUuid(request: Request, fromEnd = 0): string {
-  const pathnameParts = new URL(request.url).pathname.split("/").filter(Boolean);
-  const maybeUuid = pathnameParts[pathnameParts.length - 1 - fromEnd];
-  if (!maybeUuid) {
-    throw new ValidationError({ error: "Invalid path UUID" });
-  }
-  const parsed = uuidSchema.safeParse(maybeUuid);
+/**
+ * A UUID route segment by name, e.g. `uuidParam(params, "tripId")` for
+ * `[tripId]`. Anything else is a 400, so handlers never see a malformed id.
+ */
+export function uuidParam(params: Record<string, string | string[] | undefined>, name: string): string {
+  const parsed = uuidSchema.safeParse(params[name]);
+
   if (!parsed.success) {
-    throw new ValidationError({ error: "Invalid path UUID", issues: zodIssues(parsed.error) });
+    throw new ValidationError({ error: "Invalid path UUID", param: name });
   }
+
   return parsed.data;
 }

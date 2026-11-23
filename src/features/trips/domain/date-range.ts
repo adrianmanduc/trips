@@ -1,7 +1,5 @@
 import { compareDates, eachDate, isWithin } from "./dates";
 
-import type { TripChangeOperation } from "./trip-snapshot";
-
 export type DateRangeSection = {
   id: string,
   /** Null for an undated section. */
@@ -20,9 +18,9 @@ export type DateRangePlan = {
   /** Days outside the new window; they become undated sections with all content. */
   unscheduledDays: { sectionId: string, previousDate: string }[],
   /** Empty days created for dates in the new window that had none. */
-  createdDays: { sectionId: string, date: string }[],
-  /** One change set for `trip_apply_changes`, to run with the revision the plan was built from. */
-  operations: TripChangeOperation[]
+  createdDays: { sectionId: string, date: string, title: string }[],
+  /** Every section id in its new order. */
+  order: string[]
 };
 
 type PlanOptions = {
@@ -38,8 +36,9 @@ type PlanOptions = {
  *
  * Resulting order: dated days by date, then sections that were already
  * undated (in their previous order), then the days that just lost their date
- * (in date order). The caller previews the plan, then applies `operations`
- * with the revision it was built from, so a concurrent edit fails as stale.
+ * (in date order). The plan is pure data; the server turns it into one change
+ * set and applies it with the revision it was built from, so a concurrent
+ * edit fails as stale.
  */
 export function planDateRangeChange(
   sections: readonly DateRangeSection[],
@@ -66,53 +65,20 @@ export function planDateRangeChange(
   const createdDays = exact
     ? eachDate(exact.startDate, exact.endDate)
       .filter((date) => !keptDates.has(date))
-      .map((date) => ({ date, sectionId: newSectionId() }))
+      .map((date) => ({ date, sectionId: newSectionId(), title: newDayTitle(date) }))
     : [];
 
   const datedOrder = [...keptDays, ...createdDays].sort((a, b) => compareDates(a.date, b.date));
   const unscheduledOrder = [...unscheduledDays].sort((a, b) => compareDates(a.previousDate, b.previousDate));
-  const finalOrder = [
-    ...datedOrder.map((day) => day.sectionId),
-    ...alreadyUndated,
-    ...unscheduledOrder.map((day) => day.sectionId),
-  ];
 
-  const created = new Map(createdDays.map((day) => [day.sectionId, day.date]));
-  const unscheduled = new Set(unscheduledDays.map((day) => day.sectionId));
-
-  const operations: TripChangeOperation[] = [
-    {
-      op: "upsert",
-      row: exact
-        ? { end_date: exact.endDate, start_date: exact.startDate, window_month: null, window_year: null }
-        : {
-          end_date: null,
-          start_date: null,
-          window_month: next && "month" in next ? next.month : null,
-          window_year: next && "month" in next ? next.year ?? null : null,
-        },
-      table: "trips",
-    },
-    ...finalOrder.map((sectionId, index): TripChangeOperation => {
-      const date = created.get(sectionId);
-
-      if (date !== undefined) {
-        return {
-          op: "upsert",
-          row: { date, id: sectionId, sort_order: index, title: newDayTitle(date) },
-          table: "trip_sections",
-        };
-      }
-
-      return {
-        op: "upsert",
-        row: unscheduled.has(sectionId)
-          ? { date: null, id: sectionId, sort_order: index }
-          : { id: sectionId, sort_order: index },
-        table: "trip_sections",
-      };
-    }),
-  ];
-
-  return { createdDays, keptDays, operations, unscheduledDays };
+  return {
+    createdDays,
+    keptDays,
+    order: [
+      ...datedOrder.map((day) => day.sectionId),
+      ...alreadyUndated,
+      ...unscheduledOrder.map((day) => day.sectionId),
+    ],
+    unscheduledDays,
+  };
 }

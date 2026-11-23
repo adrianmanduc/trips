@@ -1,0 +1,297 @@
+import { createClient } from "@supabase/supabase-js";
+import {
+  afterAll, beforeAll, describe, expect, it, vi
+} from "vitest";
+
+import { remapTripIds } from "../domain/remap-ids";
+import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
+
+import { changeSetColumns } from "./persistence/change-columns";
+import { createTripsRepository } from "./repository";
+import { createTripService } from "./use-cases";
+
+import type { TripDocument } from "../schema/trip-document";
+import type { Viewer } from "@/features/access/viewer";
+import type { Database } from "@/types/database";
+
+vi.mock("server-only", () => ({}));
+// Errors carry only codes, so printing them helps when the database rejects a call.
+vi.mock("@/lib/logger", () => ({
+  Logger: {
+    error: (message: string, payload: unknown) => console.error(message, JSON.stringify(payload)),
+    warn: vi.fn(),
+  },
+}));
+
+/*
+ * Runs against the local Supabase stack (`pnpm test:int`). Every workspace,
+ * trip and user created here is deleted afterwards.
+ */
+const url = process.env.TRIPS_INT_SUPABASE_URL;
+const key = process.env.TRIPS_INT_SUPABASE_SECRET_KEY;
+
+if (!url || !key) {
+  throw new Error("Run integration tests with `pnpm test:int` (local Supabase stack).");
+}
+
+// These tests create and delete data with the service role: never against a hosted project.
+if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
+  throw new Error("Integration tests only run against a local Supabase stack.");
+}
+
+const client = createClient<Database>(url, key, { auth: { persistSession: false } });
+const createdTrips = new Set<string>();
+const createdWorkspaces = new Set<string>();
+const dayTitle = (date: string) => `Day ${date}`;
+let repository: ReturnType<typeof createTripsRepository>;
+let service: ReturnType<typeof createTripService>;
+let member: Viewer;
+let memberUserId: string;
+let workspaceId: string;
+
+const operationKey = () => globalThis.crypto.randomUUID();
+
+async function importRichTrip(): Promise<string> {
+  const { tripId } = await service.confirmImport(member, JSON.stringify(richTripDocument), operationKey());
+  createdTrips.add(tripId);
+  return tripId;
+}
+
+async function exportOf(tripId: string): Promise<TripDocument> {
+  return (await service.exportTrip(member, tripId)).document;
+}
+
+/**
+ * Replaces every id by its position in the document and writes completion
+ * instants one way (Postgres returns "+00:00" for "Z"), so copies compare.
+ */
+function normalizeIds(document: TripDocument): TripDocument {
+  let counter = 0;
+  const remapped = remapTripIds(document, () => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`).document;
+
+  return {
+    ...remapped,
+    todos: remapped.todos.map((todo) => ({
+      ...todo,
+      completedAt: todo.completedAt && new Date(todo.completedAt).toISOString(),
+    })),
+  };
+}
+
+async function idOf(tripId: string, pick: (trip: TripDocument) => string): Promise<string> {
+  return pick(await exportOf(tripId));
+}
+
+beforeAll(async () => {
+  const { data, error } = await client.auth.admin.createUser({
+    email: `int-${globalThis.crypto.randomUUID()}@example.test`,
+    email_confirm: true,
+  });
+
+  if (error || !data.user) {
+    throw error ?? new Error("Could not create the test user");
+  }
+
+  memberUserId = data.user.id;
+  workspaceId = await createWorkspace("Integration");
+  member = { kind: "member", role: "owner", userId: memberUserId, workspaceId };
+  repository = createTripsRepository(client, workspaceId);
+  service = createTripService({ repository });
+});
+
+async function createWorkspace(name: string): Promise<string> {
+  const { data, error } = await client.rpc("create_workspace", { p_name: name, p_owner: memberUserId });
+
+  if (error || !data) {
+    throw error ?? new Error("Could not create the test workspace");
+  }
+
+  createdWorkspaces.add(data);
+  return data;
+}
+
+afterAll(async () => {
+  for (const tripId of createdTrips) {
+    await client.from("trips").delete().eq("id", tripId);
+  }
+
+  for (const id of createdWorkspaces) {
+    await client.from("workspaces").delete().eq("id", id);
+  }
+
+  if (memberUserId) {
+    await client.auth.admin.deleteUser(memberUserId);
+  }
+});
+
+describe("trip service against the database", () => {
+  it("allows exactly the columns the database allows", async () => {
+    for (const [table, columns] of Object.entries(changeSetColumns())) {
+      const allowed = await repository.mutableColumns(table);
+
+      expect([...(allowed ?? [])].sort(), table).toEqual([...columns].sort());
+    }
+  });
+
+  it("returns the same trip when an import confirmation is retried", async () => {
+    const retryKey = operationKey();
+    const first = await service.confirmImport(member, JSON.stringify(richTripDocument), retryKey);
+    const second = await service.confirmImport(member, JSON.stringify(richTripDocument), retryKey);
+    createdTrips.add(first.tripId);
+
+    expect(second.tripId).toBe(first.tripId);
+  });
+
+  it("round-trips export → import → export without losing anything", async () => {
+    const original = await importRichTrip();
+    const exported = await exportOf(original);
+    const { tripId: reimported } = await service.confirmImport(member, JSON.stringify(exported), operationKey());
+    createdTrips.add(reimported);
+
+    expect(normalizeIds(await exportOf(reimported))).toEqual(normalizeIds(exported));
+    expect(normalizeIds(exported)).toEqual(normalizeIds(remapTripIds(
+      (await import("../schema/trip-document")).tripDocumentSchema.parse(richTripDocument),
+    ).document));
+  });
+
+  it("keeps two trips independent", async () => {
+    const tripA = await importRichTrip();
+    const tripB = await importRichTrip();
+    const before = await exportOf(tripB);
+    const placeA = await idOf(tripA, (trip) => trip.places[0].id);
+
+    await service.applyChanges(member, tripA, {
+      changes: [{ entity: "place", fields: { name: "Renamed cafe" }, id: placeA, op: "update" }],
+      expectedRevision: null,
+    });
+
+    expect((await exportOf(tripA)).places[0].name).toBe("Renamed cafe");
+    expect(await exportOf(tripB)).toEqual(before);
+  });
+
+  it("duplicates into an independent copy that shares its own stay", async () => {
+    const original = await importRichTrip();
+    const before = JSON.stringify(await exportOf(original));
+    const { tripId: copy } = await service.duplicateTrip(member, original, { operationKey: operationKey(), title: "Copy" });
+    createdTrips.add(copy);
+
+    const copied = await exportOf(copy);
+    const stayId = copied.accommodations[0].id;
+
+    expect(copied.status).toBe("draft");
+    expect(copied.sections.filter((section) => section.accommodationId === stayId)).toHaveLength(3);
+    expect(stayId).not.toBe((await exportOf(original)).accommodations[0].id);
+
+    const copyTodo = copied.todos.find((todo) => todo.status === "open");
+
+    await service.applyChanges(member, copy, {
+      changes: [
+        { entity: "accommodation", fields: { name: "Different lodge" }, id: stayId, op: "update" },
+        { entity: "place", id: copied.places[2].id, op: "delete" },
+      ],
+      expectedRevision: null,
+    });
+
+    if (copyTodo) {
+      await service.setTodoStatus(member, copy, copyTodo.id, "done");
+    }
+
+    expect(JSON.stringify(await exportOf(original))).toBe(before);
+    expect((await exportOf(copy)).sections.filter((section) => section.accommodationId === stayId)).toHaveLength(3);
+  });
+
+  it("rejects an edit built on an old revision", async () => {
+    const tripId = await importRichTrip();
+    const placeId = await idOf(tripId, (trip) => trip.places[0].id);
+    const edit = { changes: [{ entity: "place" as const, fields: { name: "First" }, id: placeId, op: "update" as const }], expectedRevision: 1 };
+
+    await service.applyChanges(member, tripId, edit);
+
+    await expect(service.applyChanges(member, tripId, edit)).rejects.toMatchObject({ details: { code: "stale" }, kind: "conflict" });
+  });
+
+  it("rejects ticking a to-do through another trip", async () => {
+    const tripA = await importRichTrip();
+    const tripB = await importRichTrip();
+    const todoOfB = await idOf(tripB, (trip) => trip.todos[0].id);
+
+    await expect(service.setTodoStatus(member, tripA, todoOfB, "done")).rejects.toMatchObject({ kind: "not_found" });
+  });
+
+  it("rejects a change that points at another trip's record, in the service and in the database", async () => {
+    const tripA = await importRichTrip();
+    const tripB = await importRichTrip();
+    const dayOfA = await idOf(tripA, (trip) => trip.sections[1].id);
+    const stayOfB = await idOf(tripB, (trip) => trip.accommodations[0].id);
+
+    await expect(service.applyChanges(member, tripA, {
+      changes: [{ entity: "section", fields: { accommodationId: stayOfB }, id: dayOfA, op: "update" }],
+      expectedRevision: null,
+    })).rejects.toMatchObject({ details: { code: "invalid_trip" }, kind: "invalid" });
+
+    // Past the service's own check, the same-trip foreign key still refuses it.
+    await expect(repository.applyChanges(tripA, null, [
+      { id: dayOfA, op: "update", row: { accommodation_id: stayOfB }, table: "trip_sections" },
+    ], null)).rejects.toMatchObject({ details: { code: "invalid_reference" }, kind: "invalid" });
+  });
+
+  it("keeps workspaces apart: another workspace's trips do not exist", async () => {
+    const tripId = await importRichTrip();
+    const otherWorkspace = await createWorkspace("Other");
+    const otherService = createTripService({ repository: createTripsRepository(client, otherWorkspace) });
+    const outsider: Viewer = { kind: "member", role: "owner", userId: memberUserId, workspaceId: otherWorkspace };
+
+    await expect(otherService.getTrip(outsider, tripId)).rejects.toMatchObject({ kind: "not_found" });
+    await expect(otherService.applyChanges(outsider, tripId, {
+      changes: [{ entity: "trip", fields: { title: "Taken over" }, op: "update" }],
+      expectedRevision: null,
+    })).rejects.toMatchObject({ kind: "not_found" });
+    expect((await otherService.listTrips(outsider)).map((trip) => trip.id)).not.toContain(tripId);
+  });
+
+  it("lets a date change through after someone ticked a to-do meanwhile", async () => {
+    const tripId = await importRichTrip();
+    const nextWindow = { endDate: "2030-03-04", startDate: "2030-03-02" };
+    const preview = await service.previewDateRange(member, tripId, nextWindow, dayTitle);
+    const todoId = await idOf(tripId, (trip) => trip.todos[0].id);
+
+    await service.setTodoStatus(member, tripId, todoId, "done");
+    await service.confirmDateRange(member, tripId, nextWindow, preview.revision, dayTitle);
+
+    const trip = await exportOf(tripId);
+
+    expect(trip.travelWindow).toEqual(nextWindow);
+    expect(trip.sections.filter((section) => !section.date).map((section) => section.title)).toEqual(["Ideas", "Arrival and drive"]);
+    expect(trip.todos.find((todo) => todo.id === todoId)?.status).toBe("done");
+  });
+
+  it("shows a Highlights viewer no private value straight from the database", async () => {
+    const tripId = await importRichTrip();
+    const viewer: Viewer = {
+      accessLevel: "highlights", kind: "link", linkId: "link", tripId, workspaceId
+    };
+    const model = await service.getTrip(viewer, tripId);
+
+    expect(model).toMatchObject({ audience: "viewer", content: "shareable" });
+    expect(JSON.stringify(model)).not.toContain("SENTINEL");
+    expect(model.trip.sections).toHaveLength(4);
+  });
+
+  it("deletes a trip only at the confirmed revision", async () => {
+    const tripId = await importRichTrip();
+    const { revision } = await service.applyChanges(member, tripId, {
+      changes: [{ entity: "trip", fields: { title: "To delete" }, op: "update" }],
+      expectedRevision: null,
+    });
+
+    await expect(service.deleteTrip(member, tripId, revision - 1)).rejects.toMatchObject({ kind: "conflict" });
+    await service.deleteTrip(member, tripId, revision);
+    await expect(service.getTrip(member, tripId)).rejects.toMatchObject({ kind: "not_found" });
+  });
+
+  it("keeps fixture ids out of imported trips", async () => {
+    const tripId = await importRichTrip();
+
+    expect(JSON.stringify(await exportOf(tripId))).not.toContain(ids.lodge);
+  });
+});

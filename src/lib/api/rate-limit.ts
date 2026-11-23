@@ -31,10 +31,15 @@ function getRateLimiter(_bindingName: string): Promise<RateLimiter | undefined> 
   return Promise.resolve(undefined);
 }
 
+/**
+ * The client address as Vercel reports it. Vercel sets `x-real-ip` and
+ * overwrites `x-forwarded-for`, so neither can be forged by the client there.
+ * Behind any other proxy, review this before trusting it.
+ */
 export function getClientIp(request: Request): string {
-  return request.headers.get("cf-connecting-ip")
-    ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    ?? "unknown";
+  return request.headers.get("x-real-ip")?.trim()
+    || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    || "unknown";
 }
 
 /**

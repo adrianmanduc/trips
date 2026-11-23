@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+import { TEXT_LIMITS, TRIP_DOCUMENT_LIMITS } from "./limits";
+import { nonBlank, timeZoneSchema, travelWindowSchema } from "./trip-document";
+
+/**
+ * Request bodies of the trip API, shared by route handlers and the browser
+ * service. Every create-like request carries an operation key the client
+ * generates once per attempt, so a retried or double-submitted request
+ * returns the trip the first one created.
+ */
+const operationKey = z.uuid();
+const revision = z.int().positive();
+
+export const createTripRequestSchema = z.strictObject({
+  operationKey,
+  timeZone: timeZoneSchema.optional(),
+  title: nonBlank(TEXT_LIMITS.title),
+  travelWindow: travelWindowSchema.optional(),
+});
+
+/** The raw Trip JSON text, exactly as in the file, so the server checks its size and shape itself. */
+export const importPreviewRequestSchema = z.strictObject({
+  document: z.string().max(TRIP_DOCUMENT_LIMITS.maxBytes),
+});
+
+export const importConfirmRequestSchema = importPreviewRequestSchema.extend({ operationKey });
+
+export const duplicateTripRequestSchema = z.strictObject({
+  operationKey,
+  title: nonBlank(TEXT_LIMITS.title),
+});
+
+/** The new window: exact dates, a month, or none. */
+export const dateRangePreviewRequestSchema = z.strictObject({
+  window: travelWindowSchema.nullable(),
+});
+
+export const dateRangeConfirmRequestSchema = dateRangePreviewRequestSchema.extend({
+  expectedRevision: revision,
+});
+
+export const deleteTripRequestSchema = z.strictObject({
+  expectedRevision: revision,
+});
+
+export type CreateTripRequest = z.infer<typeof createTripRequestSchema>;
+export type ImportConfirmRequest = z.infer<typeof importConfirmRequestSchema>;
+export type DuplicateTripRequest = z.infer<typeof duplicateTripRequestSchema>;
+export type DateRangePreviewRequest = z.infer<typeof dateRangePreviewRequestSchema>;
+export type DateRangeConfirmRequest = z.infer<typeof dateRangeConfirmRequestSchema>;

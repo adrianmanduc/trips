@@ -17,7 +17,8 @@ implementation agent as one prompt. Each WP lists scope, files, dependencies and
 | Topic | Decision | Effect on the handoff |
 | --- | --- | --- |
 | Admin sign-in | **Google only.** Remove email code/magic link, `/sign-up`, hCaptcha, delete-account. | No password/recovery flow. |
-| Admin provisioning | Both sign in with Google once after deploy; Adrian inserts their two Auth UUIDs into `app_admins` (SQL), then disables sign-up in the Supabase dashboard. | Replaces "provision out of band". A signed-in non-admin sees a generic "no access" page. |
+| Admin provisioning | Both sign in with Google once after deploy; Adrian creates the workspace (`create_workspace`) and adds the second member (`workspace_members`) with SQL, then disables sign-up in the Supabase dashboard. | Replaces "provision out of band". A signed-in account in no workspace sees a generic "no access" page. |
+| Tenancy | **Workspaces from the start** (decided before WP6, with a possible SaaS in mind). Every trip belongs to a workspace; members have role `owner` or `admin` (both all permissions in v1); every trip function and the trips repository are scoped to the caller's workspace, and another workspace's trip is "not found". v1 has one workspace per person and no switcher. | The handoff had a global `app_admins` allowlist; it is migrated into one workspace. |
 | Signed-out behaviour | `/` = minimal branded page with **no links**. Admin URLs redirect to `/sign-in?redirectTo=…`. `/sign-in` is linked nowhere and absent from `robots.ts`/sitemap. | Handoff said `/` redirects to sign-in. |
 | Hosting | **Vercel** + **hosted Supabase**. | Drop Dockerfile, Compose, reverse-proxy and trusted-proxy work. Headers are set by the app. |
 | Theme and brand | Light **and** dark, system default, toggle in every shell. **TRIPS** brand kit (`docs/brand/`): `--brand` Sky Deep `#007A93` (light) / Sky `#2EE6FF` (dark). Logo, favicons, app icons and social image already in place. | New. |
@@ -74,35 +75,39 @@ request → resolve Viewer → permissions(viewer) → authorize(action) → loa
 ```
 
 - **Viewer** (`src/features/access/viewer.ts`): who is asking, as a discriminated union.
-  - `{ kind: "admin", userId }` from a Supabase session plus `app_admins`.
-  - `{ kind: "link", linkId, tripId, accessLevel }` from a verified share-link cookie.
-  - Reserved for later, not built in v1: `{ kind: "member", userId, tripId, accessLevel }` for named
-    viewer accounts, and `{ kind: "mcp", userId, scopes }` for M2 (resolves to an admin with scopes).
+  - `{ kind: "member", userId, workspaceId, role }` from a Supabase session plus
+    `workspace_members` (`resolveMemberViewer` in `src/features/access/server/`).
+  - `{ kind: "link", linkId, tripId, workspaceId, accessLevel }` from a verified share-link cookie (WP10).
+  - Reserved for later, not built in v1: named viewer accounts, and `{ kind: "mcp", … }` for M2
+    (resolves to a member with scopes).
 - **Permissions** are a fixed, code-defined vocabulary: `trip.view`, `trip.viewPrivate`,
-  `todo.setStatus`, `trip.edit`, `trip.share.manage`, `trip.export.full`, `trip.delete`.
-- **Access levels** map to permission sets in one registry (`src/features/access/access-levels.ts`):
+  `todo.setStatus`, `trip.edit`, `trip.create`, `trip.share.manage`, `trip.export.full`, `trip.delete`.
+- **Roles and access levels** map to permission sets in one registry (`src/features/access/permissions.ts`):
 
-  | Access level | Permissions |
+  | Role or access level | Permissions |
   | --- | --- |
-  | admin (implicit for `app_admins`) | all |
+  | workspace `owner`, `admin` | all |
   | `full` (Full trip) | `trip.view`, `trip.viewPrivate` |
   | `highlights` (Highlights) | `trip.view` |
 
-  A future level is one registry entry plus one enum value, for example `full_helper`
-  (`full` + `todo.setStatus`) or `viewer_no_addresses`. Nothing else changes.
-- **`authorize(viewer, permission, tripId)`** is the only authorization check. Every route handler,
-  server page loader, trip-service use-case and MCP tool calls it. A link viewer is always scoped to
-  its own `tripId`, so it can never reach another trip.
+  A future level or role is one registry entry plus one enum value, for example `full_helper`
+  (`full` + `todo.setStatus`) or an `editor` role without `trip.delete`. Nothing else changes.
+- **`authorize(viewer, permission, tripId)`** is the only per-trip authorization check, and
+  `authorizeMember(viewer, permission)` the check for workspace-level actions (list, create, import).
+  Every route handler, server page loader, trip use-case and MCP tool calls them. A link viewer is
+  always scoped to its own `tripId`; a member is scoped to their workspace by the repository and the
+  database functions, so neither can reach another workspace's trip.
 - **Visibility tiers on content.** Notes, to-dos, resources and other optional-visibility records carry
   `visibility` = `shareable` | `private` (default `private`). Private details (prices, booking
   references, personal details, private notes), reservation links and booking detail lines are
   always tier `private`. The projection keeps a record when the viewer holds the permission for its
   tier: `trip.view` → `shareable`, `trip.viewPrivate` → `private`. A third tier (e.g. `admin_only`
   with a matching permission) can be added later the same way.
-- **Projection** (`src/features/access/project-trip.ts`): `projectTrip(snapshot, permissions)`
-  builds the view model from an explicit allowlist per tier and drops admin-only operational data
-  (share links, password hashes, audit fields) for every non-admin. `HighlightsTripView` is a separate
-  type without private fields, so leaking one into the Highlights view is a compile error. The
+- **Projection** (`src/features/trips/domain/project-trip.ts`): `projectTrip(trip, permissions)`
+  builds the view model from an explicit allowlist per tier and drops member-only operational data
+  (share links, password hashes, audit fields) for every link viewer. `SharedTripView` is a separate
+  type without private fields or resources, so leaking one into the Highlights view is a compile
+  error. The result says `content: "complete" | "shareable"`, never a level name. The
   Highlights path also reads through a database function that never selects private columns or rows
   (defence in depth); the Full trip path reads the full snapshot and projects it.
 - **No visible gaps.** A viewer must never be able to tell that anything was left out, and never
@@ -197,18 +202,24 @@ day N in Plan).
 
 ```
 src/features/trips/
-  schema/        trip-document.ts (Zod v1), trip-changes.ts (typed change ops), limits.ts
-  domain/        remap-ids.ts, validate-references.ts, local-time.ts, date-range.ts,
-                 snapshot-to-document.ts, document-to-snapshot.ts, trip-view.ts (view model),
-                 current-day.ts (resolveTripDay(trip, now) → before | during {sectionId} | after | undated)
-  api/           context.ts (requireAdmin + repos), db.ts (repository over RPCs), trip-service.ts
-                 (server use-cases), service.ts / queries.ts / mutations.ts (browser)
+  schema/        trip-document.ts (Zod v1), trip-changes.ts (typed change set, no column names),
+                 requests.ts, limits.ts (client-safe)
+  domain/        remap-ids.ts, validate-trip-document.ts, parse-trip-document.ts, local-time.ts,
+                 date-range.ts (pure plan), project-trip.ts (allowlists per visibility tier),
+                 current-day.ts (resolveTripDay(trip, now) → before | during {sectionId} | after | undated),
+                 slug.ts, summary.ts
+  server/        (server-only) context.ts (member viewer + workspace-scoped service), use-cases.ts,
+                 repository.ts (RPCs, scoped by workspace), errors.ts, limits.ts,
+                 persistence/ (document ⇄ snapshot, change-set columns, date-range operations,
+                 in-memory apply used to validate every write)
+  api/           service.ts / queries.ts / mutations.ts (browser only)
+  fixtures/      synthetic trips for tests
   components/    views/ (shared views: layout = plan | travel, controls gated by can()),
                  editor/ (Plan forms), list/, import/, settings/
   pages/         trip-list.tsx, trip-page.tsx (one page per sub-page, used by both route trees)
 src/features/access/
-  viewer.ts, access-levels.ts (registry), permissions.ts, authorize.ts,
-  project-trip.ts (explicit allowlists per visibility tier), resolve-viewer.ts
+  viewer.ts, permissions.ts (permission vocabulary, role and access-level registry), authorize.ts,
+  server/resolve-viewer.ts (generic: never imports trips)
 src/features/share/
   api/           context.ts, db.ts (share links), link-session.ts (HMAC cookie per link),
                  password.ts (argon2id), throttle.ts
@@ -217,7 +228,7 @@ src/features/share/
 src/features/mcp/   (milestone 2)
 ```
 
-`trip-service.ts` is the single entry point for every use-case (list, get, getDay, getToday,
+`server/use-cases.ts` is the single entry point for every use-case (list, get, getDay, getToday,
 create, applyChanges, setTodoStatus, previewImport/confirmImport, duplicate,
 previewDateRange/confirmDateRange, delete, export). Route handlers and, later, MCP tools call only
 this. UI components never contain validation, projection, data access or authorization. **Rule for
@@ -236,8 +247,9 @@ where `can(permission)` comes from the viewer's permissions. Link viewers only e
 Tables — every trip-owned table has `trip_id uuid not null references trips on delete cascade`,
 `id uuid primary key`, `unique (trip_id, id)`, `version int`, timestamps:
 
-- `app_admins(user_id → auth.users)`
-- `trips` — slug, title, summary, status, window (`month`+optional `year`, or `start_date`/`end_date`,
+- `workspaces(name)` and `workspace_members(workspace_id, user_id, role owner|admin)` (replaced
+  `app_admins` before WP6)
+- `trips` — `workspace_id`, slug, title, summary, status, window (`month`+optional `year`, or `start_date`/`end_date`,
   enforced by a CHECK), `time_zone`, `revision`, `created_by`.
 - `trip_sections` — optional `date`, title, summary, sort_order, start/travel text, `pace`
   (relaxed|moderate|busy|travel_day|flexible), rhythm_note, theme_tag, overnight (`kind`
@@ -319,20 +331,22 @@ every incoming row with the authorised trip's ID.
   undated sections (content, notes, to-dos and their links kept) and which empty days are created.
   Confirm sends that as one change set with `expected_revision = R`; a concurrent edit → 409, re-preview.
 - **RLS/grants**: RLS enabled on all tables; `anon` and `authenticated` get no table grants and no
-  function execute. Admin policies (`is_app_admin()`) exist as defence in depth only.
+  function execute, and RLS has no policies. Every trip function takes `p_workspace_id`.
 
 ### Access-check locations
 
 1. `src/proxy.ts` — session presence; public prefixes `/`, `/sign-in`, `/api/auth/*`, `/share/*`;
    unauthenticated `/api/*` returns **401 JSON** instead of a redirect.
-2. `resolveViewer()` — admins via `requireAdmin()` (done in WP1, `src/features/auth/api/context.ts`);
-   link viewers via the link cookie: signature, audience `share-link`, expiry, link ID matching the
-   URL, link enabled, link `revision` and access level unchanged. Then `authorize(viewer, permission,
-   tripId)` in every page loader, API route, trip-service use-case and the export route.
+2. Viewer resolution — members via `resolveMemberViewer()` (`src/features/access/server/`, over
+   `requireMember` in `src/features/auth/api/context.ts`); link viewers via the link cookie (WP10):
+   signature, audience `share-link`, expiry, link ID matching the URL, link enabled, link `revision`
+   and access level unchanged. Then `authorize` / `authorizeMember` in every trip use-case, which
+   every page loader, API route and the export route go through.
 3. `routeHandler` (`src/lib/api/route-handler.ts`) — same-origin check on non-GET requests (done in
    WP1), plus `ApiError.forbidden`/`conflict`.
-4. Projection — every non-admin response is built by `projectTrip` for the viewer's permissions.
-5. Database: composite FKs, grants, service-role-only functions, and the SQL-filtered Highlights read.
+4. Projection — every link-viewer response is built by `projectTrip` for the viewer's permissions.
+5. Database: workspace-scoped functions, composite FKs, grants, service-role-only functions, and the
+   SQL-filtered Highlights read.
 
 ## Milestone 1 — v1 web app
 
@@ -413,15 +427,41 @@ undated days; "today" uses the trip's zone via `resolveTripDay`. The low-level
   zone while the device is in another zone (e.g. 23:30 Bucharest vs 10:30 next day Auckland), first
   and last day, before/after the trip, month-only windows and DST changes.
 
-### WP5 — Access model, trip service and admin API (after WP3, WP4)
+### WP5 — Access model, trip service and admin API (after WP3, WP4) — ✅ done
+Built as `src/features/access/` (permissions, Viewer, `authorize`, `projectTrip` /
+`projectHighlights`), `src/features/trips/api/` (repository `db.ts`, `trip-service.ts`,
+`context.ts`, browser `service.ts` / `queries.ts` / `mutations.ts`), `schema/trip-changes.ts`,
+`schema/requests.ts` and routes under `src/app/(trips)/`. Notes for later packages: trip errors are
+transport-neutral (`TripError`, `AccessDeniedError`) and `runTripAction` maps them to 404 / 403 /
+409 / 422 with only codes and identifiers in `details`; every create-like request carries a
+client-generated `operationKey`; `GET /api/trips/[tripId]` returns a `TripReadModel` (admins also get
+`revision` and record `versions`); `useSetTodoStatus` updates the cached trip optimistically so every
+surface shows the tick. Two database fixes came out of the integration tests: a security-definer
+user lookup for `trip_create_from_snapshot` (the service role cannot read `auth.users`) and a
+`sort_order` on private details so exports round-trip exactly. `pnpm test:int` runs the integration
+tests against the local stack.
+
+**Foundation review before WP6 (done).** Workspaces added as the tenant boundary (see Decisions).
+Code reorganised: `features/access` is generic (no trip imports); the projection moved to
+`trips/domain/project-trip.ts` and reports `content: "complete" | "shareable"` instead of a level
+name; server-only trip code moved to `trips/server/` (`use-cases.ts`, `repository.ts`, `context.ts`,
+`errors.ts`, `persistence/`), `trips/api/` is browser only, and ESLint enforces these boundaries.
+The change-set contract no longer names database columns (`server/persistence/change-columns.ts`
+does); operations are insert/update/delete, never upsert, so a stale edit cannot resurrect a deleted
+record. Every change set and date-range change is applied to the trip in memory and validated as
+Trip JSON before it is written. Route handlers read typed `params` (`uuidParam`) and map trip errors
+through `routeHandler`'s `mapError` (replacing `runTripAction` and position-based `validatePathUuid`).
+Highlights no longer receives resources. The `db:*` scripts default to the local stack and
+`db:migrate` needs `--yes-remote` for the hosted one.
+
 - `src/features/access/`: `Viewer`, the permission vocabulary, the access-level registry
   (`full`, `highlights`), `authorize(viewer, permission, tripId)`, `projectTrip(snapshot,
   permissions)` with per-tier allowlists and the `HighlightsTripView` type, and `resolveViewer` for
   admins (link viewers are added in WP10). Every use-case below takes a `Viewer` and calls
   `authorize` first.
-- `api/db.ts`, `api/context.ts`, `api/trip-service.ts`, route handlers under `(trips)/api/trips/**`,
-  export route, browser `service.ts`/`queries.ts`/`mutations.ts` following
-  `src/features/account/api/*` and `validatePathUuid` (`src/lib/api/validate.ts:63`).
+- `server/repository.ts`, `server/context.ts`, `server/use-cases.ts`, route handlers under
+  `(trips)/api/trips/**`, export route, browser `service.ts`/`queries.ts`/`mutations.ts` following
+  `src/features/account/api/*` and `uuidParam` (`src/lib/api/validate.ts`).
 - `schema/trip-changes.ts`: discriminated union of typed changes with a per-entity mutable-field
   allowlist (reused verbatim by MCP), including `todo.setStatus`.
 - `setTodoStatus` use-case and `PUT /api/trips/[tripId]/todos/[todoId]/status` (body `{ status }`,
@@ -586,7 +626,8 @@ undated days; "today" uses the trip's zone via `resolveTripDay`. The low-level
 2. Vercel project: env vars (`NEXT_PUBLIC_SITE_URL`, Supabase URL + publishable key,
    `SUPABASE_SECRET_KEY`, `SHARE_LINK_SECRET`), Node runtime, domain + DNS. Preview deployments:
    protected and never pointed at the production database.
-3. Both admins sign in with Google → insert two rows in `app_admins` → **disable sign-ups** in
+3. Both of you sign in with Google → `create_workspace` for Adrian and a `workspace_members` row for
+   the second member (README) → **disable sign-ups** in
    Supabase → confirm a third Google account is refused.
 4. Live checks: HTTPS cookies, two simultaneous admin sessions, `noindex`/`no-store` headers on
    `/share/*`, sitemap/robots. **On both of your real phones** (iOS Safari and Android Chrome if you
@@ -609,7 +650,7 @@ undated days; "today" uses the trip's zone via `resolveTripDay`. The low-level
   authorization server in the app is needed (decision point, changes effort).
 - **M2-2 Authorization.** `/mcp` (Streamable HTTP, Node runtime) with its own bearer-token check,
   protected-resource metadata, scopes `trips:read` and `trips:write`. Token subject → Auth user →
-  must be in `app_admins` **and** flagged `mcp_enabled` (Adrian only at first). Revocation by
+  must be a workspace member **and** flagged `mcp_enabled` (Adrian only at first). Revocation by
   clearing the flag or revoking the grant. Share-link cookies and admin browser sessions are not
   accepted here. The token resolves to an `mcp` `Viewer` whose permissions are the admin set narrowed
   by its scopes (`trips:read` → `trip.view`, i.e. shareable content only, per the handoff's "exclude
@@ -621,7 +662,7 @@ undated days; "today" uses the trip's zone via `resolveTripDay`. The low-level
   zone, returning a clear "trip not in progress" result outside the trip), `list_todos` (trip-wide
   and per-day, with status and due date): explicit `tripId` on every detail call, return stable IDs +
   `revision`, built from a projection that excludes private details and contacts by default; free
-  text is returned as data fields, never as instructions. All of them call the same `trip-service`
+  text is returned as data fields, never as instructions. All of them call the same trip
   use-cases as the web app (`getToday`, `getDay`, …).
 - **M2-4 Preview/apply.** `preview_trip_changes` validates a `trip-changes.ts` change set (same
   schema and allowlist as the web editor; no sharing, deletion, date-range or account operations),

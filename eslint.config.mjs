@@ -17,6 +17,43 @@ const config = defineConfig([
     files: ["src/types/database.ts"],
     rules: { "@stylistic/max-len": "off" },
   },
+  // Module boundaries (docs/agent-rules/project-architecture.md). Shared code
+  // never depends on features; access stays generic; browser and pure code
+  // never reach server-only trip code.
+  {
+    files: ["src/lib/**", "src/components/**", "src/utils/**", "src/hooks/**"],
+    ignores: ["**/*.test.ts", "**/*.test.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@/features/*"], message: "Shared code must not import features; pass what it needs in." }],
+      }],
+    },
+  },
+  {
+    files: ["src/features/access/**"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@/features/trips", "@/features/trips/*"], message: "Access is generic; trips depend on it, not the other way round." }],
+      }],
+    },
+  },
+  {
+    files: [
+      "src/features/trips/api/**",
+      "src/features/trips/components/**",
+      "src/features/trips/domain/**",
+      "src/features/trips/schema/**",
+      "src/features/trips/types.ts",
+    ],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["**/server", "**/server/*", "@/features/*/server", "@/features/*/server/*"],
+          message: "Server-only trip code is reachable from routes, pages and other server code only.",
+        }],
+      }],
+    },
+  },
 ]);
 
 export default config;

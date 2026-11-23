@@ -1,0 +1,61 @@
+import { AccessDeniedError } from "@/features/access/authorize";
+import { ApiError } from "@/lib/api/errors";
+import { HTTP_STATUS_CODES } from "@/lib/http/http-status-codes";
+
+import type { TripDocumentIssue } from "../domain/document-issues";
+
+/**
+ * Trip errors are transport-neutral so the web API and MCP map them the same
+ * way. `details` holds only codes and identifiers (column or constraint
+ * names), never submitted values.
+ */
+export type TripErrorKind = "not_found" | "conflict" | "invalid";
+
+export type TripErrorDetails = {
+  code: string,
+  field?: string,
+  issues?: TripDocumentIssue[]
+};
+
+export class TripError extends Error {
+  constructor(
+    public readonly kind: TripErrorKind,
+    message: string,
+    public readonly details?: TripErrorDetails,
+  ) {
+    super(message);
+    this.name = "TripError";
+  }
+
+  static notFound() {
+    return new TripError("not_found", "Not found");
+  }
+
+  static stale() {
+    return new TripError("conflict", "The trip changed since this edit was prepared", { code: "stale" });
+  }
+
+  static invalid(code: string, field?: string, issues?: TripDocumentIssue[]) {
+    return new TripError("invalid", "Invalid trip change", { code, field, issues });
+  }
+}
+
+/** Maps trip and access errors to API errors; anything else stays unknown (500). */
+export function toApiError(error: unknown): unknown {
+  if (error instanceof AccessDeniedError) {
+    return error.reason === "not_found" ? ApiError.notFound() : ApiError.forbidden();
+  }
+
+  if (error instanceof TripError) {
+    switch (error.kind) {
+      case "not_found":
+        return ApiError.notFound();
+      case "conflict":
+        return ApiError.conflict(error.message, error.details);
+      default:
+        return new ApiError(HTTP_STATUS_CODES.VALIDATION_ERROR, error.message, error.details);
+    }
+  }
+
+  return error;
+}

@@ -1,12 +1,11 @@
-import { NextResponse } from "next/server";
-
 import { createAccountContext } from "@/features/account/api/context";
 import { updateUserPreferencesSchema } from "@/features/account/types";
+import { noStoreJson } from "@/lib/api/responses";
 import { routeHandler } from "@/lib/api/route-handler";
 
 import type { UserPreferences } from "@/features/account/types";
 
-/** The signed-in user's known preferences. */
+/** The signed-in member's known preferences. */
 export const GET = routeHandler(
   {
     createContext: createAccountContext,
@@ -15,7 +14,7 @@ export const GET = routeHandler(
   async ({ context }) => {
     const data: UserPreferences = await context.preferences.list(context.userId);
 
-    return NextResponse.json({ data });
+    return noStoreJson({ data });
   },
 );
 
@@ -30,6 +29,6 @@ export const PATCH = routeHandler(
     await context.preferences.update(context.userId, input);
     const data: UserPreferences = await context.preferences.list(context.userId);
 
-    return NextResponse.json({ data });
+    return noStoreJson({ data });
   },
 );

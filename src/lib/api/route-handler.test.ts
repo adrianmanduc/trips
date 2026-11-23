@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { ApiError } from "./errors";
 import { routeHandler } from "./route-handler";
+import { uuidParam } from "./validate";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/logger", () => ({ Logger: { error: vi.fn() } }));
@@ -91,5 +92,29 @@ describe("routeHandler", () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: "Internal Server Error" });
+  });
+
+  it("passes the route's params and rejects a malformed id with 400", async () => {
+    const handler = routeHandler({}, async ({ params }) => Response.json({ tripId: uuidParam(params, "tripId") }));
+    const tripId = "10000000-0000-4000-8000-000000000000";
+
+    const valid = await handler(new Request("http://localhost/api/test"), { params: Promise.resolve({ tripId }) });
+    const invalid = await handler(new Request("http://localhost/api/test"), { params: Promise.resolve({ tripId: "nope" }) });
+
+    expect(await valid.json()).toEqual({ tripId });
+    expect(invalid.status).toBe(400);
+  });
+
+  it("lets a feature map its own errors", async () => {
+    class FeatureError extends Error {}
+
+    const handler = routeHandler(
+      { mapError: (error) => (error instanceof FeatureError ? ApiError.conflict("Changed") : error) },
+      async () => {
+        throw new FeatureError("stale");
+      },
+    );
+
+    expect((await handler(new Request("http://localhost/api/test"))).status).toBe(409);
   });
 });

@@ -5,21 +5,6 @@ export type Database = {
 
   public: {
     Tables: {
-      app_admins: {
-        Row: {
-          created_at: string, user_id: string
-        },
-        ComputedFields: never,
-        Insert: {
-          created_at?: string, user_id: string
-        },
-        Update: {
-          created_at?: string, user_id?: string
-        },
-        Relationships: [
-
-        ]
-      },
       itinerary_item_places: {
         Row: {
           created_at: string, item_id: string, place_id: string, sort_order: number, trip_id: string
@@ -262,14 +247,14 @@ export type Database = {
       },
       trip_operations: {
         Row: {
-          actor: string | null, created_at: string, kind: string, op_key: string, trip_id: string | null
+          actor: string | null, created_at: string, kind: string, op_key: string, trip_id: string | null, workspace_id: string
         },
         ComputedFields: never,
         Insert: {
-          actor?: string | null, created_at?: string, kind: string, op_key: string, trip_id?: string | null
+          actor?: string | null, created_at?: string, kind: string, op_key: string, trip_id?: string | null, workspace_id: string
         },
         Update: {
-          actor?: string | null, created_at?: string, kind?: string, op_key?: string, trip_id?: string | null
+          actor?: string | null, created_at?: string, kind?: string, op_key?: string, trip_id?: string | null, workspace_id?: string
         },
         Relationships: [
           {
@@ -277,6 +262,12 @@ export type Database = {
             columns: ["trip_id"],
             isOneToOne: false,
             referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }, {
+            foreignKeyName: "trip_operations_workspace_id_fkey",
+            columns: ["workspace_id"],
+            isOneToOne: false,
+            referencedRelation: "workspaces",
             referencedColumns: ["id"]
           }
         ]
@@ -304,14 +295,14 @@ export type Database = {
       },
       trip_private_details: {
         Row: {
-          accommodation_id: string | null, booking_item_id: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at: string, driving_plan_id: string | null, fields: NonNullable<Json>, id: string, item_id: string | null, place_id: string | null, section_id: string | null, trip_id: string, updated_at: string, version: number
+          accommodation_id: string | null, booking_item_id: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at: string, driving_plan_id: string | null, fields: NonNullable<Json>, id: string, item_id: string | null, place_id: string | null, section_id: string | null, sort_order: number, trip_id: string, updated_at: string, version: number
         },
         ComputedFields: never,
         Insert: {
-          accommodation_id?: string | null, booking_item_id?: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, trip_id: string, updated_at?: string, version?: number
+          accommodation_id?: string | null, booking_item_id?: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, sort_order?: number, trip_id: string, updated_at?: string, version?: number
         },
         Update: {
-          accommodation_id?: string | null, booking_item_id?: string | null, category?: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields?: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, trip_id?: string, updated_at?: string, version?: number
+          accommodation_id?: string | null, booking_item_id?: string | null, category?: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields?: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, sort_order?: number, trip_id?: string, updated_at?: string, version?: number
         },
         Relationships: [
           {
@@ -502,17 +493,23 @@ export type Database = {
       },
       trips: {
         Row: {
-          created_at: string, created_by: string | null, end_date: string | null, id: string, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null
+          created_at: string, created_by: string | null, end_date: string | null, id: string, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null, workspace_id: string
         },
         ComputedFields: never,
         Insert: {
-          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null
+          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id: string
         },
         Update: {
-          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null
+          created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id?: string
         },
         Relationships: [
-
+          {
+            foreignKeyName: "trips_workspace_id_fkey",
+            columns: ["workspace_id"],
+            isOneToOne: false,
+            referencedRelation: "workspaces",
+            referencedColumns: ["id"]
+          }
         ]
       },
       user_preferences: {
@@ -529,47 +526,92 @@ export type Database = {
         Relationships: [
 
         ]
+      },
+      workspace_members: {
+        Row: {
+          created_at: string, role: Database["public"]["Enums"]["workspace_role"], user_id: string, workspace_id: string
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, role?: Database["public"]["Enums"]["workspace_role"], user_id: string, workspace_id: string
+        },
+        Update: {
+          created_at?: string, role?: Database["public"]["Enums"]["workspace_role"], user_id?: string, workspace_id?: string
+        },
+        Relationships: [
+          {
+            foreignKeyName: "workspace_members_workspace_id_fkey",
+            columns: ["workspace_id"],
+            isOneToOne: false,
+            referencedRelation: "workspaces",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      workspaces: {
+        Row: {
+          created_at: string, id: string, name: string, updated_at: string
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, id?: string, name: string, updated_at?: string
+        },
+        Update: {
+          created_at?: string, id?: string, name?: string, updated_at?: string
+        },
+        Relationships: [
+
+        ]
       }
     },
     Views: Record<never, never>,
     Functions: {
+      create_workspace:
+      { Args: { p_name: string, p_owner: string }, Returns: string },
+      existing_user_ids:
+      { Args: { p_ids: (string)[] }, Returns: (string)[] },
       highlights_trip_snapshot:
       { Args: { p_trip_id: string }, Returns: Json },
-      is_app_admin:
-      { Args: Record<PropertyKey, never>, Returns: boolean },
       is_link_list:
       { Args: { p_value: Json }, Returns: boolean },
       is_valid_time_zone:
       { Args: { p_zone: string }, Returns: boolean },
+      my_workspaces:
+      { Args: Record<PropertyKey, never>,
+        Returns: {
+          role: Database["public"]["Enums"]["workspace_role"], workspace_id: string, workspace_name: string
+        }[] },
       share_attempt_hit:
       { Args: { p_bucket: string, p_limit: number, p_window_seconds: number }, Returns: boolean },
       share_link_lookup:
       { Args: { p_link_id: string },
         Returns: {
-          access_level: Database["public"]["Enums"]["share_access_level"], enabled: boolean, expires_at: string, link_id: string, password_hash: string, revision: number, trip_id: string
+          access_level: Database["public"]["Enums"]["share_access_level"], enabled: boolean, expires_at: string, link_id: string, password_hash: string, revision: number, trip_id: string, workspace_id: string
         }[] },
       trip_apply_changes:
-      { Args: { p_actor: string, p_changes: Json, p_expected_revision: number, p_trip_id: string }, Returns: number },
+      { Args: { p_actor: string, p_changes: Json, p_expected_revision: number, p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_child_tables:
       { Args: Record<PropertyKey, never>,
         Returns: {
           defaults: Json, snapshot_key: string, table_name: string
         }[] },
       trip_create_from_snapshot:
-      { Args: { p_actor: string, p_kind: string, p_op_key: string, p_snapshot: Json }, Returns: string },
+      { Args: { p_actor: string, p_kind: string, p_op_key: string, p_snapshot: Json, p_workspace_id: string }, Returns: string },
       trip_delete:
-      { Args: { p_expected_revision: number, p_trip_id: string }, Returns: undefined },
+      { Args: { p_expected_revision: number, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
+      trip_lock:
+      { Args: { p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_mutable_columns:
       { Args: { p_table: string }, Returns: (string)[] },
       trip_set_todo_status:
-      { Args: { p_actor: string, p_status: Database["public"]["Enums"]["todo_status"], p_todo_id: string, p_trip_id: string }, Returns: Json },
+      { Args: { p_actor: string, p_status: Database["public"]["Enums"]["todo_status"], p_todo_id: string, p_trip_id: string, p_workspace_id: string }, Returns: Json },
       trip_snapshot:
-      { Args: { p_trip_id: string }, Returns: Json },
+      { Args: { p_trip_id: string, p_workspace_id: string }, Returns: Json },
       trip_validate:
       { Args: { p_trip_id: string }, Returns: undefined }
     },
     Enums: {
-      booking_status: "booked_paid" | "booked" | "required" | "optional" | "no_booking" | "pending", content_visibility: "shareable" | "private", coordinate_source: "manual" | "maps_url" | "import" | "google_places", item_priority: "must" | "flexible" | "optional" | "booked", item_state: "idea" | "tentative" | "confirmed", item_type: "flight" | "drive" | "lodging" | "activity" | "venue" | "meal" | "note", note_kind: "note" | "tip" | "warning" | "decision" | "preference" | "open_question" | "idea", overnight_kind: "place" | "in_transit" | "none", place_kind: "restaurant" | "cafe" | "attraction" | "parking" | "weather" | "lodging" | "airport" | "stop" | "other", private_detail_category: "price" | "personal" | "booking_reference" | "private_note", resource_kind: "google_drive" | "link", section_pace: "relaxed" | "moderate" | "busy" | "travel_day" | "flexible", share_access_level: "full" | "highlights", todo_status: "open" | "done", trip_status: "draft" | "planned" | "archived"
+      booking_status: "booked_paid" | "booked" | "required" | "optional" | "no_booking" | "pending", content_visibility: "shareable" | "private", coordinate_source: "manual" | "maps_url" | "import" | "google_places", item_priority: "must" | "flexible" | "optional" | "booked", item_state: "idea" | "tentative" | "confirmed", item_type: "flight" | "drive" | "lodging" | "activity" | "venue" | "meal" | "note", note_kind: "note" | "tip" | "warning" | "decision" | "preference" | "open_question" | "idea", overnight_kind: "place" | "in_transit" | "none", place_kind: "restaurant" | "cafe" | "attraction" | "parking" | "weather" | "lodging" | "airport" | "stop" | "other", private_detail_category: "price" | "personal" | "booking_reference" | "private_note", resource_kind: "google_drive" | "link", section_pace: "relaxed" | "moderate" | "busy" | "travel_day" | "flexible", share_access_level: "full" | "highlights", todo_status: "open" | "done", trip_status: "draft" | "planned" | "archived", workspace_role: "owner" | "admin"
     },
     CompositeTypes: Record<never, never>
   }
@@ -683,7 +725,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      booking_status: ["booked_paid", "booked", "required", "optional", "no_booking", "pending"], content_visibility: ["shareable", "private"], coordinate_source: ["manual", "maps_url", "import", "google_places"], item_priority: ["must", "flexible", "optional", "booked"], item_state: ["idea", "tentative", "confirmed"], item_type: ["flight", "drive", "lodging", "activity", "venue", "meal", "note"], note_kind: ["note", "tip", "warning", "decision", "preference", "open_question", "idea"], overnight_kind: ["place", "in_transit", "none"], place_kind: ["restaurant", "cafe", "attraction", "parking", "weather", "lodging", "airport", "stop", "other"], private_detail_category: ["price", "personal", "booking_reference", "private_note"], resource_kind: ["google_drive", "link"], section_pace: ["relaxed", "moderate", "busy", "travel_day", "flexible"], share_access_level: ["full", "highlights"], todo_status: ["open", "done"], trip_status: ["draft", "planned", "archived"]
+      booking_status: ["booked_paid", "booked", "required", "optional", "no_booking", "pending"], content_visibility: ["shareable", "private"], coordinate_source: ["manual", "maps_url", "import", "google_places"], item_priority: ["must", "flexible", "optional", "booked"], item_state: ["idea", "tentative", "confirmed"], item_type: ["flight", "drive", "lodging", "activity", "venue", "meal", "note"], note_kind: ["note", "tip", "warning", "decision", "preference", "open_question", "idea"], overnight_kind: ["place", "in_transit", "none"], place_kind: ["restaurant", "cafe", "attraction", "parking", "weather", "lodging", "airport", "stop", "other"], private_detail_category: ["price", "personal", "booking_reference", "private_note"], resource_kind: ["google_drive", "link"], section_pace: ["relaxed", "moderate", "busy", "travel_day", "flexible"], share_access_level: ["full", "highlights"], todo_status: ["open", "done"], trip_status: ["draft", "planned", "archived"], workspace_role: ["owner", "admin"]
     }
   }
 } as const;

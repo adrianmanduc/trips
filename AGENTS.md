@@ -56,15 +56,28 @@ the change directly affects.
 
 - Schema changes are SQL migrations in `supabase/migrations/`, applied with
   `pnpm db:migrate` and followed by `pnpm db:types` to regenerate
-  `src/types/database.ts`.
+  `src/types/database.ts`. A new migration's timestamp is later than every
+  existing one and not in the future. Never edit a migration that has been
+  applied to the hosted project; add a new one.
 - The `db:*` scripts target the database named by `SUPABASE_TARGET` in
-  `.env.local`: `remote` (the linked hosted project) or `local` (the Docker
-  stack). Never run destructive commands against the remote target.
+  `.env.local`: `local` (the Docker stack, the default) or `remote` (the
+  linked hosted project; `db:migrate` needs `--yes-remote`). Never run
+  destructive commands against the remote target.
+- Workspaces are the tenant boundary. Every trip belongs to one; every trip
+  database function takes `p_workspace_id`, and the trips repository is
+  created per workspace. Never query trips without that scope.
 - Browser code never queries Supabase tables directly. It calls the
   application API (`/api/...`); server repositories map rows to DTOs.
 - Database changes come with pgTAP tests in `supabase/tests/database/`, run with
   `pnpm test:db` against the local stack. `pnpm db:drift` must pass before a
-  commit that touches migrations.
+  commit that touches migrations. Trip service behaviour against the real
+  database is covered by `*.int.test.ts` files, run with `pnpm test:int`.
+- Trip access goes through `src/features/access/` (Viewer → permissions →
+  `authorize`) and the trip projection in `src/features/trips/domain/`.
+  Every trip use-case in `src/features/trips/server/use-cases.ts` takes a
+  Viewer and authorises it first; route handlers stay thin and call only the
+  service. Server-only code lives in a feature's `server/` folder; `api/` is
+  browser code. ESLint enforces these import boundaries.
 
 ## Git commits
 

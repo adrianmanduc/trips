@@ -1,23 +1,20 @@
 import "server-only";
 
-import { requireUser } from "@/features/auth/api/context";
+import { createMemberContext } from "@/features/auth/api/context";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 import { createUserPreferencesRepository } from "./preferences-db";
 
 /**
- * Authenticated account context. Writing preferences needs the service role;
- * every call is scoped by the signed-in user's id.
+ * Account context for workspace members only: an account in no workspace
+ * gets 403 before anything touches the service role. Preferences belong to
+ * the person, not the workspace, so every call is scoped by the user id.
  */
 export async function createAccountContext() {
-  const supabase = await createClient();
-  const user = await requireUser(supabase);
+  const { userId } = await createMemberContext();
 
   return {
     preferences: createUserPreferencesRepository(createAdminClient()),
-    supabase,
-    user,
-    userId: user.id,
+    userId,
   };
 }

@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // Integration tests need the local database: `pnpm test:int`.
+    exclude: ["**/node_modules/**", "src/**/*.int.test.ts"],
     restoreMocks: true,
   },
 });

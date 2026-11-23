@@ -5,6 +5,8 @@ import { HTTP_STATUS_CODES } from "@/lib/http";
 import { Logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
+import type { Database } from "@/types/database";
+
 type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 function isAuthOutage(error: { name?: string, status?: number }): boolean {
@@ -56,57 +58,77 @@ export async function createAuthenticatedContext() {
   };
 }
 
+type WorkspaceRole = Database["public"]["Enums"]["workspace_role"];
+
+export type Membership = {
+  workspaceId: string,
+  workspaceName: string,
+  role: WorkspaceRole
+};
+
 /**
- * Whether the session's user is in `app_admins`. A lookup failure is a 503 so
- * an outage is never mistaken for "not an admin".
+ * The signed-in user's workspaces, oldest membership first. A lookup failure
+ * is a 503 so an outage is never mistaken for "no access".
  */
-export async function isAppAdmin(supabase: ServerSupabaseClient): Promise<boolean> {
-  const { data, error } = await supabase.rpc("is_app_admin");
+export async function getMemberships(supabase: ServerSupabaseClient): Promise<Membership[]> {
+  const { data, error } = await supabase.rpc("my_workspaces");
 
   if (error) {
-    Logger.error("Admin lookup failed", { data: { error } });
+    Logger.error("Workspace lookup failed", { data: { code: error.code } });
     throw new ApiError(HTTP_STATUS_CODES.SERVICE_UNAVAILABLE, "Authorization service unavailable");
   }
 
-  return data === true;
-}
-
-/** Resolves the signed-in admin: 401 without a session, 403 for any other account. */
-export async function requireAdmin(supabase: ServerSupabaseClient) {
-  const user = await requireUser(supabase);
-
-  if (!(await isAppAdmin(supabase))) {
-    throw ApiError.forbidden();
-  }
-
-  return user;
+  return (data ?? []).map((row) => ({ role: row.role, workspaceId: row.workspace_id, workspaceName: row.workspace_name }));
 }
 
 /**
- * Route context for admin API routes and admin data loaders:
- * `routeHandler({ createContext: createAdminContext }, ...)`.
+ * The workspace a request acts in. v1 has one workspace per person, so it is
+ * the first one they joined; a SaaS adds a workspace switcher here (from the
+ * URL or a cookie) without changing any caller.
  */
-export async function createAdminContext() {
+function activeMembership(memberships: Membership[]): Membership | undefined {
+  return memberships[0];
+}
+
+/** Resolves the signed-in member: 401 without a session, 403 for an account in no workspace. */
+export async function requireMember(supabase: ServerSupabaseClient) {
+  const user = await requireUser(supabase);
+  const membership = activeMembership(await getMemberships(supabase));
+
+  if (!membership) {
+    throw ApiError.forbidden();
+  }
+
+  return { membership, user };
+}
+
+/**
+ * Route context for member API routes and data loaders:
+ * `routeHandler({ createContext: createMemberContext }, ...)`.
+ */
+export async function createMemberContext() {
   const supabase = await createClient();
-  const user = await requireAdmin(supabase);
+  const { membership, user } = await requireMember(supabase);
 
   return {
+    role: membership.role,
     supabase,
     user,
     userId: user.id,
+    workspaceId: membership.workspaceId,
   };
 }
 
-export type AdminAccess =
+export type MemberAccess =
   | { status: "signed-out" }
   | { status: "forbidden", email: string }
-  | { status: "admin", userId: string };
+  | { status: "member", userId: string, workspaceId: string, role: WorkspaceRole };
 
 /**
  * Access state for server-rendered pages, which render a different screen per
  * state instead of returning an error. Auth outages still throw.
  */
-export async function getAdminAccess(supabase: ServerSupabaseClient): Promise<AdminAccess> {
+export async function getMemberAccess(supabase: ServerSupabaseClient): Promise<MemberAccess> {
   let user: Awaited<ReturnType<typeof requireUser>>;
 
   try {
@@ -119,9 +141,11 @@ export async function getAdminAccess(supabase: ServerSupabaseClient): Promise<Ad
     throw error;
   }
 
-  if (!(await isAppAdmin(supabase))) {
+  const membership = activeMembership(await getMemberships(supabase));
+
+  if (!membership) {
     return { email: user.email ?? "", status: "forbidden" };
   }
 
-  return { status: "admin", userId: user.id };
+  return { role: membership.role, status: "member", userId: user.id, workspaceId: membership.workspaceId };
 }

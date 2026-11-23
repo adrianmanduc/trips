@@ -22,9 +22,11 @@ import { TRIP_DOCUMENT_LIMITS as LIMITS, TEXT_LIMITS } from "./limits";
 // ---------------------------------------------------------------------------
 
 const id = z.uuid();
-const nonBlank = (max: number) => z.string().min(1).max(max)
+/** Required text: at least one non-space character. */
+export const nonBlank = (max: number) => z.string().min(1).max(max)
   .regex(/\S/);
-const text = (max: number) => z.string().max(max);
+/** Optional-content text with a length cap. */
+export const text = (max: number) => z.string().max(max);
 /** `YYYY-MM-DD`. Whether the date exists is checked separately. */
 export const localDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** `HH:MM`, 24-hour clock. */
@@ -32,15 +34,16 @@ export const localTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 /** IANA zone name shape; existence is checked separately. */
 export const timeZoneSchema = z.string().min(1).max(64)
   .regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/);
-const httpUrl = z.string().max(TEXT_LIMITS.url).regex(/^https?:\/\/\S+$/);
-const httpsUrl = z.string().max(TEXT_LIMITS.url).regex(/^https:\/\/\S+$/);
+export const httpUrl = z.string().max(TEXT_LIMITS.url).regex(/^https?:\/\/\S+$/);
+export const httpsUrl = z.string().max(TEXT_LIMITS.url).regex(/^https:\/\/\S+$/);
 
 export const linkSchema = z.strictObject({
   label: text(TEXT_LIMITS.label).optional(),
   url: httpUrl,
 });
 
-const links = z.array(linkSchema).max(LIMITS.links).default([]);
+export const linkListSchema = z.array(linkSchema).max(LIMITS.links);
+const links = linkListSchema.default([]);
 
 export const visibilitySchema = z.enum(["shareable", "private"]);
 const visibility = visibilitySchema.default("private");
@@ -63,6 +66,7 @@ export const bookingStatusSchema = z.enum([
   "booked_paid", "booked", "required", "optional", "no_booking", "pending",
 ]);
 export const todoStatusSchema = z.enum(["open", "done"]);
+export type TodoStatus = z.infer<typeof todoStatusSchema>;
 export const noteKindSchema = z.enum([
   "note", "tip", "warning", "decision", "preference", "open_question", "idea",
 ]);
@@ -132,7 +136,7 @@ export const accommodationSchema = z.strictObject({
   freeCancellationUntil: localDateSchema.optional(),
   /** Shareable links such as directions or a map pin. */
   links,
-  /** Private: shown to admins and Full trip viewers only. */
+  /** Private: shown to workspace members and Full trip viewers only. */
   reservationUrl: httpUrl.optional(),
   note: text(TEXT_LIMITS.note).optional(),
 });
@@ -288,7 +292,7 @@ const sensitiveTarget = z.strictObject({
   id,
 }).optional();
 
-/** Private details. Admins and Full trip viewers only; never in Highlights. */
+/** Private details. Workspace members and Full trip viewers only; never in Highlights. */
 export const sensitiveSchema = z.discriminatedUnion("category", [
   z.strictObject({
     id,
@@ -377,5 +381,6 @@ export type TripTodo = TripDocument["todos"][number];
 export type TripResource = TripDocument["resources"][number];
 export type TripSensitive = TripDocument["sensitive"][number];
 export type TripTravelWindow = NonNullable<TripDocument["travelWindow"]>;
+export type TripStatus = z.output<typeof tripStatusSchema>;
 export type DayDetails = TripSection["details"];
 export type LocalDateTime = z.output<typeof localDateTimeSchema>;

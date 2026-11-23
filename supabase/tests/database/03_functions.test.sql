@@ -1,19 +1,28 @@
--- Trip functions: snapshots, create, change sets, to-do status, the
+-- Trip functions: tenancy, snapshots, create, change sets, to-do status, the
 -- Highlights read path, delete and unlock throttling.
 --
--- Trip A (dated) holds public and private content; trip B is another trip
--- whose ids must never be reachable through trip A.
+-- Workspace A holds trip A (dated, with public and private content) and trip
+-- B. Workspace B holds trip X. Nothing of trip B may be reachable through
+-- trip A, and nothing of workspace B through workspace A.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(55);
 
-insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'admin@example.test');
+insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'owner@example.test');
 
-insert into public.trips (id, slug, title, start_date, end_date, time_zone) values
-  ('a0000000-0000-4000-8000-000000000000', 'trip-a', 'Trip A', '2027-01-24', '2027-01-30', 'Pacific/Auckland'),
-  ('b0000000-0000-4000-8000-000000000000', 'trip-b', 'Trip B', null, null, 'Europe/Bucharest');
+insert into public.workspaces (id, name) values
+  ('0a000000-0000-4000-8000-000000000000', 'Workspace A'),
+  ('0b000000-0000-4000-8000-000000000000', 'Workspace B');
+
+insert into public.trips (id, workspace_id, slug, title, start_date, end_date, time_zone) values
+  ('a0000000-0000-4000-8000-000000000000', '0a000000-0000-4000-8000-000000000000', 'trip-a', 'Trip A',
+   '2027-01-24', '2027-01-30', 'Pacific/Auckland'),
+  ('b0000000-0000-4000-8000-000000000000', '0a000000-0000-4000-8000-000000000000', 'trip-b', 'Trip B',
+   null, null, 'Europe/Bucharest'),
+  ('f0000000-0000-4000-8000-000000000000', '0b000000-0000-4000-8000-000000000000', 'trip-x', 'Trip X',
+   null, null, 'UTC');
 
 insert into public.trip_places (id, trip_id, name) values
   ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000000', 'Harbour cafe'),
@@ -25,11 +34,15 @@ insert into public.trip_accommodations (id, trip_id, name, reservation_url) valu
 
 insert into public.trip_sections (id, trip_id, date, title, sort_order, booking_note) values
   ('a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000000', '2027-01-24', 'Arrival', 1,
-   'SENTINEL-BOOKING-NOTE');
+   'SENTINEL-BOOKING-NOTE'),
+  ('a0000000-0000-4000-8000-000000000015', 'a0000000-0000-4000-8000-000000000000', '2027-01-25', 'Lake day', 2, null),
+  ('b0000000-0000-4000-8000-000000000005', 'b0000000-0000-4000-8000-000000000000', null, 'Ideas', 1, null);
 
 insert into public.itinerary_items (id, trip_id, section_id, type, title, sort_order) values
   ('a0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000000',
-   'a0000000-0000-4000-8000-000000000005', 'meal', 'Lunch', 1);
+   'a0000000-0000-4000-8000-000000000005', 'meal', 'Lunch', 1),
+  ('b0000000-0000-4000-8000-000000000006', 'b0000000-0000-4000-8000-000000000000',
+   'b0000000-0000-4000-8000-000000000005', 'activity', 'Museum', 1);
 
 insert into public.trip_booking_items (id, trip_id, section_id, name, status, detail, sort_order) values
   ('a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000000',
@@ -44,15 +57,18 @@ insert into public.trip_todos (id, trip_id, category_id, title, sort_order, visi
    'a0000000-0000-4000-8000-000000000008', 'Pack', 1, 'shareable'),
   ('a0000000-0000-4000-8000-000000000019', 'a0000000-0000-4000-8000-000000000000',
    'a0000000-0000-4000-8000-000000000018', 'SENTINEL-PRIVATE-TODO', 2, 'private'),
-  ('b0000000-0000-4000-8000-000000000009', 'b0000000-0000-4000-8000-000000000000', null, 'Other trip task', 1, 'private');
+  ('b0000000-0000-4000-8000-000000000009', 'b0000000-0000-4000-8000-000000000000', null, 'Other trip task', 1, 'private'),
+  ('f0000000-0000-4000-8000-000000000009', 'f0000000-0000-4000-8000-000000000000', null, 'Other workspace task', 1, 'private');
 
-insert into public.trip_notes (id, trip_id, text, sort_order, visibility) values
-  ('a0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000000', 'Bring layers', 1, 'shareable'),
-  ('a0000000-0000-4000-8000-000000000020', 'a0000000-0000-4000-8000-000000000000', 'SENTINEL-PRIVATE-NOTE', 2, 'private');
+insert into public.trip_notes (id, trip_id, section_id, item_id, text, sort_order, visibility) values
+  ('a0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000000', null, null, 'Bring layers', 1, 'shareable'),
+  ('a0000000-0000-4000-8000-000000000020', 'a0000000-0000-4000-8000-000000000000', null, null, 'SENTINEL-PRIVATE-NOTE', 2, 'private'),
+  ('a0000000-0000-4000-8000-000000000030', 'a0000000-0000-4000-8000-000000000000',
+   'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000006', 'Book a table', 1, 'shareable');
 
-insert into public.trip_resources (id, trip_id, title, url, kind, sort_order) values
+insert into public.trip_resources (id, trip_id, title, url, kind, sort_order, visibility) values
   ('a0000000-0000-4000-8000-000000000011', 'a0000000-0000-4000-8000-000000000000',
-   'Drive folder', 'https://drive.google.com/drive/folders/SENTINEL-DRIVE', 'google_drive', 1);
+   'Drive folder', 'https://drive.google.com/drive/folders/SENTINEL-DRIVE', 'google_drive', 1, 'shareable');
 
 insert into public.trip_private_details (id, trip_id, category, fields) values
   ('a0000000-0000-4000-8000-000000000012', 'a0000000-0000-4000-8000-000000000000', 'price', '{"amount": "SENTINEL-PRICE"}');
@@ -62,21 +78,59 @@ insert into public.trip_share_links (id, trip_id, name, access_level, enabled, p
 
 
 -- ---------------------------------------------------------------------------
+-- Tenancy: another workspace's trip behaves as if it did not exist
+-- ---------------------------------------------------------------------------
+
+select is(
+  public.trip_snapshot('0b000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000'),
+  null,
+  'a trip has no snapshot from another workspace'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0b000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+    null, '[]'::jsonb, null)$sql$,
+  'TR404', null, 'a trip cannot be changed from another workspace'
+);
+
+select throws_ok(
+  $sql$select public.trip_set_todo_status('0b000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+    'a0000000-0000-4000-8000-000000000009', 'done', null)$sql$,
+  'TR404', null, 'a to-do cannot be ticked from another workspace'
+);
+
+select throws_ok(
+  $sql$select public.trip_delete('0b000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null)$sql$,
+  'TR404', null, 'a trip cannot be deleted from another workspace'
+);
+
+select is(
+  (select workspace_id from public.share_link_lookup('a0000000-0000-4000-8000-000000000013')),
+  '0a000000-0000-4000-8000-000000000000'::uuid,
+  'a share link resolves to its trip and workspace'
+);
+
+
+-- ---------------------------------------------------------------------------
 -- trip_snapshot
 -- ---------------------------------------------------------------------------
 
 select is(
-  jsonb_array_length(public.trip_snapshot('a0000000-0000-4000-8000-000000000000') -> 'todos'),
+  jsonb_array_length(public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'todos'),
   2,
   'the snapshot holds every to-do of the trip'
 );
 
 select ok(
-  not (public.trip_snapshot('a0000000-0000-4000-8000-000000000000') ? 'share_links'),
+  not (public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') ? 'share_links'),
   'the snapshot never includes share links'
 );
 
-select is(public.trip_snapshot('c9999999-0000-4000-8000-000000000000'), null, 'an unknown trip has no snapshot');
+select is(
+  public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c9999999-0000-4000-8000-000000000000'),
+  null,
+  'an unknown trip has no snapshot'
+);
 
 
 -- ---------------------------------------------------------------------------
@@ -85,13 +139,15 @@ select is(public.trip_snapshot('c9999999-0000-4000-8000-000000000000'), null, 'a
 
 select is(
   public.trip_create_from_snapshot(
+    '0a000000-0000-4000-8000-000000000000',
     $json${
       "trip": {"id": "c0000000-0000-4000-8000-000000000000", "slug": "created", "title": "Created",
                "start_date": "2027-03-01", "end_date": "2027-03-03", "time_zone": "Europe/Bucharest"},
       "places": [{"id": "c0000000-0000-4000-8000-000000000001", "name": "Square"}],
       "sections": [{"id": "c0000000-0000-4000-8000-000000000005", "date": "2027-03-01", "title": "Day 1", "sort_order": 1}],
       "todos": [{"id": "c0000000-0000-4000-8000-000000000009", "title": "Done task", "sort_order": 1, "status": "done",
-                 "completed_at": "2027-01-01T00:00:00Z", "completed_by": "11111111-1111-4111-8111-111111111111"}]
+                 "completed_at": "2027-01-01T00:00:00Z", "completed_by": "11111111-1111-4111-8111-111111111111"}],
+      "private_details": [{"id": "c0000000-0000-4000-8000-000000000012", "category": "price", "fields": {"amount": 1}}]
     }$json$::jsonb,
     'e0000000-0000-4000-8000-000000000001',
     'import',
@@ -102,9 +158,21 @@ select is(
 );
 
 select is(
+  (select workspace_id from public.trips where id = 'c0000000-0000-4000-8000-000000000000'),
+  '0a000000-0000-4000-8000-000000000000'::uuid,
+  'the new trip belongs to the workspace it was created in'
+);
+
+select is(
   (select links from public.trip_places where id = 'c0000000-0000-4000-8000-000000000001'),
   '[]'::jsonb,
   'omitted snapshot columns take their defaults'
+);
+
+select is(
+  (select sort_order from public.trip_private_details where id = 'c0000000-0000-4000-8000-000000000012'),
+  0,
+  'a private detail without sort order gets the default'
 );
 
 select is(
@@ -115,23 +183,39 @@ select is(
 
 select is(
   public.trip_create_from_snapshot(
+    '0a000000-0000-4000-8000-000000000000',
     '{"trip": {"id": "c1111111-0000-4000-8000-000000000000", "slug": "again", "title": "Again"}}'::jsonb,
-    'e0000000-0000-4000-8000-000000000001',
-    'import',
-    '11111111-1111-4111-8111-111111111111'
+    'e0000000-0000-4000-8000-000000000001', 'import', null
   ),
   'c0000000-0000-4000-8000-000000000000'::uuid,
   'repeating an operation key returns the trip it already created'
 );
 
+select throws_ok(
+  $sql$select public.trip_create_from_snapshot('0a000000-0000-4000-8000-000000000000',
+    '{"trip": {"id": "c2222222-0000-4000-8000-000000000000", "slug": "dup", "title": "Dup"}}'::jsonb,
+    'e0000000-0000-4000-8000-000000000001', 'duplicate', null)$sql$,
+  'TR409', null, 'an operation key cannot be reused for another kind of operation'
+);
+
 select is(
-  (select count(*)::integer from public.trips where id = 'c1111111-0000-4000-8000-000000000000'),
+  public.trip_create_from_snapshot(
+    '0b000000-0000-4000-8000-000000000000',
+    '{"trip": {"id": "c3333333-0000-4000-8000-000000000000", "slug": "other", "title": "Other"}}'::jsonb,
+    'e0000000-0000-4000-8000-000000000001', 'import', null
+  ),
+  'c3333333-0000-4000-8000-000000000000'::uuid,
+  'the same operation key in another workspace is a separate operation'
+);
+
+select is(
+  (select count(*)::integer from public.trips where id in ('c1111111-0000-4000-8000-000000000000', 'c2222222-0000-4000-8000-000000000000')),
   0,
-  'a repeated operation key creates nothing new'
+  'repeated or conflicting operation keys create nothing new'
 );
 
 select throws_ok(
-  $sql$select public.trip_create_from_snapshot(
+  $sql$select public.trip_create_from_snapshot('0a000000-0000-4000-8000-000000000000',
     '{"trip": {"id": "d0000000-0000-4000-8000-000000000000", "slug": "broken", "title": "Broken"},
       "places": [{"id": "d0000000-0000-4000-8000-000000000001", "name": "Kept?"}],
       "sections": [{"id": "d0000000-0000-4000-8000-000000000005", "title": "Day", "sort_order": 1,
@@ -156,14 +240,15 @@ select is(
 -- ---------------------------------------------------------------------------
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', 7, '[]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+    7, '[]'::jsonb, null)$sql$,
   'TR409', null, 'a stale trip revision is rejected'
 );
 
 select is(
   public.trip_apply_changes(
-    'a0000000-0000-4000-8000-000000000000', 1,
-    '[{"op": "upsert", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000021", "name": "Lookout", "kind": "attraction"}}]'::jsonb,
+    '0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', 1,
+    '[{"op": "insert", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000021", "name": "Lookout", "kind": "attraction"}}]'::jsonb,
     null
   ),
   2::bigint,
@@ -173,17 +258,23 @@ select is(
 select is(
   (select kind::text from public.trip_places where id = 'a0000000-0000-4000-8000-000000000021'),
   'attraction',
-  'an upsert of a new id inserts the row'
+  'an insert creates the row'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "insert", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000001", "name": "Overwrite?"}}]'::jsonb, null)$sql$,
+  'TR409', null, 'an insert never overwrites an existing record'
 );
 
 select is(
   public.trip_apply_changes(
-    'a0000000-0000-4000-8000-000000000000', 2,
-    '[{"op": "upsert", "table": "trip_places", "expectedVersion": 1, "row": {"id": "a0000000-0000-4000-8000-000000000001", "name": "Harbour cafe & bakery"}}]'::jsonb,
+    '0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', 2,
+    '[{"op": "update", "table": "trip_places", "expectedVersion": 1, "row": {"id": "a0000000-0000-4000-8000-000000000001", "name": "Harbour cafe & bakery"}}]'::jsonb,
     null
   ),
   3::bigint,
-  'an upsert of an existing id updates it'
+  'an update changes an existing record'
 );
 
 select is(
@@ -193,39 +284,51 @@ select is(
 );
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', null,
-    '[{"op": "upsert", "table": "trip_places", "expectedVersion": 1, "row": {"id": "a0000000-0000-4000-8000-000000000001", "name": "Stale"}}]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "update", "table": "trip_places", "expectedVersion": 1, "row": {"id": "a0000000-0000-4000-8000-000000000001", "name": "Stale"}}]'::jsonb, null)$sql$,
   'TR409', null, 'a stale record version is rejected'
 );
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', null,
-    '[{"op": "upsert", "table": "trip_places", "row": {"id": "b0000000-0000-4000-8000-000000000001", "name": "Hijacked"}}]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "update", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000099", "name": "Ghost"}}]'::jsonb, null)$sql$,
+  'TR404', null, 'an update never brings back a deleted or unknown record'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "update", "table": "trip_places", "row": {"id": "b0000000-0000-4000-8000-000000000001", "name": "Hijacked"}}]'::jsonb, null)$sql$,
   'TR404', null, 'a record of another trip cannot be changed through this trip'
 );
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', null,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
     '[{"op": "delete", "table": "trip_todos", "id": "b0000000-0000-4000-8000-000000000009"}]'::jsonb, null)$sql$,
   'TR404', null, 'a record of another trip cannot be deleted through this trip'
 );
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', null,
-    '[{"op": "upsert", "table": "trip_todos", "row": {"id": "a0000000-0000-4000-8000-000000000009", "status": "done"}}]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "update", "table": "trip_todos", "row": {"id": "a0000000-0000-4000-8000-000000000009", "status": "done"}}]'::jsonb, null)$sql$,
   'TR422', null, 'change sets cannot set to-do status'
 );
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', null,
-    '[{"op": "upsert", "table": "trip_share_links", "row": {"id": "a0000000-0000-4000-8000-000000000013", "enabled": false}}]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "update", "table": "trip_share_links", "row": {"id": "a0000000-0000-4000-8000-000000000013", "enabled": false}}]'::jsonb, null)$sql$,
   'TR422', null, 'change sets cannot touch share links'
 );
 
 select throws_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', null,
-    '[{"op": "upsert", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000022", "name": "First"}},
-      {"op": "upsert", "table": "trip_sections", "row": {"id": "a0000000-0000-4000-8000-000000000005", "date": "2027-05-01"}}]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "upsert", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000031", "name": "Old style"}}]'::jsonb, null)$sql$,
+  'TR422', null, 'the old ambiguous upsert operation is gone'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "insert", "table": "trip_places", "row": {"id": "a0000000-0000-4000-8000-000000000022", "name": "First"}},
+      {"op": "update", "table": "trip_sections", "row": {"id": "a0000000-0000-4000-8000-000000000005", "date": "2027-05-01"}}]'::jsonb, null)$sql$,
   'TR422', null, 'a dated day outside the trip dates is rejected'
 );
 
@@ -239,9 +342,33 @@ select is(
 );
 
 select lives_ok(
-  $sql$select public.trip_apply_changes('a0000000-0000-4000-8000-000000000000', 3,
-    '[{"op": "upsert", "table": "itinerary_item_places", "row": {"item_id": "a0000000-0000-4000-8000-000000000006", "place_id": "a0000000-0000-4000-8000-000000000001"}}]'::jsonb, null)$sql$,
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', 3,
+    '[{"op": "insert", "table": "itinerary_item_places", "row": {"item_id": "a0000000-0000-4000-8000-000000000006", "place_id": "a0000000-0000-4000-8000-000000000001"}}]'::jsonb, null)$sql$,
   'an itinerary item can be linked to a place of its trip'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'b0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "insert", "table": "itinerary_item_places", "row": {"item_id": "a0000000-0000-4000-8000-000000000006", "place_id": "a0000000-0000-4000-8000-000000000001"}}]'::jsonb, null)$sql$,
+  null, 'an existing link of another trip cannot be touched through this trip'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', null,
+    '[{"op": "delete", "table": "itinerary_item_places", "row": {"item_id": "a0000000-0000-4000-8000-000000000006", "place_id": "a0000000-0000-4000-8000-000000000021"}}]'::jsonb, null)$sql$,
+  'TR404', null, 'unlinking a link that does not exist fails'
+);
+
+select lives_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', 4,
+    '[{"op": "update", "table": "itinerary_items", "row": {"id": "a0000000-0000-4000-8000-000000000006", "section_id": "a0000000-0000-4000-8000-000000000015"}}]'::jsonb, null)$sql$,
+  'an item with notes can move to another day'
+);
+
+select is(
+  (select section_id from public.trip_notes where id = 'a0000000-0000-4000-8000-000000000030'),
+  'a0000000-0000-4000-8000-000000000015'::uuid,
+  'the item''s notes move with it'
 );
 
 
@@ -250,27 +377,27 @@ select lives_ok(
 -- ---------------------------------------------------------------------------
 
 select is(
-  public.trip_set_todo_status('a0000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000009',
-    'done', '11111111-1111-4111-8111-111111111111') ->> 'completed_by',
+  public.trip_set_todo_status('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+    'a0000000-0000-4000-8000-000000000009', 'done', '11111111-1111-4111-8111-111111111111') ->> 'completed_by',
   '11111111-1111-4111-8111-111111111111',
   'ticking a to-do records who completed it'
 );
 
 select is(
   (select revision from public.trips where id = 'a0000000-0000-4000-8000-000000000000'),
-  4::bigint,
+  5::bigint,
   'ticking a to-do does not change the trip revision'
 );
 
 select is(
-  public.trip_set_todo_status('a0000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000009',
-    'open', null) ->> 'completed_at',
+  public.trip_set_todo_status('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+    'a0000000-0000-4000-8000-000000000009', 'open', null) ->> 'completed_at',
   null,
   'reopening a to-do clears its completion'
 );
 
 select throws_ok(
-  $sql$select public.trip_set_todo_status('a0000000-0000-4000-8000-000000000000',
+  $sql$select public.trip_set_todo_status('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
     'b0000000-0000-4000-8000-000000000009', 'done', null)$sql$,
   'TR404', null, 'a to-do of another trip cannot be ticked through this trip'
 );
@@ -294,14 +421,13 @@ select is(
 
 select is(
   jsonb_array_length(public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') -> 'notes'),
-  1,
+  2,
   'Highlights sees shareable notes only'
 );
 
-select is(
-  jsonb_array_length(public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') -> 'resources'),
-  0,
-  'Highlights sees no private resources'
+select ok(
+  not (public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') ?| array['resources', 'private_details', 'share_links']),
+  'Highlights never includes resources, private details or share links, even shareable resources'
 );
 
 select ok(
@@ -310,42 +436,26 @@ select ok(
 );
 
 select ok(
-  not (public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') ?| array['private_details', 'share_links']),
-  'the Highlights snapshot has no private details or share links'
-);
-
-select ok(
-  public.trip_snapshot('a0000000-0000-4000-8000-000000000000')::text ~ 'SENTINEL-PRICE',
+  public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000')::text ~ 'SENTINEL-PRICE',
   'the full snapshot still holds private values'
 );
 
 
 -- ---------------------------------------------------------------------------
--- share links and throttling
+-- throttling and delete
 -- ---------------------------------------------------------------------------
-
-select is(
-  (select trip_id from public.share_link_lookup('a0000000-0000-4000-8000-000000000013')),
-  'a0000000-0000-4000-8000-000000000000'::uuid,
-  'a share link resolves to its own trip'
-);
 
 select ok(public.share_attempt_hit('link:test', 900, 2), 'first unlock attempt is allowed');
 select ok(public.share_attempt_hit('link:test', 900, 2), 'second unlock attempt is allowed');
 select ok(not public.share_attempt_hit('link:test', 900, 2), 'third unlock attempt in the window is refused');
 
-
--- ---------------------------------------------------------------------------
--- trip_delete
--- ---------------------------------------------------------------------------
-
 select throws_ok(
-  $sql$select public.trip_delete('a0000000-0000-4000-8000-000000000000', 1)$sql$,
+  $sql$select public.trip_delete('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', 1)$sql$,
   'TR409', null, 'deleting with a stale revision is rejected'
 );
 
 select lives_ok(
-  $sql$select public.trip_delete('a0000000-0000-4000-8000-000000000000', 4)$sql$,
+  $sql$select public.trip_delete('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000', 5)$sql$,
   'deleting with the current revision succeeds'
 );
 

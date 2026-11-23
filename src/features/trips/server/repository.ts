@@ -1,0 +1,218 @@
+import "server-only";
+
+import { Logger } from "@/lib/logger";
+
+import { TripError } from "./errors";
+
+import type { TripChangeOperation, TripSnapshot } from "./persistence/trip-snapshot";
+import type { TodoStatus } from "../schema/trip-document";
+import type { TodoStatusResult, TripListItem } from "../types";
+import type { Database, Json } from "@/types/database";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+type DatabaseError = { code?: string, message?: string, details?: string | null };
+
+const CONSTRAINT = /constraint "([a-z0-9_]+)"/;
+const COLUMN = /column "([a-z0-9_]+)"/;
+
+/**
+ * Turns a Postgres error into a TripError. Postgres messages and details can
+ * contain submitted values, so only codes and identifiers are kept.
+ */
+export function mapDatabaseError(error: DatabaseError): Error {
+  const message = error.message ?? "";
+  const constraint = CONSTRAINT.exec(message)?.[1];
+
+  switch (error.code) {
+    case "TR404":
+      return TripError.notFound();
+    case "TR409":
+      return TripError.stale();
+    case "TR422":
+      // Our functions put only table/column names in `details`.
+      return TripError.invalid("invalid_change", error.details ?? undefined);
+    case "23503":
+      return TripError.invalid("invalid_reference", constraint);
+    case "23505":
+      return TripError.invalid("duplicate", constraint);
+    case "23514":
+      return TripError.invalid("check_failed", constraint);
+    case "23502":
+      return TripError.invalid("missing_field", COLUMN.exec(message)?.[1]);
+    case "22007":
+    case "22008":
+    case "22P02":
+      return TripError.invalid("invalid_value");
+    default:
+      Logger.error("Trip database call failed", { data: { code: error.code } });
+      return new Error("Trip database call failed");
+  }
+}
+
+/**
+ * The generated RPC types mark every argument as required, but these SQL
+ * parameters take null on purpose (no actor, no expected revision). The key
+ * must still be sent, or Postgres looks for a function without it.
+ */
+const sqlNull = <T>(value: T | null): T => value as T;
+
+function required<T>(value: T | null): T {
+  if (value === null) {
+    throw new Error("Trip database call returned no value");
+  }
+
+  return value;
+}
+
+function unwrap<T>(result: { data: T, error: DatabaseError | null }): T {
+  if (result.error) {
+    throw mapDatabaseError(result.error);
+  }
+
+  return result.data;
+}
+
+export type StoredTripSnapshot = TripSnapshot & {
+  /** The trip revision the snapshot was read at. */
+  revision: number,
+  /** Record versions by id, for optimistic single-record edits. */
+  versions: Record<string, number>
+};
+
+const VERSIONED_KEYS = [
+  "places", "accommodations", "driving_plans", "driving_stops", "sections", "items", "booking_items",
+  "todo_categories", "todos", "notes", "resources", "private_details",
+] as const;
+
+function toStoredSnapshot(value: Json): StoredTripSnapshot {
+  const raw = value as unknown as TripSnapshot & { trip: { revision: number } };
+  const versions: Record<string, number> = {};
+
+  for (const key of VERSIONED_KEYS) {
+    for (const row of raw[key] as unknown as { id: string, version?: number }[]) {
+      if (typeof row.version === "number") {
+        versions[row.id] = row.version;
+      }
+    }
+  }
+
+  return { ...raw, revision: raw.trip.revision, versions };
+}
+
+/** Rows the Highlights snapshot never selects. */
+const EMPTY_PRIVATE_PARTS = { private_details: [], resources: [] } satisfies Partial<TripSnapshot>;
+
+/** Upper bound for one trip list read; paging arrives with the trip list UI if a workspace ever nears it. */
+export const TRIP_LIST_LIMIT = 200;
+
+/**
+ * Server-only access to one workspace's trips through the database
+ * functions. Uses the service role, so every call passes the workspace and
+ * the functions refuse trips of any other workspace (as "not found").
+ * Callers must have authorised the viewer first.
+ */
+export function createTripsRepository(client: SupabaseClient<Database>, workspaceId: string) {
+  return {
+    async listTrips(): Promise<TripListItem[]> {
+      const rows = unwrap(await client
+        .from("trips")
+        .select("id, slug, title, status, summary, start_date, end_date, window_month, window_year, time_zone, revision, updated_at")
+        .eq("workspace_id", workspaceId)
+        .order("start_date", { ascending: true, nullsFirst: false })
+        .order("updated_at", { ascending: false })
+        .limit(TRIP_LIST_LIMIT));
+
+      return (rows ?? []).map((row) => ({
+        endDate: row.end_date,
+        id: row.id,
+        revision: row.revision,
+        slug: row.slug,
+        startDate: row.start_date,
+        status: row.status,
+        summary: row.summary,
+        timeZone: row.time_zone,
+        title: row.title,
+        updatedAt: row.updated_at,
+        windowMonth: row.window_month,
+        windowYear: row.window_year,
+      }));
+    },
+
+    async getSnapshot(tripId: string): Promise<StoredTripSnapshot | null> {
+      const data = unwrap(await client.rpc("trip_snapshot", { p_trip_id: tripId, p_workspace_id: workspaceId }));
+
+      return data ? toStoredSnapshot(data) : null;
+    },
+
+    /** The SQL-filtered read path for Highlights viewers (defence in depth). */
+    async getHighlightsSnapshot(tripId: string): Promise<TripSnapshot | null> {
+      // Share links are resolved to their trip and workspace before this call (WP10).
+      const data = unwrap(await client.rpc("highlights_trip_snapshot", { p_trip_id: tripId }));
+
+      return data ? { ...EMPTY_PRIVATE_PARTS, ...(data as unknown as TripSnapshot) } : null;
+    },
+
+    async createFromSnapshot(
+      snapshot: TripSnapshot,
+      operationKey: string,
+      kind: "create" | "import" | "duplicate",
+      actorId: string | null,
+    ): Promise<string> {
+      const tripId = unwrap(await client.rpc("trip_create_from_snapshot", {
+        p_actor: sqlNull(actorId),
+        p_kind: kind,
+        p_op_key: operationKey,
+        p_snapshot: snapshot as unknown as Json,
+        p_workspace_id: workspaceId,
+      }));
+
+      return required(tripId);
+    },
+
+    async applyChanges(
+      tripId: string,
+      expectedRevision: number | null,
+      operations: readonly TripChangeOperation[],
+      actorId: string | null,
+    ): Promise<number> {
+      const revision = unwrap(await client.rpc("trip_apply_changes", {
+        p_actor: sqlNull(actorId),
+        p_changes: operations as unknown as Json,
+        p_expected_revision: sqlNull(expectedRevision),
+        p_trip_id: tripId,
+        p_workspace_id: workspaceId,
+      }));
+
+      return required(revision);
+    },
+
+    async setTodoStatus(tripId: string, todoId: string, status: TodoStatus, actorId: string | null): Promise<TodoStatusResult> {
+      const data = unwrap(await client.rpc("trip_set_todo_status", {
+        p_actor: sqlNull(actorId),
+        p_status: status,
+        p_todo_id: todoId,
+        p_trip_id: tripId,
+        p_workspace_id: workspaceId,
+      }));
+
+      const result = data as { id: string, status: TodoStatus, completed_at: string | null, version: number };
+
+      return { completedAt: result.completed_at, id: result.id, status: result.status, version: result.version };
+    },
+
+    async deleteTrip(tripId: string, expectedRevision: number | null): Promise<void> {
+      unwrap(await client.rpc("trip_delete", {
+        p_expected_revision: sqlNull(expectedRevision),
+        p_trip_id: tripId,
+        p_workspace_id: workspaceId,
+      }));
+    },
+
+    /** The database's change-set allowlist for one table (parity tests). */
+    async mutableColumns(table: string): Promise<string[] | null> {
+      return unwrap(await client.rpc("trip_mutable_columns", { p_table: table }));
+    },
+  };
+}
+
+export type TripsRepository = ReturnType<typeof createTripsRepository>;

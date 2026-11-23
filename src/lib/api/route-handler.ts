@@ -17,11 +17,20 @@ type ContextBase = {
   baseUrl: string
 };
 
+/** Dynamic route segments, as Next passes them to a route handler. */
+export type RouteParams = Record<string, string | string[] | undefined>;
+
+/** The second argument Next passes to a route handler. */
+type NextRouteContext = { params: Promise<RouteParams> };
+
 type HandlerArgs<TData, TContext> = {
   request: Request,
   data: TData,
-  context: TContext
+  context: TContext,
+  params: RouteParams
 };
+
+export type RouteHandler = (request: Request, routeContext?: NextRouteContext) => Promise<Response>;
 
 type SharedOptions<TContext extends object> = {
   createContext?: (request: Request) => Promise<TContext> | TContext,
@@ -31,7 +40,12 @@ type SharedOptions<TContext extends object> = {
    * Rate limit profile. Keyed by `context.userId` when the context provides
    * one, otherwise by client IP.
    */
-  rateLimit?: RateLimitProfile
+  rateLimit?: RateLimitProfile,
+  /**
+   * Turns a feature's own errors (thrown by its use-cases) into `ApiError`s.
+   * Anything it returns unchanged is treated as unexpected (500).
+   */
+  mapError?: (error: unknown) => unknown
 };
 
 type ApiRouteHandlerOptionsWithSchema<TSchema extends z.ZodTypeAny, TContext extends object> = SharedOptions<TContext> & {
@@ -64,16 +78,16 @@ function getRouteName(request: Request): string {
 export function routeHandler<TSchema extends z.ZodTypeAny, TExtraCtx extends object = object>(
   options: ApiRouteHandlerOptionsWithSchema<TSchema, TExtraCtx>,
   handler: (args: HandlerArgs<z.infer<TSchema>, ContextBase & TExtraCtx>) => Promise<Response>
-): (request: Request) => Promise<Response>;
+): RouteHandler;
 export function routeHandler<TExtraCtx extends object = object>(
   options: ApiRouteHandlerOptionsWithoutSchema<TExtraCtx>,
   handler: (args: HandlerArgs<undefined, ContextBase & TExtraCtx>) => Promise<Response>
-): (request: Request) => Promise<Response>;
+): RouteHandler;
 export function routeHandler<TSchema extends z.ZodTypeAny, TExtraCtx extends object = object>(
   options: ApiRouteHandlerOptionsWithSchema<TSchema, TExtraCtx> | ApiRouteHandlerOptionsWithoutSchema<TExtraCtx>,
   handler: (args: HandlerArgs<z.infer<TSchema> | undefined, ContextBase & TExtraCtx>) => Promise<Response>
 ) {
-  return async (request: Request): Promise<Response> => {
+  return async (request: Request, routeContext?: NextRouteContext): Promise<Response> => {
     try {
       // Every route is cookie-authenticated or anonymous, so cross-site writes
       // are never legitimate.
@@ -97,8 +111,12 @@ export function routeHandler<TSchema extends z.ZodTypeAny, TExtraCtx extends obj
         ? await validate(request, options.schema, options.maxBodyBytes)
         : undefined;
 
-      return await handler({ request, data, context });
-    } catch (err) {
+      const params = routeContext ? await routeContext.params : {};
+
+      return await handler({ context, data, params, request });
+    } catch (caught) {
+      const err = options.mapError ? options.mapError(caught) : caught;
+
       if (err instanceof ApiError) {
         return NextResponse.json(
           { error: err.message, details: err.details },

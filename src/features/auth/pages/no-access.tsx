@@ -4,7 +4,7 @@ import { getText } from "@/i18n/get-text";
 import { AuthShell } from "../components/auth-shell";
 import { SignOutButton } from "../components/sign-out-button";
 
-/** Shown to a signed-in account that is not in app_admins. Reveals no app data. */
+/** Shown to a signed-in account that belongs to no workspace. Reveals no app data. */
 export async function NoAccessPage({ email }: { email: string }) {
   const t = await getText("auth.noAccess");
 
