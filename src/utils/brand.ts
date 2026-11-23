@@ -1,0 +1,8 @@
+export const brand = {
+  name: "TRIPS",
+  shortName: "TRIPS",
+  /** Site name for social cards and the web app manifest. */
+  siteName: "TRIPS — Adrian Manduc",
+  /** Kit "Ink": browser UI colour (theme-color) and app icon background. */
+  themeColor: "#0B0C10",
+} as const;
