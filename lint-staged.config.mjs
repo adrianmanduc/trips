@@ -6,7 +6,10 @@ import path from "node:path";
 const BATCH_SIZE = 20;
 
 function toBatches(files) {
-  const relative = files.map((file) => path.relative(process.cwd(), file).replace(/\\/g, "/"));
+  // Vendored agent skills stay identical to upstream, so they are never fixed.
+  const relative = files
+    .map((file) => path.relative(process.cwd(), file).replace(/\\/g, "/"))
+    .filter((file) => !file.startsWith(".claude/skills/"));
   const batches = [];
 
   for (let index = 0; index < relative.length; index += BATCH_SIZE) {

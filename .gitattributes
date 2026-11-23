@@ -1,0 +1,4 @@
+# Vendored agent skills are kept byte-identical to upstream: the impeccable
+# launcher is a POSIX shell script (LF) next to a batch file (CRLF), so
+# end-of-line conversion would break one of them.
+.claude/skills/** -text

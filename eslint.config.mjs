@@ -5,7 +5,8 @@ import pluginQuery from "@tanstack/eslint-plugin-query";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 const config = defineConfig([
-  globalIgnores(["messages/**/*.d.json.ts"]),
+  // .claude/skills holds vendored agent skills, kept identical to upstream.
+  globalIgnores(["messages/**/*.d.json.ts", ".claude/skills/**"]),
   agm.configs.recommended,
   // next-intl loads the request config through its default export.
   next({ defaultExportFiles: ["src/i18n/request.ts"] }),
