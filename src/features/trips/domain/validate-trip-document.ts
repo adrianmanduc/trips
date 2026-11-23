@@ -156,6 +156,11 @@ export function validateTripDocument(document: TripDocument): TripDocumentIssue[
       if (start !== null && end !== null && end < start) {
         add("end_before_start", `${itemPath}.end`);
       }
+
+      // An end date needs a start date (a time alone does not place the item on a day).
+      if (item.end?.date !== undefined && item.start?.date === undefined) {
+        add("required", `${itemPath}.start.date`);
+      }
     });
 
     section.notes.forEach((note, n) => {
@@ -172,6 +177,13 @@ export function validateTripDocument(document: TripDocument): TripDocumentIssue[
   });
 
   // ---- guides ----------------------------------------------------------------
+
+  // Coordinates record where they came from, so a later geocoding pass knows what it may overwrite.
+  document.places.forEach((place, p) => {
+    if (place.coordinates && !place.coordinateSource) {
+      add("required", `places[${p}].coordinateSource`);
+    }
+  });
 
   document.accommodations.forEach((stay, a) => {
     const path = `accommodations[${a}]`;

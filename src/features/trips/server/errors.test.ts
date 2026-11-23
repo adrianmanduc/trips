@@ -12,7 +12,10 @@ vi.mock("@/lib/logger", () => ({ Logger: { error: vi.fn() } }));
 describe("database error mapping", () => {
   it.each([
     [{ code: "TR404" }, "not_found", undefined],
-    [{ code: "TR409" }, "conflict", "stale"],
+    [{ code: "TR409", details: "expected 4, current 5" }, "conflict", "stale"],
+    [{ code: "TR409", details: "trip_places" }, "conflict", "stale_version"],
+    [{ code: "TR409", details: "trip_places.id" }, "conflict", "duplicate_id"],
+    [{ code: "TR409", details: "op_key" }, "conflict", "operation_key_reused"],
     [{ code: "TR422", details: "trip_todos.status" }, "invalid", "invalid_change"],
     [{ code: "23503", message: "insert violates foreign key constraint \"trip_sections_accommodation_fk\"" }, "invalid", "invalid_reference"],
     [{ code: "23505", message: "duplicate key value violates unique constraint \"trip_sections_one_per_date\"" }, "invalid", "duplicate"],

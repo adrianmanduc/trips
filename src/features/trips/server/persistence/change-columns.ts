@@ -243,11 +243,7 @@ function toColumns(fields: Record<string, unknown>, columns: Record<string, stri
 
 /** A private detail row; every target column is sent so moving a detail clears its old target. */
 function privateDetailRow(fields: PrivateDetailFields): Record<string, unknown> {
-  const row: Record<string, unknown> = { category: fields.category, fields: fields.fields };
-
-  if (fields.sortOrder !== undefined) {
-    row.sort_order = fields.sortOrder;
-  }
+  const row: Record<string, unknown> = { category: fields.category, fields: fields.fields, sort_order: fields.sortOrder };
 
   for (const [name, column] of Object.entries(PRIVATE_DETAIL_TARGET_COLUMNS)) {
     row[column] = fields[name as PrivateDetailTarget] ?? null;

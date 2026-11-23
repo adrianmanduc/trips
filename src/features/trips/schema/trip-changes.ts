@@ -34,7 +34,8 @@ import {
  * the server's business (`server/persistence/change-columns.ts`).
  *
  * Optional fields accept null to clear them. `create` needs the entity's
- * required fields; `update` sends only what changed; update and delete may
+ * required fields, always including `sortOrder`, so the order the editor
+ * shows is the order stored (the database breaks ties arbitrarily); `update` sends only what changed; update and delete may
  * carry the record's `expectedVersion` to detect concurrent edits. To-do
  * status is not edited here: see `todoStatusChangeSchema`.
  */
@@ -69,7 +70,7 @@ export const TRIP_CHANGE_ENTITIES = {
       notes: optionalText(TEXT_LIMITS.note),
       sortOrder,
     },
-    required: ["name"],
+    required: ["name", "sortOrder"],
   },
   accommodation: {
     fields: {
@@ -93,7 +94,7 @@ export const TRIP_CHANGE_ENTITIES = {
       status: bookingStatusSchema.nullable(),
       statusNote: optionalText(500),
     },
-    required: ["name"],
+    required: ["name", "sortOrder"],
   },
   drivingPlan: {
     fields: {
@@ -109,7 +110,7 @@ export const TRIP_CHANGE_ENTITIES = {
       sortOrder,
       title: nonBlank(TEXT_LIMITS.title),
     },
-    required: ["title"],
+    required: ["title", "sortOrder"],
   },
   drivingStop: {
     fields: {
@@ -266,7 +267,7 @@ function entityChangeSchemas<E extends TripChangeEntity>(entity: E) {
 const privateDetailFields = z.strictObject({
   category: z.enum(["price", "personal", "booking_reference", "private_note"]),
   fields: z.record(z.string(), z.unknown()),
-  sortOrder: sortOrder.optional(),
+  sortOrder,
   ...Object.fromEntries(PRIVATE_DETAIL_TARGETS.map((name) => [name, optionalId.optional()])) as
     Record<PrivateDetailTarget, z.ZodOptional<typeof optionalId>>,
 }).superRefine((value, context) => {

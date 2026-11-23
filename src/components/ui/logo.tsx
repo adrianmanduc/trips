@@ -84,7 +84,7 @@ function LogoArt({ className, variant }: { className?: string, variant: LogoVari
     <svg
       aria-hidden="true"
       className={cn("w-auto shrink-0", className)}
-      viewBox={isIcon ? "0 0 114 88" : "0 0 343 88"}
+      viewBox={isIcon ? logoGeometry.markViewBox : logoGeometry.viewBox}
     >
       <g className="fill-foreground">
         {ROUTE_DOTS.map(([cx, cy]) => <circle key={`r${cx}-${cy}`} cx={cx} cy={cy} r={MARK_RADIUS} />)}

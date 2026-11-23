@@ -1,4 +1,4 @@
-import { AdminShell } from "@/components/layout/admin-shell";
+import { MemberShell } from "@/components/layout/member-shell";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { getText } from "@/i18n/get-text";
 
@@ -7,9 +7,9 @@ export async function TripListPage() {
   const t = await getText("trips.list");
 
   return (
-    <AdminShell accountActions={<SignOutButton />}>
+    <MemberShell accountActions={<SignOutButton />}>
       <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
       <p className="mt-2 text-muted-foreground">{t("empty")}</p>
-    </AdminShell>
+    </MemberShell>
   );
 }

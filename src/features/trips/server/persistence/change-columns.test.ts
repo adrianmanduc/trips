@@ -67,7 +67,7 @@ describe("toDatabaseOperations", () => {
   it("sends every private-detail target so moving a detail clears the old one", () => {
     const change = tripChangeSchema.parse({
       entity: "privateDetail",
-      fields: { category: "price", fields: { amount: 120, currency: "EUR" }, placeId: id },
+      fields: { category: "price", fields: { amount: 120, currency: "EUR" }, placeId: id, sortOrder: 0 },
       id,
       op: "update",
     });

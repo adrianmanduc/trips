@@ -38,8 +38,9 @@ function isPublicRoute(pathname: string, isDevelopment: boolean) {
 }
 
 /**
- * Session-presence rules applied before any page or API route runs. Admin
- * membership is checked later, server-side, by every admin loader and route.
+ * Session-presence rules applied before any page or API route runs.
+ * Workspace membership is checked later, server-side, by every member page
+ * and route.
  */
 export function decideProxyAction({
   isDevelopment, isSignedIn, path, pathname,

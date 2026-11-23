@@ -1,4 +1,4 @@
-import { createAccountContext } from "@/features/account/api/context";
+import { createAccountContext } from "@/features/account/server/context";
 import { updateUserPreferencesSchema } from "@/features/account/types";
 import { noStoreJson } from "@/lib/api/responses";
 import { routeHandler } from "@/lib/api/route-handler";

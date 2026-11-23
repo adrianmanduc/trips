@@ -15,7 +15,7 @@ import type { LinkProps } from "next/link";
 
 const buttonVariants = cva(
   `
-    relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium
+    touch-target relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium
     whitespace-nowrap transition-colors outline-none hover:cursor-pointer
     focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background 
     disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50

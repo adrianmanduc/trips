@@ -4,7 +4,7 @@ import { routes } from "@/utils/routes";
 
 import type { ReactNode } from "react";
 
-type AdminShellProps = {
+type MemberShellProps = {
   children: ReactNode,
   /** Page controls between the logo and the account area, e.g. the Plan/Travel switch. */
   actions?: ReactNode,
@@ -16,11 +16,11 @@ type AdminShellProps = {
 };
 
 /**
- * Frame for every signed-in admin page: a sticky header with the logo (home),
+ * Frame for every signed-in member page: a sticky header with the logo (home),
  * page actions, the theme switch and account controls. Callers must already
  * have checked access; the shell renders no data of its own.
  */
-export function AdminShell({ accountActions, actions, children }: AdminShellProps) {
+export function MemberShell({ accountActions, actions, children }: MemberShellProps) {
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">

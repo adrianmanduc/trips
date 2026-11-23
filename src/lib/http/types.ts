@@ -1,17 +1,13 @@
 import type {
-  AxiosError, AxiosInstance, AxiosRequestConfig, AxiosRequestHeaders, AxiosResponse,
-  AxiosResponseHeaders,
-  InternalAxiosRequestConfig
+  AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse
 } from "axios";
 
 export type HttpClientInstance = AxiosInstance;
 export type HttpClientConfig = AxiosRequestConfig;
 export type CreateHttpClientConfig = HttpClientConfig & {
-  debug?: boolean,
-  name?: string,
+  /** Retries for transient failures (network, 429, 502–504), with exponential backoff. */
   retries?: number,
   retryDelay?: number,
-  rateLimit?: HttpClientRateLimiterConfig,
   /** Client-side safety net against runaway request loops. Pass `false` to disable. */
   loopGuard?: false | Partial<HttpClientLoopGuardConfig>
 };
@@ -24,37 +20,13 @@ export type HttpClientLoopGuardConfig = {
   maxRequests: number,
   windowMs: number
 };
-export type HttpClientRateLimiterConfig = Record<string, {
-  maxRequests: number,
-  rateLimitDuration: number
-}>;
 export type HttpClientResponse<R = unknown> = AxiosResponse<R>;
-export type HttpClientInterceptorConfig = InternalAxiosRequestConfig;
-export type HttpClientRateLimitRequestTimestamps = Record<string, number[]>;
-export type HttpInterceptorId = number;
-export type HttpRequestInterceptor = (config: HttpClientConfig) => HttpClientConfig;
-export type HttpResponseInterceptor<T = unknown> = (response: AxiosResponse<T>) => Promise<AxiosResponse<T, unknown>> | AxiosResponse<T, unknown>;
-export type HttpResponseErrorInterceptor<E = unknown> = (error: HttpClientError<E>) => unknown;
 export type HttpClient = {
   get: <T = unknown>(url: string, config?: HttpClientConfig) => Promise<AxiosResponse<T, unknown>>,
   post: <T = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => Promise<AxiosResponse<T, unknown>>,
   put: <T = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => Promise<AxiosResponse<T, unknown>>,
   patch: <T = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => Promise<AxiosResponse<T, unknown>>,
   delete: <T = unknown>(url: string, config?: HttpClientConfig) => Promise<AxiosResponse<T, unknown>>,
-  //
-  getInterceptors: () => { request: HttpInterceptorId[], response: HttpInterceptorId[] },
-  addRequestInterceptor: (interceptor: HttpRequestInterceptor) => HttpInterceptorId,
-  addResponseInterceptor: (interceptor: HttpResponseInterceptor, errorInterceptor?: HttpResponseErrorInterceptor) => HttpInterceptorId,
-  removeInterceptors: () => void,
-  removeRequestInterceptor: (id: HttpInterceptorId) => void,
-  removeResponseInterceptor: (id: HttpInterceptorId) => void,
-  //
-  getInstance: () => AxiosInstance,
-  getName: () => string | undefined,
-  setCsrfToken: (token: string | undefined) => void,
-  getCsrfToken: () => string | undefined,
-  setBaseUrl: (url: string) => void
+  getInstance: () => AxiosInstance
 };
 export type HttpClientError<T = unknown> = AxiosError<T>;
-export type HttpClientRequestHeaders = AxiosRequestHeaders;
-export type HttpClientResponseHeaders = AxiosResponseHeaders;

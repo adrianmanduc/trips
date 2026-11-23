@@ -3,27 +3,18 @@ import { isAxiosError } from "axios";
 import { HTTP_STATUS_CODES } from "./http-status-codes";
 
 export const isHttpClientError = isAxiosError;
-export const isUnauthorizedError = (err?: unknown) => isHttpClientError(err) && err.response?.status === HTTP_STATUS_CODES.UNAUTHORIZED;
 
 export type HttpErrorCategory =
   | "badRequest"
   | "conflict"
   | "forbidden"
   | "generic"
-  | "limitReached"
   | "network"
   | "notFound"
   | "rateLimit"
   | "server"
   | "unauthorized"
   | "validation";
-
-/** API errors shaped `{ error, details: { code: "...-limit-reached" } }`. */
-function isLimitReachedCode(data: unknown): boolean {
-  const code = (data as { details?: { code?: unknown } } | null)?.details?.code;
-
-  return typeof code === "string" && code.endsWith("-limit-reached");
-}
 
 export function getHttpErrorCategory(error: unknown): HttpErrorCategory {
   if (!isHttpClientError(error)) {
@@ -45,7 +36,7 @@ export function getHttpErrorCategory(error: unknown): HttpErrorCategory {
   }
 
   if (status === HTTP_STATUS_CODES.FORBIDDEN) {
-    return isLimitReachedCode(error.response?.data) ? "limitReached" : "forbidden";
+    return "forbidden";
   }
 
   if (status === HTTP_STATUS_CODES.NOT_FOUND) {

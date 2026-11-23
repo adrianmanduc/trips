@@ -103,7 +103,7 @@ switch (command) {
         + "Run `pnpm db:migrate --yes-remote` to apply pending migrations to it.");
     }
 
-    run(target === "local" ? "supabase migration up --local" : "supabase db push");
+    run(target === "local" ? "supabase migration up --local" : "supabase db push --linked");
     break;
   }
 

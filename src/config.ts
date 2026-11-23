@@ -7,15 +7,8 @@ export const appConfig: AppConfig = {
     requestTimeout: 15000,
   },
   queries: {
-    client: {
-      staleTime: Infinity,
-      retries: 1,
-    },
-    server: {
-      staleTime: Infinity,
-      retries: 1,
-      retryDelay: 250,
-    },
+    staleTime: Infinity,
+    retries: 1,
   },
   site: {
     url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3090").replace(/\/+$/, ""),
@@ -31,16 +24,8 @@ export type AppConfig = {
     requestTimeout?: number
   },
   queries: {
-    client: {
-      staleTime: number,
-      retries: number,
-      retryDelay?: number
-    },
-    server: {
-      staleTime: number,
-      retries: number,
-      retryDelay?: number
-    }
+    staleTime: number,
+    retries: number
   },
   site: {
     url: string

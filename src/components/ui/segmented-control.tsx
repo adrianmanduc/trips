@@ -34,7 +34,7 @@ function SegmentedControlItem<Value extends string>(
     <Toggle
       className={cn(
         `
-          relative z-0 inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 py-1.5
+          touch-target relative z-0 inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 py-1.5
           text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none
           hover:bg-background/60 hover:text-foreground
           focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background

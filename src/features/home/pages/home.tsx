@@ -1,5 +1,5 @@
-import { getMemberAccess } from "@/features/auth/api/context";
 import { NoAccessPage } from "@/features/auth/pages/no-access";
+import { getMemberAccess } from "@/features/auth/server/context";
 import { TripListPage } from "@/features/trips/pages/trip-list";
 import { createClient } from "@/lib/supabase/server";
 

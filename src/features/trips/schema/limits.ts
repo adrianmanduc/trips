@@ -1,6 +1,6 @@
 /**
  * Size limits for Trip JSON. Text limits mirror the database CHECK constraints
- * in supabase/migrations/20261124000100_create_trip_schema.sql.
+ * in supabase/migrations/20261123000300_create_trip_schema.sql.
  */
 export const TRIP_DOCUMENT_LIMITS = {
   /** Checked on the raw text before parsing. */

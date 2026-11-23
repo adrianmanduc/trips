@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { parseUserPreferences } = await import("./preferences-db");
+const { parseUserPreferences } = await import("./repository");
 
 describe("parseUserPreferences", () => {
   it("keeps known keys with valid values", () => {

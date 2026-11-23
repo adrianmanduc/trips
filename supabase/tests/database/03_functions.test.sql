@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(58);
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'owner@example.test');
 
@@ -384,6 +384,18 @@ select is(
 );
 
 select is(
+  (
+    select (r ->> 'version')::integer = d.version and r ->> 'completed_by' = '11111111-1111-4111-8111-111111111111'
+    from public.trip_todos d,
+      lateral (select public.trip_set_todo_status('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+        'a0000000-0000-4000-8000-000000000009', 'done', null) as r) as tick
+    where d.id = 'a0000000-0000-4000-8000-000000000009'
+  ),
+  true,
+  'ticking a done to-do again changes nothing: same version, same completer'
+);
+
+select is(
   (select revision from public.trips where id = 'a0000000-0000-4000-8000-000000000000'),
   5::bigint,
   'ticking a to-do does not change the trip revision'
@@ -408,30 +420,45 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 
 select is(
-  jsonb_array_length(public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') -> 'todos'),
+  jsonb_array_length(public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'todos'),
   1,
   'Highlights sees shareable to-dos only'
 );
 
 select is(
-  jsonb_array_length(public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') -> 'todo_categories'),
+  jsonb_array_length(public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'todo_categories'),
   1,
   'Highlights sees no category that only holds private tasks'
 );
 
 select is(
-  jsonb_array_length(public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') -> 'notes'),
+  jsonb_array_length(public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'notes'),
   2,
   'Highlights sees shareable notes only'
 );
 
 select ok(
-  not (public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000') ?| array['resources', 'private_details', 'share_links']),
+  (select bool_and(x ->> 'visibility' = 'shareable')
+   from jsonb_array_elements(
+     (public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'todos')
+     || (public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') -> 'notes')
+   ) as x),
+  'Highlights returns the visibility of to-dos and notes, so the projection keeps them'
+);
+
+select is(
+  public.highlights_trip_snapshot('0b000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000'),
+  null,
+  'another workspace cannot read a trip through the Highlights path'
+);
+
+select ok(
+  not (public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000') ?| array['resources', 'private_details', 'share_links']),
   'Highlights never includes resources, private details or share links, even shareable resources'
 );
 
 select ok(
-  public.highlights_trip_snapshot('a0000000-0000-4000-8000-000000000000')::text !~ 'SENTINEL',
+  public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000')::text !~ 'SENTINEL',
   'no private value appears anywhere in the Highlights snapshot'
 );
 

@@ -1,9 +1,9 @@
 import "server-only";
 
-import { createMemberContext } from "@/features/auth/api/context";
+import { createMemberContext } from "@/features/auth/server/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { createUserPreferencesRepository } from "./preferences-db";
+import { createUserPreferencesRepository } from "./repository";
 
 /**
  * Account context for workspace members only: an account in no workspace

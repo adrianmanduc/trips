@@ -57,15 +57,6 @@ function createStorage(kind: "localStorage" | "sessionStorage") {
 
 export const LocalStorage = createStorage("localStorage");
 
-export const SessionStorage = createStorage("sessionStorage");
-
-export const clearBrowserStorage = () => {
-  LocalStorage.clear();
-  SessionStorage.clear();
-};
-
 export const localStorageKeys = {
   reactQueryDevTools: "reactQueryDevTools",
 } as const;
-
-export const sessionStorageKeys = {} as const;

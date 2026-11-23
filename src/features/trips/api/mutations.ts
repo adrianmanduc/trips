@@ -1,6 +1,4 @@
-import { mutationOptions } from "@tanstack/react-query";
-
-import { useMutation, useQueryClient } from "@/lib/react-query";
+import { mutationOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { tripQueries } from "./queries";
 import {
@@ -135,53 +133,75 @@ export function useDeleteTrip() {
   });
 }
 
-/** Marks a task in the cached trip, wherever it is shown (day view, Trip To-dos, either layout). */
-export function withTodoStatus(model: TripReadModel, todoId: string, status: TodoStatus, completedAt: string | null): TripReadModel {
-  // Only members tick tasks; the shareable view never changes from here.
+type TodoState = { status: TodoStatus, completedAt: string | null, version?: number };
+
+/**
+ * Marks a task in the cached trip, wherever it is shown (day view, Trip
+ * To-dos, either layout). With a version (from the server), a member's
+ * cached record version is updated too, so the next edit of that task is
+ * not refused as stale.
+ */
+export function withTodoStatus(model: TripReadModel, todoId: string, { completedAt, status, version }: TodoState): TripReadModel {
+  // The shareable view is read-only and carries no completion details.
   if (model.audience === "viewer" && model.content === "shareable") {
     return model;
   }
 
-  return {
-    ...model,
-    trip: {
-      ...model.trip,
-      todos: model.trip.todos.map((todo) => (
-        todo.id === todoId ? { ...todo, completedAt: completedAt ?? undefined, status } : todo
-      )),
-    },
+  const trip = {
+    ...model.trip,
+    todos: model.trip.todos.map((todo) => (
+      todo.id === todoId ? { ...todo, completedAt: completedAt ?? undefined, status } : todo
+    )),
   };
+
+  if (model.audience === "member") {
+    return { ...model, trip, versions: version === undefined ? model.versions : { ...model.versions, [todoId]: version } };
+  }
+
+  return { ...model, trip };
 }
 
-/**
- * Ticks or unticks a task. The checkbox changes at once on every surface;
- * on failure it rolls back (the caller shows a retry toast).
- */
-type TodoStatusContext = { previous: TripReadModel | undefined };
+type TodoStatusContext = { previous: TodoState | undefined };
 
+/**
+ * Ticks or unticks a task. The checkbox changes at once on every surface.
+ * On failure only that task goes back to its previous state (other ticks in
+ * flight keep theirs) and the caller shows a retry toast; on success the
+ * server's completion time and version replace the optimistic ones.
+ */
 export function useSetTodoStatus() {
   const queryClient = useQueryClient();
+
+  const update = (tripId: string, todoId: string, state: TodoState) => {
+    queryClient.setQueryData(tripQueries.detail(tripId).queryKey, (model) => (
+      model ? withTodoStatus(model, todoId, state) : model
+    ));
+  };
 
   return useMutation({
     ...tripMutations.setTodoStatus(),
     onMutate: async ({ status, todoId, tripId }): Promise<TodoStatusContext> => {
       const { queryKey } = tripQueries.detail(tripId);
       await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData(queryKey);
+      const todo = queryClient.getQueryData(queryKey)?.trip.todos.find((candidate) => candidate.id === todoId);
+      // Only the complete trip carries completion times; the shareable one never changes here.
+      const previous = todo
+        ? { completedAt: (todo as { completedAt?: string }).completedAt ?? null, status: todo.status }
+        : undefined;
 
-      if (previous) {
-        const completedAt = status === "done" ? new Date().toISOString() : null;
-        queryClient.setQueryData(queryKey, withTodoStatus(previous, todoId, status, completedAt));
-      }
+      update(tripId, todoId, { completedAt: status === "done" ? new Date().toISOString() : null, status });
 
       return { previous };
     },
-    onError: (_error, { tripId }, context) => {
+    onError: (_error, { todoId, tripId }, context) => {
       const previous = (context as TodoStatusContext | undefined)?.previous;
 
       if (previous) {
-        queryClient.setQueryData(tripQueries.detail(tripId).queryKey, previous);
+        update(tripId, todoId, previous);
       }
+    },
+    onSuccess: (result, { tripId }) => {
+      update(tripId, result.id, result);
     },
     onSettled: (_data, _error, { tripId }) =>
       queryClient.invalidateQueries({ queryKey: tripQueries.detail(tripId).queryKey }),

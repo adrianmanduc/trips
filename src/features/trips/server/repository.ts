@@ -27,7 +27,7 @@ export function mapDatabaseError(error: DatabaseError): Error {
     case "TR404":
       return TripError.notFound();
     case "TR409":
-      return TripError.stale();
+      return conflictOf(error.details ?? "");
     case "TR422":
       // Our functions put only table/column names in `details`.
       return TripError.invalid("invalid_change", error.details ?? undefined);
@@ -47,6 +47,24 @@ export function mapDatabaseError(error: DatabaseError): Error {
       Logger.error("Trip database call failed", { data: { code: error.code } });
       return new Error("Trip database call failed");
   }
+}
+
+/**
+ * Our functions put a fixed marker in `detail` for each kind of conflict:
+ * `expected <n>, current <m>` (trip revision), `<table>` (record version),
+ * `<table>.id` (id already used) or `op_key` (operation key reused for
+ * another kind of request).
+ */
+function conflictOf(detail: string): TripError {
+  if (detail === "op_key") {
+    return TripError.operationKeyReused();
+  }
+
+  if (detail.endsWith(".id")) {
+    return TripError.duplicateId(detail);
+  }
+
+  return detail.startsWith("expected ") ? TripError.stale() : TripError.staleVersion(detail || undefined);
 }
 
 /**
@@ -146,8 +164,7 @@ export function createTripsRepository(client: SupabaseClient<Database>, workspac
 
     /** The SQL-filtered read path for Highlights viewers (defence in depth). */
     async getHighlightsSnapshot(tripId: string): Promise<TripSnapshot | null> {
-      // Share links are resolved to their trip and workspace before this call (WP10).
-      const data = unwrap(await client.rpc("highlights_trip_snapshot", { p_trip_id: tripId }));
+      const data = unwrap(await client.rpc("highlights_trip_snapshot", { p_trip_id: tripId, p_workspace_id: workspaceId }));
 
       return data ? { ...EMPTY_PRIVATE_PARTS, ...(data as unknown as TripSnapshot) } : null;
     },

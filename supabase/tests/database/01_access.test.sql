@@ -123,7 +123,7 @@ select lives_ok(
 select lives_ok(
   $sql$select public.trip_set_todo_status('0a000000-0000-4000-8000-000000000000', 'c0000000-0000-4000-8000-000000000000',
     'c0000000-0000-4000-8000-000000000009', 'open', null),
-    public.highlights_trip_snapshot('c0000000-0000-4000-8000-000000000000'),
+    public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c0000000-0000-4000-8000-000000000000'),
     public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c0000000-0000-4000-8000-000000000000')$sql$,
   'the service role can tick and read'
 );

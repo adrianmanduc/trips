@@ -571,7 +571,7 @@ export type Database = {
       existing_user_ids:
       { Args: { p_ids: (string)[] }, Returns: (string)[] },
       highlights_trip_snapshot:
-      { Args: { p_trip_id: string }, Returns: Json },
+      { Args: { p_trip_id: string, p_workspace_id: string }, Returns: Json },
       is_link_list:
       { Args: { p_value: Json }, Returns: boolean },
       is_valid_time_zone:

@@ -19,6 +19,7 @@ import { applyOperations } from "./persistence/apply-operations";
 import { toDatabaseOperations } from "./persistence/change-columns";
 import { dateRangeOperations } from "./persistence/date-range-operations";
 import { documentToSnapshot, snapshotToDocument } from "./persistence/document-snapshot";
+import { assertSnapshotConstraints } from "./persistence/snapshot-constraints";
 
 import type { TripChangeOperation, TripSnapshot } from "./persistence/trip-snapshot";
 import type { StoredTripSnapshot, TripsRepository } from "./repository";
@@ -44,16 +45,23 @@ type TripServiceDependencies = {
 /** Localised title for days the app creates (e.g. "Sat 1 March"). */
 export type NewDayTitle = (date: string) => string;
 
-/** A whole trip must stay valid Trip JSON after every write, so it can always be exported and imported again. */
+/**
+ * A whole trip must stay valid Trip JSON after every write, so it can always
+ * be exported and imported again, and must meet the database's row
+ * constraints, so a write is refused before it starts rather than half-way.
+ */
 function assertValidSnapshot(snapshot: TripSnapshot): void {
   const result = parseTripDocumentValue(snapshotToDocument(snapshot));
 
   if (!result.ok) {
     throw TripError.invalid("invalid_trip", result.issues[0]?.path, result.issues);
   }
+
+  assertSnapshotConstraints(snapshot);
 }
 
-const isStale = (error: unknown) => error instanceof TripError && error.kind === "conflict";
+/** Only a moved-on trip revision is worth a retry; other conflicts would fail the same way again. */
+const isStaleRevision = (error: unknown) => error instanceof TripError && error.details?.code === "stale";
 
 /**
  * Every trip use-case. Route handlers and (later) MCP tools call only this.
@@ -116,7 +124,7 @@ export function createTripService({
       try {
         return await repository.applyChanges(tripId, snapshot.revision, operations, actorOf(viewer));
       } catch (error) {
-        if (expectedRevision === null && attempt === 0 && isStale(error)) {
+        if (expectedRevision === null && attempt === 0 && isStaleRevision(error)) {
           continue;
         }
 
@@ -137,16 +145,12 @@ export function createTripService({
       };
     }
 
+    // Viewers who may not see private content read through the SQL-filtered
+    // path; every viewer's trip is then built by the projection.
     const permissions = permissionsOf(viewer);
-
-    if (permissions.has("trip.viewPrivate")) {
-      const trip = snapshotToDocument(await loadSnapshot(tripId));
-
-      return { audience: "viewer", content: "complete", today: todayOf(trip), trip };
-    }
-
-    // The shareable tier reads through the SQL-filtered path, then is projected again.
-    const snapshot = await repository.getHighlightsSnapshot(tripId);
+    const snapshot = permissions.has("trip.viewPrivate")
+      ? await loadSnapshot(tripId)
+      : await repository.getHighlightsSnapshot(tripId);
 
     if (!snapshot) {
       throw TripError.notFound();
@@ -154,11 +158,9 @@ export function createTripService({
 
     const projected = projectTrip(snapshotToDocument(snapshot), permissions);
 
-    if (projected.content !== "shareable") {
-      throw new Error("A shareable-only viewer received the complete trip");
-    }
-
-    return { audience: "viewer", content: "shareable", today: todayOf(projected.trip), trip: projected.trip };
+    return projected.content === "complete"
+      ? { audience: "viewer", content: "complete", today: todayOf(projected.trip), trip: projected.trip }
+      : { audience: "viewer", content: "shareable", today: todayOf(projected.trip), trip: projected.trip };
   }
 
   async function createFromDocument(
@@ -168,7 +170,9 @@ export function createTripService({
     kind: "create" | "import" | "duplicate",
   ) {
     const { document: fresh } = remapTripIds(document, newId);
-    const tripId = await repository.createFromSnapshot(documentToSnapshot(fresh), operationKey, kind, actorOf(viewer));
+    const snapshot = documentToSnapshot(fresh);
+    assertSnapshotConstraints(snapshot);
+    const tripId = await repository.createFromSnapshot(snapshot, operationKey, kind, actorOf(viewer));
 
     return { tripId };
   }
@@ -276,7 +280,8 @@ export function createTripService({
 
     /** An independent copy: new ids, draft status, no share links, shared references kept shared. */
     async duplicateTrip(viewer: Viewer, tripId: string, input: { title: string, operationKey: string }) {
-      authorize(viewer, "trip.edit", tripId);
+      // Copying needs to see the whole trip and to create one; it never changes the source.
+      authorize(viewer, "trip.viewPrivate", tripId);
       authorizeMember(viewer, "trip.create");
 
       const document = snapshotToDocument(await loadSnapshot(tripId));

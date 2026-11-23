@@ -5,10 +5,10 @@ Build day-by-day itineraries, track bookings and keep every trip detail in one p
 ## Stack
 
 - Next.js App Router, React 19 with the React Compiler, strict TypeScript, Tailwind CSS v4 with semantic tokens, shadcn components on Base UI, react-hook-form and zod.
-- TanStack Query with a per-request server client, `queryOptions` factories and lazy devtools.
+- TanStack Query in the browser (`queryOptions` factories, optimistic updates) with lazy devtools; no server prefetching yet.
 - next-intl with typed message namespaces and shared date and number formats.
-- Supabase SSR clients (browser, server, proxy, service role), local stack config and generated database types.
-- Supabase Auth with Google sign-in only, workspace membership checked server-side, proxy-protected routes, same-origin checks on API writes and user preferences.
+- Supabase SSR clients (server, proxy, service role; browser code never talks to Supabase directly), local stack config and generated database types.
+- Supabase Auth with Google sign-in only, workspace membership checked server-side, proxy-protected routes and same-origin checks on API writes.
 - Workspaces as the tenant boundary: every trip belongs to one, and every trip function is scoped to the caller's workspace.
 
 Product scope lives in [docs/product/](docs/product/) (the original handoff plus [DECISIONS.md](docs/product/DECISIONS.md)), and the work-package plan in [docs/implementation-plan.md](docs/implementation-plan.md).
@@ -92,7 +92,7 @@ src/
     (account)/         /api/account/* (preferences)
     (trips)/           /api/trips/* and /trips/[tripId]/export
     dev/               Development-only pages (theme playground)
-  components/          UI primitives (ui/), providers, layout
+  components/          UI primitives (ui/), providers and shared widgets (common/), layout, design-system/ (theme playground)
   features/            Feature folders: api/ (browser), server/ (server-only), domain/, schema/, components/, pages/
     access/            Viewer, permissions, authorize (generic; no trip imports)
     trips/             Trip JSON contract, domain logic, use-cases, repository

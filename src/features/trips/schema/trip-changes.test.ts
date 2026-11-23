@@ -52,7 +52,7 @@ describe("trip change schema", () => {
   });
 
   it("checks private-detail fields per category and allows one target", () => {
-    const valid = { category: "price", fields: { amount: 120, currency: "EUR" }, placeId: id };
+    const valid = { category: "price", fields: { amount: 120, currency: "EUR" }, placeId: id, sortOrder: 0 };
 
     expect(tripChangeSchema.safeParse({ entity: "privateDetail", fields: valid, id, op: "create" }).success).toBe(true);
     expect(tripChangeSchema.safeParse({

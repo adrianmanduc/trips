@@ -338,7 +338,7 @@ every incoming row with the authorised trip's ID.
 1. `src/proxy.ts` — session presence; public prefixes `/`, `/sign-in`, `/api/auth/*`, `/share/*`;
    unauthenticated `/api/*` returns **401 JSON** instead of a redirect.
 2. Viewer resolution — members via `resolveMemberViewer()` (`src/features/access/server/`, over
-   `requireMember` in `src/features/auth/api/context.ts`); link viewers via the link cookie (WP10):
+   `requireMember` in `src/features/auth/server/context.ts`); link viewers via the link cookie (WP10):
    signature, audience `share-link`, expiry, link ID matching the URL, link enabled, link `revision`
    and access level unchanged. Then `authorize` / `authorizeMember` in every trip use-case, which
    every page loader, API route and the export route go through.
@@ -365,7 +365,7 @@ Each WP ends with `pnpm lint`, `pnpm lint:styles`, `pnpm typecheck`, `pnpm test`
 - **Verify**: unit tests for proxy rules, `requireAdmin` (admin / non-admin / signed-out / auth outage),
   same-origin rejection. Grep proves no link to `/sign-in` in rendered UI.
 
-### WP2 — Theme and app shell (after WP1) — ✅ done (`AdminShell`, `ThemeToggle`, trip tokens)
+### WP2 — Theme and app shell (after WP1) — ✅ done (`MemberShell`, `ThemeToggle`, trip tokens)
 - `next-themes` provider in `client-providers.tsx`; `suppressHydrationWarning` on `<html>`
   (`src/app/layout.tsx:33`); `ThemeToggle` built on `segmented-control.tsx`.
 - `src/styles/tokens.css`: brand tokens already follow the TRIPS kit; align neutrals with Ink
@@ -428,18 +428,19 @@ undated days; "today" uses the trip's zone via `resolveTripDay`. The low-level
   and last day, before/after the trip, month-only windows and DST changes.
 
 ### WP5 — Access model, trip service and admin API (after WP3, WP4) — ✅ done
-Built as `src/features/access/` (permissions, Viewer, `authorize`, `projectTrip` /
-`projectHighlights`), `src/features/trips/api/` (repository `db.ts`, `trip-service.ts`,
-`context.ts`, browser `service.ts` / `queries.ts` / `mutations.ts`), `schema/trip-changes.ts`,
-`schema/requests.ts` and routes under `src/app/(trips)/`. Notes for later packages: trip errors are
-transport-neutral (`TripError`, `AccessDeniedError`) and `runTripAction` maps them to 404 / 403 /
-409 / 422 with only codes and identifiers in `details`; every create-like request carries a
-client-generated `operationKey`; `GET /api/trips/[tripId]` returns a `TripReadModel` (admins also get
-`revision` and record `versions`); `useSetTodoStatus` updates the cached trip optimistically so every
-surface shows the tick. Two database fixes came out of the integration tests: a security-definer
-user lookup for `trip_create_from_snapshot` (the service role cannot read `auth.users`) and a
-`sort_order` on private details so exports round-trip exactly. `pnpm test:int` runs the integration
-tests against the local stack.
+Built as `src/features/access/` (permissions, Viewer, `authorize`), `src/features/trips/server/`
+(use-cases, workspace-scoped repository, route context, errors, persistence mapping),
+`src/features/trips/api/` (browser `service.ts` / `queries.ts` / `mutations.ts`),
+`schema/trip-changes.ts`, `schema/requests.ts` and routes under `src/app/(trips)/` (layout as
+reorganised by the foundation review below). Notes for later packages: trip errors are
+transport-neutral (`TripError`, `AccessDeniedError`) and `toApiError` (passed as `mapError` to
+`routeHandler`) maps them to 404 / 403 / 409 / 422 with only codes and identifiers in `details`.
+Conflicts carry a code: `stale` (trip revision), `stale_version` (one record), `duplicate_id` or
+`operation_key_reused`. Every create-like request carries a client-generated `operationKey`;
+`GET /api/trips/[tripId]` returns a `TripReadModel` (members also get `revision` and record
+`versions`); `useSetTodoStatus` updates the cached trip optimistically so every surface shows the
+tick, rolls back only that task on failure and stores the returned version. `pnpm test:int` runs
+the integration tests against the local stack.
 
 **Foundation review before WP6 (done).** Workspaces added as the tenant boundary (see Decisions).
 Code reorganised: `features/access` is generic (no trip imports); the projection moved to
@@ -454,18 +455,30 @@ through `routeHandler`'s `mapError` (replacing `runTripAction` and position-base
 Highlights no longer receives resources. The `db:*` scripts default to the local stack and
 `db:migrate` needs `--yes-remote` for the hosted one.
 
-- `src/features/access/`: `Viewer`, the permission vocabulary, the access-level registry
-  (`full`, `highlights`), `authorize(viewer, permission, tripId)`, `projectTrip(snapshot,
-  permissions)` with per-tier allowlists and the `HighlightsTripView` type, and `resolveViewer` for
-  admins (link viewers are added in WP10). Every use-case below takes a `Viewer` and calls
-  `authorize` first.
+**Second review (done).** Fixed: the Highlights read omitted `visibility`, so shareable notes and
+to-dos never reached Highlights viewers (migration `20261123220000`, which also scopes that read
+to the workspace and stops a repeated tick from bumping a to-do's version); the in-memory check
+now also enforces the database's row constraints (unique sort orders, coordinate pairs, end date
+needs a start date, JSON sizes), so imports and edits fail before writing; conflicts are told
+apart; creates always carry `sortOrder`; every link-viewer response goes through `projectTrip`;
+duplicating needs `trip.viewPrivate` + `trip.create` instead of `trip.edit`. Server-only code of
+`auth` and `account` moved to their `server/` folders and the ESLint boundary covers every
+feature. Starter leftovers were removed (unused HTTP-client features, shared types, storage
+helpers), the manifest is generated from `brand`, touch targets reach 44px on touch screens, and
+`AdminShell` is now `MemberShell`.
+
+- `src/features/access/`: `Viewer`, the permission vocabulary, the role and access-level registry
+  (`full`, `highlights`), `authorize(viewer, permission, tripId)`, `authorizeMember`, and
+  `resolveMemberViewer` (link viewers are added in WP10). `projectTrip` with per-tier allowlists and
+  the `SharedTripView` type live in `trips/domain/`. Every use-case takes a `Viewer` and authorises
+  it first.
 - `server/repository.ts`, `server/context.ts`, `server/use-cases.ts`, route handlers under
-  `(trips)/api/trips/**`, export route, browser `service.ts`/`queries.ts`/`mutations.ts` following
-  `src/features/account/api/*` and `uuidParam` (`src/lib/api/validate.ts`).
+  `(trips)/api/trips/**`, export route, browser `service.ts`/`queries.ts`/`mutations.ts`, and
+  `uuidParam` (`src/lib/api/validate.ts`) for route params.
 - `schema/trip-changes.ts`: discriminated union of typed changes with a per-entity mutable-field
   allowlist (reused verbatim by MCP), including `todo.setStatus`.
 - `setTodoStatus` use-case and `PUT /api/trips/[tripId]/todos/[todoId]/status` (body `{ status }`,
-  admin only, same-origin, rate-limited); `getDay` and `getToday` use-cases on top of
+  members only, same-origin, rate-limited); `getDay` and `getToday` use-cases on top of
   `resolveTripDay`. Browser mutation `useSetTodoStatus` with optimistic update and rollback, shared
   by both layouts, the day view and Trip To-dos. The route checks `todo.setStatus`, never the mode.
 - **Verify**: integration tests (`*.int.test.ts`, `pnpm test:int`, local stack): two trips edited

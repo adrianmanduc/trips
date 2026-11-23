@@ -39,17 +39,17 @@ const config = defineConfig([
   },
   {
     files: [
-      "src/features/trips/api/**",
-      "src/features/trips/components/**",
-      "src/features/trips/domain/**",
-      "src/features/trips/schema/**",
-      "src/features/trips/types.ts",
+      "src/features/*/api/**",
+      "src/features/*/components/**",
+      "src/features/*/domain/**",
+      "src/features/*/schema/**",
+      "src/features/*/types.ts",
     ],
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{
           group: ["**/server", "**/server/*", "@/features/*/server", "@/features/*/server/*"],
-          message: "Server-only trip code is reachable from routes, pages and other server code only.",
+          message: "Server-only feature code is reachable from routes, pages and other server code only.",
         }],
       }],
     },

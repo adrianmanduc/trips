@@ -17,6 +17,7 @@
 src/app/                 Routes, route groups and metadata routes (thin files)
 src/components/ui/       shadcn-derived primitives (application-owned code)
 src/components/common/   Providers, error screen, shared app widgets
+src/components/design-system/  Theme playground (development only, /dev/theme-playground)
 src/components/layout/   Shared page chrome (member shell); feature controls come in as slots
 src/features/<feature>/  Product features (see below)
 src/lib/                 Infrastructure: api (route handler, rate limit), http, logger, storage
@@ -36,7 +37,6 @@ src/features/<feature>/
   api/service.ts      Browser HTTP calls over browserHttpClient
   api/queries.ts      queryOptions factories (<feature>Queries) and query hooks
   api/mutations.ts    Mutation hooks, each with a mutationKey
-  api/context.ts      Server route context, for small features without server/
   schema/             Zod contracts shared by browser and server (request bodies,
                       documents, change sets); no storage details
   domain/             Pure logic with colocated *.test.ts; no I/O, no server code
@@ -54,12 +54,13 @@ src/features/<feature>/
 
 - File names are kebab-case. Group hooks by kind in `queries.ts` and
   `mutations.ts` instead of one file per hook.
-- `api/` is browser code: it never imports `server/`. Neither do `schema/`,
+- `api/` is browser code only: it never imports `server/`, and server-only
+  files (route contexts, repositories) never live in `api/`. Neither do `schema/`,
   `domain/`, `components/` or `types.ts`. Routes, pages and other server
   code import `server/`.
 - A feature may import another feature only along a clear dependency (for
-  example, `trips` uses `access`, and `access` uses `auth` to resolve a
-  viewer). `access` never imports `trips`.
+  example, `trips` uses `access`, `access` uses `auth` to resolve a viewer,
+  and `account` uses `auth` to require a member). `access` never imports `trips`.
 - Infrastructure (`src/lib`, `src/components`, `src/utils`, `src/hooks`)
   never imports from a feature; feature controls come in as props or slots.
 - ESLint (`no-restricted-imports` in `eslint.config.mjs`) enforces the three

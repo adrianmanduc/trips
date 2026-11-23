@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createMemberContext } from "@/features/auth/api/context";
+import { createMemberContext } from "@/features/auth/server/context";
 
 import type { MemberViewer } from "../viewer";
 

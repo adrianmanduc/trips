@@ -31,8 +31,24 @@ export class TripError extends Error {
     return new TripError("not_found", "Not found");
   }
 
+  /** The trip's revision moved on since the edit was prepared; reload and try again. */
   static stale() {
     return new TripError("conflict", "The trip changed since this edit was prepared", { code: "stale" });
+  }
+
+  /** One record's version moved on (someone edited it meanwhile). */
+  static staleVersion(field?: string) {
+    return new TripError("conflict", "The record changed since this edit was prepared", { code: "stale_version", field });
+  }
+
+  /** A create used an id that already exists. */
+  static duplicateId(field?: string) {
+    return new TripError("conflict", "This id is already used", { code: "duplicate_id", field });
+  }
+
+  /** An operation key was reused for a different kind of request. */
+  static operationKeyReused() {
+    return new TripError("conflict", "This operation key was used for another request", { code: "operation_key_reused" });
   }
 
   static invalid(code: string, field?: string, issues?: TripDocumentIssue[]) {

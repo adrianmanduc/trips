@@ -119,7 +119,7 @@ class WorkingSnapshot {
 
   insert(table: TripRecordTable, row: Row) {
     if (this.find(table, row.id)) {
-      throw new TripError("conflict", "This id is already used", { code: "duplicate_id", field: `${table}.id` });
+      throw TripError.duplicateId(`${table}.id`);
     }
 
     const blank = Object.fromEntries(this.columns[table].map((column) => [column, null]));
@@ -156,7 +156,7 @@ class WorkingSnapshot {
     }
 
     if (expectedVersion !== undefined && expectedVersion !== this.versions.get(id)) {
-      throw TripError.stale();
+      throw TripError.staleVersion(table);
     }
 
     return row;

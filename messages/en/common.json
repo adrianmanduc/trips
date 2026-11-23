@@ -1,6 +1,7 @@
 {
   "description": "Build day-by-day itineraries, track bookings and keep every trip detail in one place.",
   "close": "Close",
+  "loading": "Loading",
   "theme": {
     "label": "Colour theme",
     "light": "Light",
@@ -34,7 +35,6 @@
     "conflict": "This conflicts with existing data. Please review and try again.",
     "forbidden": "You don't have permission to do that.",
     "generic": "We couldn't complete the request. Please try again.",
-    "limitReached": "You've reached a limit on your account.",
     "network": "Please check your connection and try again.",
     "notFound": "We couldn't find what you requested.",
     "rateLimit": "Too many requests. Please wait a moment and try again.",

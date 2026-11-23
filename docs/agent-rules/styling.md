@@ -39,9 +39,9 @@ definition of done for every UI change.
   `bg-priority-{must,flexible,optional,booked}` with `text-priority-*-foreground`,
   `bg-callout-{tip,idea,todo,alert}` with `border-callout-*-border`, and
   `border-timeline-spine` / `bg-timeline-dot` / `bg-timeline-meal`.
-- Signed-in admin pages render inside `AdminShell`
-  (`src/components/layout/admin-shell.tsx`), which owns the header (logo, page
+- Signed-in member pages render inside `MemberShell`
+  (`src/components/layout/member-shell.tsx`), which owns the header (logo, page
   actions, theme switch). Feature controls come in through slots
   (`actions`, `accountActions={<SignOutButton />}`), so the layout never
-  imports a feature. Pages check admin access first.
+  imports a feature. Pages check membership first.
 - Animations use `motion-safe:` variants so reduced motion shows the final state.

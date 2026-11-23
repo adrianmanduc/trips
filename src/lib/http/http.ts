@@ -10,18 +10,10 @@ import type {
   CreateHttpClientConfig,
   HttpClient,
   HttpClientConfig,
-  HttpClientError,
   HttpClientInstance,
-  HttpClientInterceptorConfig,
   HttpClientLoopGuardConfig,
-  HttpClientRateLimitRequestTimestamps,
-  HttpClientResponse,
-  HttpInterceptorId,
-  HttpRequestInterceptor,
-  HttpResponseErrorInterceptor,
-  HttpResponseInterceptor
+  HttpClientResponse
 } from "./types";
-import type { LogPayload } from "@/lib/logger";
 
 const defaultLoopGuard: HttpClientLoopGuardConfig = {
   cooldownMs: 30_000,
@@ -64,17 +56,14 @@ const defaultOptions: CreateHttpClientConfig = {
 };
 
 /**
- * Creates a new HTTP client instance with customizable configuration, including support for rate limiting,
- * request/response interceptors, CSRF token management, and automatic retries with exponential backoff.
- *
- * @param argOptions - Optional configuration object to customize the HTTP client instance.
- * @returns An object exposing HTTP methods (`get`, `post`, `put`, `patch`, `delete`), interceptor management methods,
- *   CSRF token management, and access to the underlying Axios instance.
+ * Creates the app's HTTP client: Axios with JSON defaults, retries with
+ * exponential backoff for transient failures only, and (in the browser) a
+ * loop guard that stops a runaway request loop.
  *
  * @example
  * ```typescript
- * const client = createHttpClient({ retries: 3, rateLimit: { "/api/resource": { maxRequests: 5, rateLimitDuration: 1000 } } });
- * const response = await client.get("/api/resource");
+ * const client = createHttpClient({ retries: 2 });
+ * const { data } = await client.get<{ data: Trip }>("/api/trips/<id>");
  * ```
  */
 export function createHttpClient(argOptions: CreateHttpClientConfig = {}): HttpClient {
@@ -83,158 +72,12 @@ export function createHttpClient(argOptions: CreateHttpClientConfig = {}): HttpC
     ...argOptions,
     headers: {
       ...defaultOptions.headers,
-      ...(argOptions?.headers ? argOptions.headers : {})
-    }
+      ...argOptions.headers,
+    },
   };
 
-  const {
-    debug, loopGuard, name = "HTTP Client", rateLimit, retries = 0, retryDelay = 500
-  } = axiosConfig;
+  const { loopGuard, retries = 0, retryDelay = 500 } = axiosConfig;
   const instance: HttpClientInstance = axios.create(axiosConfig);
-
-  let requestInterceptors: HttpInterceptorId[] = [];
-  let responseInterceptors: HttpInterceptorId[] = [];
-  let csrfToken: string | undefined;
-  const rateLimitRequestTimestamps: HttpClientRateLimitRequestTimestamps = {};
-
-  // --- Logging helper ---
-  const log = (message: string, payload: LogPayload = {}) => {
-    if (debug) {
-      Logger.debug(message, payload);
-    }
-  };
-
-  /**
-   * Add a request interceptor. Returns the interceptor ID.
-   */
-  const addRequestInterceptor = <E = HttpClientError>(interceptor: HttpRequestInterceptor, errorInterceptor?: HttpResponseErrorInterceptor<E>) => {
-    log("Adding Request Interceptor");
-    const id = instance.interceptors.request.use((config: HttpClientInterceptorConfig) => {
-      log(`Request interceptor. Request sent: ${config.method?.toUpperCase()} ${config.url}`);
-      const modifiedConfig = interceptor(config);
-      return { ...config, ...modifiedConfig } as HttpClientInterceptorConfig;
-    }, errorInterceptor);
-    requestInterceptors.push(id);
-    return id;
-  };
-
-  /**
-   * Add a response interceptor. Returns the interceptor ID.
-   */
-  const addResponseInterceptor = <R = unknown, E = HttpClientError>(
-    interceptor: HttpResponseInterceptor<R>,
-    errorInterceptor?: HttpResponseErrorInterceptor<E>
-  ) => {
-    log("Adding Response Interceptor");
-    const id = instance.interceptors.response.use(
-      (response: HttpClientResponse<R>) => {
-        const { config } = response || {};
-        log(`Response interceptor. Request received (success): ${config?.method?.toUpperCase()} ${config?.url}`);
-        return interceptor(response);
-      },
-      errorInterceptor
-        ? (error) => {
-          const { config, status } = error?.response || {};
-          log(`Response interceptor. Request received (error ${status || ""}): ${config?.method?.toUpperCase()} ${config?.url}`);
-          return errorInterceptor(error);
-        }
-        : (error) => {
-          log(`Response interceptor (error): ${error.message}`);
-          return Promise.reject(error);
-        }
-    );
-    responseInterceptors.push(id);
-    return id;
-  };
-
-  /**
-   * Remove a request interceptor by ID.
-   */
-  const removeRequestInterceptor = (id: HttpInterceptorId) => {
-    instance.interceptors.request.eject(id);
-    requestInterceptors = requestInterceptors.filter(i => i !== id);
-    log(`Removed request Interceptor: ${id}`);
-  };
-
-  /**
-   * Remove a response interceptor by ID.
-   */
-  const removeResponseInterceptor = (id: HttpInterceptorId) => {
-    instance.interceptors.response.eject(id);
-    responseInterceptors = responseInterceptors.filter(i => i !== id);
-    log(`Removed response Interceptor: ${id}`);
-  };
-
-  /**
-   * Remove all request and response interceptors.
-   */
-  const removeInterceptors = () => {
-    requestInterceptors.forEach(id => instance.interceptors.request.eject(id));
-    responseInterceptors.forEach(id => instance.interceptors.response.eject(id));
-    requestInterceptors = [];
-    responseInterceptors = [];
-    log("Removed all interceptors");
-  };
-
-  /**
-   * Get current interceptor IDs.
-   */
-  const getInterceptors = () => ({
-    request: [...requestInterceptors],
-    response: [...responseInterceptors],
-  });
-
-  /**
-   * Check if a URL is currently rate limited.
-   */
-  const isUrlRateLimited = (url: string): boolean => {
-    if (!rateLimit?.[url]) {
-      return false;
-    }
-
-    const now = Date.now();
-    const { maxRequests, rateLimitDuration } = rateLimit[url];
-
-    rateLimitRequestTimestamps[url] = rateLimitRequestTimestamps[url] || [];
-    rateLimitRequestTimestamps[url] = rateLimitRequestTimestamps[url].filter(
-      timestamp => now - timestamp <= rateLimitDuration
-    );
-
-    return rateLimitRequestTimestamps[url].length >= maxRequests;
-  };
-
-  /**
-   * Add a rate limit request interceptor (per URL).
-   */
-  const addRateLimitInterceptor = () => {
-    log("Adding rate limit interceptor");
-    addRequestInterceptor((config: HttpClientConfig) => {
-      const url = config.url || "";
-      if (isUrlRateLimited(url)) {
-        log(`Rate limit exceeded for ${url}`);
-        throw new HttpClientRateLimitError(`Rate limit exceeded for ${url}`);
-      }
-      rateLimitRequestTimestamps[url] = rateLimitRequestTimestamps[url] || [];
-      rateLimitRequestTimestamps[url].push(Date.now());
-      return config;
-    }, (error) => {
-      log(`Rate limit request error: ${error.message}`);
-      throw error;
-    });
-  };
-
-  /**
-   * Set the CSRF token
-   */
-  const setCsrfToken = (token: string | undefined) => {
-    csrfToken = token;
-  };
-
-  const getCsrfToken = (): string | undefined => csrfToken;
-
-  const setBaseUrl = (url: string) => {
-    instance.defaults.baseURL = url;
-  };
 
   // --- Loop guard: per "METHOD path" circuit breaker, browser only ---
   const loopGuardConfig: HttpClientLoopGuardConfig | null
@@ -350,45 +193,21 @@ export function createHttpClient(argOptions: CreateHttpClientConfig = {}): HttpC
     }
   };
 
-  if (rateLimit) {
-    addRateLimitInterceptor();
-  }
-
   return {
-    // Core
+    get: <R = unknown>(url: string, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, method: "GET", url }, retries, retryDelay),
+    post: <R = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, data, method: "POST", url }, retries, retryDelay),
+    put: <R = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, data, method: "PUT", url }, retries, retryDelay),
+    patch: <R = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, data, method: "PATCH", url }, retries, retryDelay),
+    delete: <R = unknown>(url: string, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, method: "DELETE", url }, retries, retryDelay),
+    /** The underlying Axios instance, for tests and adapters. */
     getInstance: () => instance,
-    getName: () => name,
-    setBaseUrl,
-    // Requests
-    get: <R = unknown>(url: string, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, url, method: "GET" }, retries, retryDelay),
-    post: <R = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, url, data, method: "POST" }, retries, retryDelay),
-    put: <R = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, url, data, method: "PUT" }, retries, retryDelay),
-    patch: <R = unknown>(url: string, data?: unknown, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, url, data, method: "PATCH" }, retries, retryDelay),
-    delete: <R = unknown>(url: string, config?: HttpClientConfig) => requestWithRetries<R>({ ...config, url, method: "DELETE" }, retries, retryDelay),
-    // Interceptors
-    addRequestInterceptor,
-    addResponseInterceptor,
-    removeRequestInterceptor,
-    removeResponseInterceptor,
-    getInterceptors,
-    removeInterceptors,
-    // CSRF Token
-    setCsrfToken,
-    getCsrfToken,
   };
-};
+}
 
 /** Thrown without sending a request when the loop guard has blocked an endpoint. */
 export class HttpClientLoopGuardError extends Error {
   constructor(endpoint: string) {
     super(`Requests to ${endpoint} are temporarily blocked after repeated failures`);
     this.name = "HttpClientLoopGuardError";
-  }
-}
-
-export class HttpClientRateLimitError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "HttpClientRateLimitError";
   }
 }

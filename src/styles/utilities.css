@@ -3,3 +3,23 @@
     max-width: 1280px;
   }
 }
+
+/*
+ * Grows the tap area of a small control to at least 44px on touch screens
+ * without changing how it looks. The element must be positioned (`relative`).
+ */
+@utility touch-target {
+  @media (pointer: coarse) {
+    /* `@utility` is the scoping root here; Stylelint does not know Tailwind's at-rule. */
+    /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root */
+    &::after {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+  }
+}

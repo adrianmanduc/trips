@@ -275,6 +275,31 @@ describe("trip service against the database", () => {
     expect(model).toMatchObject({ audience: "viewer", content: "shareable" });
     expect(JSON.stringify(model)).not.toContain("SENTINEL");
     expect(model.trip.sections).toHaveLength(4);
+    // ...and every shareable note and to-do, with the category that holds it.
+    expect(model.trip.todos.map((todo) => todo.title)).toEqual(["Apply for the visa"]);
+    expect(model.trip.todoCategories).toHaveLength(1);
+    expect(model.trip.planningNotes).toHaveLength(1);
+    expect(model.trip.sections[1].notes).toHaveLength(2);
+  });
+
+  it("refuses a change set the database would refuse, before writing", async () => {
+    const tripId = await importRichTrip();
+    const [first, second] = (await exportOf(tripId)).sections;
+
+    await expect(service.applyChanges(member, tripId, {
+      changes: [{ entity: "section", fields: { sortOrder: 0 }, id: second.id, op: "update" }],
+      expectedRevision: null,
+    })).rejects.toMatchObject({ details: { code: "duplicate", field: "trip_sections_order" }, kind: "invalid" });
+    expect((await exportOf(tripId)).sections[0].id).toBe(first.id);
+  });
+
+  it("tells a reused operation key apart from a stale trip", async () => {
+    const reusedKey = operationKey();
+    const { tripId } = await service.confirmImport(member, JSON.stringify(richTripDocument), reusedKey);
+    createdTrips.add(tripId);
+
+    await expect(service.duplicateTrip(member, tripId, { operationKey: reusedKey, title: "Copy" }))
+      .rejects.toMatchObject({ details: { code: "operation_key_reused" }, kind: "conflict" });
   });
 
   it("deletes a trip only at the confirmed revision", async () => {

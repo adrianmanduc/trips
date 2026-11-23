@@ -7,7 +7,7 @@ import {
 import { Suspense, lazy, useEffect, useState } from "react";
 
 import { setGlobalVariable } from "@/lib/global-variables";
-import { createClientQueryClient, getServerQueryClient } from "@/lib/react-query";
+import { createQueryClient } from "@/lib/react-query";
 import { LocalStorage, localStorageKeys } from "@/lib/storage";
 import { isClient } from "@/utils/browser";
 
@@ -66,9 +66,10 @@ let browserQueryClient: QueryClient | undefined = undefined;
 
 function getQueryClient() {
   if (environmentManager.isServer()) {
-    return getServerQueryClient();
-  } else {
-    if (!browserQueryClient) browserQueryClient = createClientQueryClient();
-    return browserQueryClient;
+    return createQueryClient();
   }
+
+  browserQueryClient ??= createQueryClient();
+
+  return browserQueryClient;
 }
