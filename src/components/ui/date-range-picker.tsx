@@ -8,6 +8,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
 import { useText } from "@/hooks/use-text";
+import { daysBetween } from "@/utils/calendar-dates";
 import { cn } from "@/utils/styles";
 
 import type { ComponentProps } from "react";
@@ -60,6 +61,8 @@ export function DateRangePicker({
   const from = toDate(value.startDate);
   const to = toDate(value.endDate);
   const isPickingEnd = Boolean(from && !to);
+  // Inclusive: 19 Jan to 13 Feb is 26 days (and 25 nights).
+  const days = value.startDate && value.endDate ? daysBetween(value.startDate, value.endDate) + 1 : null;
 
   const label = value.startDate && value.endDate
     ? dates.range(value.startDate, value.endDate)
@@ -89,7 +92,13 @@ export function DateRangePicker({
         )}
       >
         <CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span className={cn("truncate", !label && "text-muted-foreground")}>{label ?? t("rangePlaceholder")}</span>
+        <span className={cn("min-w-0 truncate", !label && "text-muted-foreground")}>{label ?? t("rangePlaceholder")}</span>
+        {days !== null && (
+          // The length confirms the range at a glance: an off-by-a-month pick shows up as "57 days".
+          <span className="ms-auto shrink-0 rounded-full bg-brand-subtle px-2 py-0.5 text-xs font-medium whitespace-nowrap text-brand">
+            {t("length", { days })}
+          </span>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-3 p-3">
         <Calendar
@@ -101,7 +110,12 @@ export function DateRangePicker({
           onSelect={onSelect}
         />
         <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-          <p aria-live="polite" className="text-sm text-muted-foreground">{isPickingEnd ? t("pickEnd") : ""}</p>
+          <p aria-live="polite" className="text-sm text-muted-foreground">
+            {isPickingEnd && t("pickEnd")}
+            {days !== null && (
+              <span className="font-medium text-foreground">{t("lengthWithNights", { days, nights: days - 1 })}</span>
+            )}
+          </p>
           <div className="flex gap-2">
             {(from || to) && (
               <Button size="sm" variant="ghost" onClick={() => onChange({ endDate: "", startDate: "" })}>

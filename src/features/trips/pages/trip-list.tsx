@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { MemberShell } from "@/components/layout/member-shell";
 import { appConfig } from "@/config";
-import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { AccountMenu } from "@/features/auth/components/account-menu";
 import { PrefetchBoundary } from "@/lib/react-query-server";
 
 import { tripQueries } from "../api/queries";
@@ -39,7 +39,7 @@ function PrefetchedTripList() {
  * delete. `appConfig.dataLoading.tripList` decides who loads the list: the
  * server while rendering (streamed behind a skeleton) or the browser.
  */
-export function TripListPage() {
+export function TripListPage({ email }: { email: string }) {
   const list = appConfig.dataLoading.tripList === "server"
     ? (
       <Suspense fallback={<TripListSkeleton />}>
@@ -50,7 +50,7 @@ export function TripListPage() {
 
   return (
     <TripDialogsProvider>
-      <MemberShell accountActions={<SignOutButton />} mobileActions={<TripListMobileActions />}>
+      <MemberShell accountActions={<AccountMenu email={email} />} mobileActions={<TripListMobileActions />}>
         {list}
       </MemberShell>
     </TripDialogsProvider>

@@ -122,7 +122,7 @@ export async function createMemberContext() {
 export type MemberAccess =
   | { status: "signed-out" }
   | { status: "forbidden", email: string }
-  | { status: "member", userId: string, workspaceId: string, role: WorkspaceRole };
+  | { status: "member", userId: string, email: string, workspaceId: string, role: WorkspaceRole };
 
 /**
  * Access state for server-rendered pages, which render a different screen per
@@ -147,5 +147,7 @@ export async function getMemberAccess(supabase: ServerSupabaseClient): Promise<M
     return { email: user.email ?? "", status: "forbidden" };
   }
 
-  return { role: membership.role, status: "member", userId: user.id, workspaceId: membership.workspaceId };
+  return {
+    email: user.email ?? "", role: membership.role, status: "member", userId: user.id, workspaceId: membership.workspaceId,
+  };
 }

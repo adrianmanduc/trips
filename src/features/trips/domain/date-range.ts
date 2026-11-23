@@ -1,4 +1,4 @@
-import { compareDates, eachDate, isWithin } from "./dates";
+import { compareDates, eachDate, isWithin } from "@/utils/calendar-dates";
 
 export type DateRangeSection = {
   id: string,

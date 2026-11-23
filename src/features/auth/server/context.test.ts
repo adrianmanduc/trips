@@ -101,9 +101,11 @@ describe("getMemberAccess", () => {
   });
 
   it("is member for a workspace member", async () => {
-    const { client } = fakeClient({ memberships: [owner], user: { id: "user-1" } });
+    const { client } = fakeClient({ memberships: [owner], user: { email: "me@example.com", id: "user-1" } });
 
-    await expect(getMemberAccess(client)).resolves.toEqual({ role: "owner", status: "member", userId: "user-1", workspaceId });
+    await expect(getMemberAccess(client)).resolves.toEqual({
+      email: "me@example.com", role: "owner", status: "member", userId: "user-1", workspaceId,
+    });
   });
 
   it("throws on an auth outage instead of showing the signed-out page", async () => {

@@ -12,9 +12,8 @@ import {
 import { Link } from "@/components/ui/link";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
+import { daysBetween } from "@/utils/calendar-dates";
 import { routes } from "@/utils/routes";
-
-import { daysBetween } from "../../domain/dates";
 
 import { TripIcon } from "../trip-icon";
 

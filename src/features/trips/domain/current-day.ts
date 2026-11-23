@@ -1,4 +1,5 @@
-import { compareDates, daysBetween } from "./dates";
+import { compareDates, daysBetween } from "@/utils/calendar-dates";
+
 import { localDateAt } from "./local-time";
 
 export type TripDayInput = {

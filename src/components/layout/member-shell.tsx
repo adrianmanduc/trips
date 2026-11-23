@@ -11,7 +11,7 @@ type MemberShellProps = {
   /** Page controls between the logo and the account area, e.g. the Plan/Travel switch. */
   actions?: ReactNode,
   /**
-   * Account controls at the end of the header, e.g. `<SignOutButton />`.
+   * Account controls at the end of the header, e.g. `<AccountMenu email={…} />`.
    * Passed in so this layout never imports a feature.
    */
   accountActions?: ReactNode,

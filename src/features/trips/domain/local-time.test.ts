@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, daysBetween, eachDate, isRealDate } from "./dates";
+import { addDays, daysBetween, eachDate, isRealDate } from "@/utils/calendar-dates";
+
 import { isValidTimeZone, localDateAt, resolveLocalTime } from "./local-time";
 
 describe("dates", () => {

@@ -54,7 +54,9 @@
     "done": "Done",
     "pickEnd": "Now pick the last day",
     "previousMonth": "Previous month",
-    "nextMonth": "Next month"
+    "nextMonth": "Next month",
+    "length": "{days, plural, one {# day} other {# days}}",
+    "lengthWithNights": "{days, plural, one {# day} other {# days}}, {nights, plural, one {# night} other {# nights}}"
   },
   "timeZonePicker": {
     "placeholder": "Choose a time zone",

@@ -3,9 +3,10 @@ import "server-only";
 import { authorize, authorizeMember } from "@/features/access/authorize";
 import { actorOf, permissionsOf } from "@/features/access/viewer";
 
+import { daysBetween, eachDate } from "@/utils/calendar-dates";
+
 import { resolveTripDay } from "../domain/current-day";
 import { planDateRangeChange } from "../domain/date-range";
-import { daysBetween, eachDate } from "../domain/dates";
 import { localDateAt } from "../domain/local-time";
 import { parseTripDocument, parseTripDocumentValue } from "../domain/parse-trip-document";
 import { projectTrip } from "../domain/project-trip";

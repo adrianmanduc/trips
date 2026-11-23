@@ -1,4 +1,5 @@
-import { compareDates, daysBetween, isRealDate } from "./dates";
+import { compareDates, daysBetween, isRealDate } from "@/utils/calendar-dates";
+
 import { MAX_ISSUES } from "./document-issues";
 import { isValidTimeZone, resolveLocalTime } from "./local-time";
 

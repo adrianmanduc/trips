@@ -1,4 +1,5 @@
-import { compareDates, daysBetween } from "./dates";
+import { compareDates, daysBetween } from "@/utils/calendar-dates";
+
 import { MAX_WINDOW_DAYS } from "./validate-trip-document";
 
 import type { CreateTripRequest } from "../schema/requests";

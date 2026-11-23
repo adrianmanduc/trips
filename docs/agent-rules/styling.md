@@ -45,7 +45,7 @@ definition of done for every UI change.
 - Signed-in member pages render inside `MemberShell`
   (`src/components/layout/member-shell.tsx`), which owns the header (logo, page
   actions, theme switch). Feature controls come in through slots
-  (`actions`, `accountActions={<SignOutButton />}`, and `mobileActions` for a
+  (`actions`, `accountActions={<AccountMenu email={…} />}`, and `mobileActions` for a
   page's main actions in a bar at the bottom on phones), so the layout never
   imports a feature. Pages check membership first.
 - Animations use `motion-safe:` variants so reduced motion shows the final state.

@@ -1,4 +1,5 @@
-import { compareDates } from "./dates";
+import { compareDates } from "@/utils/calendar-dates";
+
 import { localDateAt } from "./local-time";
 
 import type { TripStatus } from "../schema/trip-document";
