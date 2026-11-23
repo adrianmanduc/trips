@@ -21,6 +21,7 @@
     "db:types": "node scripts/supabase.mjs types",
     "db:drift": "pnpm db:types && git diff --exit-code -- src/types/database.ts",
     "test:db": "node scripts/supabase.mjs test",
+    "schema:generate": "vitest run src/features/trips/schema --update",
     "prepare": "husky"
   },
   "dependencies": {

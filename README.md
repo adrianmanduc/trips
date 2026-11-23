@@ -68,6 +68,7 @@ Requires Node.js 24 or newer and pnpm.
 | `pnpm db:types` | Regenerate `src/types/database.ts` from the `SUPABASE_TARGET` database |
 | `pnpm db:drift` | Regenerate the types and fail if they differ from the committed file |
 | `pnpm test:db` | Run the pgTAP database tests in `supabase/tests` (local stack only) |
+| `pnpm schema:generate` | Regenerate `schemas/trip.v1.schema.json` from the Trip JSON schema |
 
 ## Project structure
 

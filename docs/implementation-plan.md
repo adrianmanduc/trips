@@ -381,7 +381,17 @@ change-set column allowlist lives in `trip_mutable_columns` and must match `trip
 - Scripts: `test:db`; schema drift = `pnpm db:types && git diff --exit-code src/types/database.ts`.
 - **Verify** against the local stack only (`SUPABASE_TARGET=local`).
 
-### WP4 — Trip JSON contract and pure domain (after WP3; parallel with WP2)
+### WP4 — Trip JSON contract and pure domain (after WP3; parallel with WP2) — ✅ done
+Built in `src/features/trips/schema/` (Zod v1 schema, limits; JSON Schema at
+`schemas/trip.v1.schema.json`, kept in sync by a file-snapshot test) and
+`src/features/trips/domain/`, with synthetic fixtures in `src/features/trips/fixtures/`. Notes for
+later packages: parse/validation issues carry only `{ code, path }` (never values), and the import UI
+maps codes to copy in `messages/`; day `details` are stored as the camelCase JSON object from the
+document; `completed_by` is account data, so it is never exported and is sent as null on import;
+`planDateRangeChange` orders days as dated by date, then already-undated sections, then newly
+undated days; "today" uses the trip's zone via `resolveTripDay`. The low-level
+`TripChangeOperation` type matches `trip_apply_changes`; WP5's typed change schema builds on it.
+
 - `schema/trip-document.ts`: strict Zod v1 (`schemaVersion: 1`, unknown versions reported explicitly)
   covering every entity above, incl. `sensitive`, `resources` and the optional map fields on places
   (see [Designing for maps now](#designing-for-maps-now)), so Milestone 3 needs no schema version
