@@ -7,7 +7,8 @@ import type { TripDocumentInput } from "../schema/trip-document";
  * Covers: three days sharing one stay, a meal slot with three venue options,
  * a flight across time zones, a driving plan with stops, trip-wide and day
  * to-dos with categories, shareable and private notes, a resource, private
- * details on several targets, and a day with two weather places. Values
+ * details on several targets, a day with two weather places, a rental car and
+ * an item with a Google place id. Values
  * containing SENTINEL must never appear in a Highlights view.
  */
 
@@ -47,6 +48,8 @@ export const RICH_TRIP_IDS = {
   boatReference: "10000000-0000-4000-8000-0000000000a1",
   travellerDetail: "10000000-0000-4000-8000-0000000000a2",
   tripNote: "10000000-0000-4000-8000-0000000000a3",
+  carRental: "10000000-0000-4000-8000-0000000000b0",
+  carReference: "10000000-0000-4000-8000-0000000000b1",
 } as const;
 
 const ids = RICH_TRIP_IDS;
@@ -65,6 +68,19 @@ export const richTripDocument: TripDocumentInput = {
       placeId: ids.lakeTown,
       reservationUrl: "https://booking.example.test/SENTINEL-RESERVATION",
       status: "booked_paid",
+    },
+  ],
+  carRentals: [
+    {
+      company: "Lakes Car Hire",
+      dropOff: { date: "2030-03-03", location: "Lake Town depot", placeId: ids.lakeTown, time: "10:00" },
+      id: ids.carRental,
+      links: [{ label: "Depot map", url: "https://maps.example.test/car-depot" }],
+      notes: "SENTINEL-CAR-NOTE",
+      pickUp: { date: "2030-03-01", location: "Coast Airport, rental desk", time: "13:50" },
+      reservationUrl: "https://booking.example.test/SENTINEL-CAR-RESERVATION",
+      status: "booked",
+      vehicle: "Compact SUV or similar",
     },
   ],
   drivingPlans: [
@@ -107,11 +123,12 @@ export const richTripDocument: TripDocumentInput = {
     { id: ids.driveFolder, kind: "google_drive", title: "Trip folder", url: "https://drive.google.com/drive/folders/SENTINEL-DRIVE" },
   ],
   countries: ["NZ", "AU"],
-  schemaVersion: 3,
+  rentsCar: true,
+  schemaVersion: 4,
   sections: [
     {
       id: ids.ideas,
-      items: [{ id: ids.walk, title: "Glow-worm walk", type: "activity" }],
+      items: [{ googlePlaceId: "ChIJ-example-glow-worm-cave", id: ids.walk, title: "Glow-worm walk", type: "activity" }],
       title: "Ideas",
     },
     {
@@ -171,6 +188,12 @@ export const richTripDocument: TripDocumentInput = {
     { category: "booking_reference", fields: { reference: "SENTINEL-REF-123" }, id: ids.boatReference, target: { id: ids.boatBooking, type: "bookingItem" } },
     { category: "personal", fields: { label: "Passport", value: "SENTINEL-PASSPORT" }, id: ids.travellerDetail },
     { category: "private_note", fields: { text: "SENTINEL-TRIP-NOTE" }, id: ids.tripNote, target: { id: ids.day1, type: "section" } },
+    {
+      category: "booking_reference",
+      fields: { provider: "Lakes Car Hire", reference: "SENTINEL-CAR-REF" },
+      id: ids.carReference,
+      target: { id: ids.carRental, type: "carRental" },
+    },
   ],
   slug: "coast-and-lakes",
   status: "planned",

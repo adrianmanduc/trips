@@ -32,12 +32,19 @@ function toCoordinates(lat: string, lng: string): MapsUrlInfo["coordinates"] {
  * A Google Maps link for a place or address: the place's own Maps link when
  * it has one, else a search for the given text (opens the app on phones).
  */
-export function mapsLinkFor({ mapsUrl, query }: { query: string, mapsUrl?: string }): string {
+export function mapsLinkFor({ googlePlaceId, mapsUrl, query }: { query: string, mapsUrl?: string, googlePlaceId?: string }): string {
   if (mapsUrl) {
     return mapsUrl;
   }
 
-  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query }).toString()}`;
+  // Google's documented search link; a place id pins the exact place, the query is its label.
+  const params = new URLSearchParams({ api: "1", query });
+
+  if (googlePlaceId) {
+    params.set("query_place_id", googlePlaceId);
+  }
+
+  return `https://www.google.com/maps/search/?${params.toString()}`;
 }
 
 export function parseMapsUrl(value: string): MapsUrlInfo {

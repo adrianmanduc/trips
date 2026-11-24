@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
-// Real v1 and v2 files, frozen when the next version shipped. Never edit them: old files on people's devices look like this.
+// Real v1, v2 and v3 files, frozen when the next version shipped. Never edit them: old files on people's devices look like this.
 import richTripV1 from "../fixtures/rich-trip.v1.json";
 import richTripV2 from "../fixtures/rich-trip.v2.json";
+import richTripV3 from "../fixtures/rich-trip.v3.json";
 
 import { parseTripDocumentValue } from "./parse-trip-document";
 import { upgradeTripDocument } from "./trip-document-versions";
@@ -22,7 +23,7 @@ describe("Trip JSON versions", () => {
     [{ schemaVersion: "1" }, "unsupported_version"],
     [{ schemaVersion: 0 }, "unsupported_version"],
     [{ schemaVersion: 1.5 }, "unsupported_version"],
-    [{ schemaVersion: 4 }, "newer_version"],
+    [{ schemaVersion: 5 }, "newer_version"],
   ])("refuses %o as %s", (document, code) => {
     expect(upgradeTripDocument(document)).toEqual({ code, ok: false });
   });
@@ -51,14 +52,14 @@ describe("Trip JSON versions", () => {
     const result = parseTripDocumentValue(richTripV1);
 
     expect(result).toMatchObject({ ok: true, upgradedFrom: 1 });
-    expect(result.ok && result.document).toMatchObject({ countries: [], schemaVersion: 3 });
+    expect(result.ok && result.document).toMatchObject({ countries: [], schemaVersion: 4 });
   });
 
   it("imports a v2 file: a day's weather place becomes a one-place list", () => {
     const result = parseTripDocumentValue(richTripV2);
 
     expect(result).toMatchObject({ ok: true, upgradedFrom: 2 });
-    expect(result.ok && result.document.schemaVersion).toBe(3);
+    expect(result.ok && result.document.schemaVersion).toBe(4);
     expect(result.ok && result.document.countries).toEqual(["NZ", "AU"]);
     expect(result.ok && result.document.sections.map((section) => section.weatherPlaceIds))
       .toEqual([[], [ids.lakeTown], [], []]);
@@ -82,9 +83,36 @@ describe("Trip JSON versions", () => {
       .toEqual([[], [ids.lakeTown], [], []]);
   });
 
+  it("imports a v3 file: a trip with driving plans rents a car and has no rentals yet", () => {
+    const result = parseTripDocumentValue(richTripV3);
+
+    expect(result).toMatchObject({ ok: true, upgradedFrom: 3 });
+    expect(result.ok && result.document).toMatchObject({ carRentals: [], rentsCar: true, schemaVersion: 4 });
+  });
+
+  it("upgrades a v3 trip without driving plans to one that rents no car", () => {
+    const result = parseTripDocumentValue({ id: ids.trip, schemaVersion: 3, slug: "plain", title: "Plain" });
+
+    expect(result.ok && result.document).toMatchObject({ carRentals: [], rentsCar: false });
+  });
+
+  it("ignores rentsCar and carRentals fields in a v3 file", () => {
+    // v3 never had them; the upgrade sets both, so stray values are replaced, not trusted.
+    const result = parseTripDocumentValue({
+      carRentals: richTripDocument.carRentals,
+      id: ids.trip,
+      rentsCar: true,
+      schemaVersion: 3,
+      slug: "plain",
+      title: "Plain",
+    });
+
+    expect(result.ok && result.document).toMatchObject({ carRentals: [], rentsCar: false });
+  });
+
   it("ignores a countries field in a v1 file", () => {
     // v1 never had `countries`; the upgrade sets it, so a stray value is replaced, not trusted.
-    const result = parseTripDocumentValue({ ...richTripDocument, schemaVersion: 1 });
+    const result = parseTripDocumentValue({ ...richTripV3, schemaVersion: 1 });
 
     expect(result.ok && result.document.countries).toEqual([]);
   });

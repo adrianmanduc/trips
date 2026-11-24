@@ -14,6 +14,7 @@ export const TRIP_DOCUMENT_LIMITS = {
   accommodations: 200,
   drivingPlans: 400,
   stopsPerPlan: 60,
+  carRentals: 20,
   todoCategories: 100,
   todos: 2000,
   resources: 100,

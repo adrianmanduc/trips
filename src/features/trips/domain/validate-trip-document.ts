@@ -8,7 +8,7 @@ import type { LocalDateTime, TripDocument } from "../schema/trip-document";
 
 type EntityType =
   | "section" | "item" | "bookingItem" | "note" | "place" | "accommodation" | "drivingPlan"
-  | "stop" | "todoCategory" | "todo" | "resource" | "sensitive";
+  | "carRental" | "stop" | "todoCategory" | "todo" | "resource" | "sensitive";
 
 /** The longest trip, in days between start and end. */
 export const MAX_WINDOW_DAYS = 366;
@@ -59,6 +59,7 @@ export function validateTripDocument(document: TripDocument): TripDocumentIssue[
     register(plan.id, "drivingPlan", `drivingPlans[${d}]`);
     plan.stops.forEach((stop, t) => register(stop.id, "stop", `drivingPlans[${d}].stops[${t}]`));
   });
+  document.carRentals.forEach((rental, r) => register(rental.id, "carRental", `carRentals[${r}]`));
   document.todoCategories.forEach((category, c) => register(category.id, "todoCategory", `todoCategories[${c}]`));
   document.todos.forEach((todo, t) => register(todo.id, "todo", `todos[${t}]`));
   document.resources.forEach((resource, r) => register(resource.id, "resource", `resources[${r}]`));
@@ -216,6 +217,26 @@ export function validateTripDocument(document: TripDocument): TripDocumentIssue[
     expect(plan.origin?.placeId, "place", `${path}.origin.placeId`);
     expect(plan.destination?.placeId, "place", `${path}.destination.placeId`);
     plan.stops.forEach((stop, t) => expect(stop.placeId, "place", `${path}.stops[${t}].placeId`));
+  });
+
+  document.carRentals.forEach((rental, r) => {
+    const path = `carRentals[${r}]`;
+
+    expect(rental.pickUp.placeId, "place", `${path}.pickUp.placeId`);
+    expect(rental.dropOff.placeId, "place", `${path}.dropOff.placeId`);
+    const pickUpOk = checkDate(rental.pickUp.date, `${path}.pickUp.date`);
+    const dropOffOk = checkDate(rental.dropOff.date, `${path}.dropOff.date`);
+
+    if (pickUpOk && dropOffOk) {
+      const order = compareDates(rental.dropOff.date, rental.pickUp.date);
+
+      if (order < 0) {
+        add("end_before_start", `${path}.dropOff.date`);
+      } else if (order === 0 && rental.pickUp.time && rental.dropOff.time && rental.dropOff.time <= rental.pickUp.time) {
+        // `HH:MM` strings sort like the times they name.
+        add("end_before_start", `${path}.dropOff.time`);
+      }
+    }
   });
 
   document.todos.forEach((todo, t) => {

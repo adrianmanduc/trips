@@ -9,6 +9,7 @@ import type {
   LocalDateTime,
   TripDocument,
   TripNote,
+  TripRentalEnd,
   TripSensitive,
 } from "../../schema/trip-document";
 import type { Json } from "@/types/database";
@@ -39,6 +40,15 @@ function toLocalDateTime(date: string | null, time: string | null, timeZone: str
   }
 
   return defined({ date: optional(date), time: toLocalTime(time), timeZone: optional(timeZone) });
+}
+
+function rentalEndFromRow(
+  date: string,
+  time: string | null,
+  location: string | null,
+  placeId: string | null,
+): TripRentalEnd {
+  return defined({ date, location: optional(location), placeId: optional(placeId), time: toLocalTime(time) });
 }
 
 const bySortOrder = <T extends { sort_order: number }>(rows: readonly T[]) =>
@@ -75,6 +85,7 @@ function privateDetailRow(detail: TripSensitive, index: number): SnapshotRow<"tr
   const targets: Record<(typeof SENSITIVE_TARGET_COLUMNS)[keyof typeof SENSITIVE_TARGET_COLUMNS], string | null> = {
     accommodation_id: null,
     booking_item_id: null,
+    car_rental_id: null,
     driving_plan_id: null,
     item_id: null,
     place_id: null,
@@ -123,6 +134,24 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
       status_note: orNull(stay.statusNote),
     })),
     booking_items: [],
+    car_rentals: document.carRentals.map((rental, index) => ({
+      company: rental.company,
+      drop_off_date: rental.dropOff.date,
+      drop_off_location: orNull(rental.dropOff.location),
+      drop_off_place_id: orNull(rental.dropOff.placeId),
+      drop_off_time: orNull(rental.dropOff.time),
+      id: rental.id,
+      links: rental.links as NonNullable<Json>,
+      notes: orNull(rental.notes),
+      pick_up_date: rental.pickUp.date,
+      pick_up_location: orNull(rental.pickUp.location),
+      pick_up_place_id: orNull(rental.pickUp.placeId),
+      pick_up_time: orNull(rental.pickUp.time),
+      reservation_url: orNull(rental.reservationUrl),
+      sort_order: index,
+      status: orNull(rental.status),
+      vehicle: orNull(rental.vehicle),
+    })),
     driving_plans: document.drivingPlans.map((plan, index) => ({
       destination_place_id: orNull(plan.destination?.placeId),
       destination_text: orNull(plan.destination?.text),
@@ -201,6 +230,7 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
       countries: document.countries,
       end_date: orNull(exact?.endDate),
       id: document.id,
+      rents_car: document.rentsCar,
       slug: document.slug,
       start_date: orNull(exact?.startDate),
       status: document.status,
@@ -245,6 +275,7 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
         end_date: orNull(item.end?.date),
         end_time: orNull(item.end?.time),
         end_time_zone: orNull(item.end?.timeZone),
+        google_place_id: orNull(item.googlePlaceId),
         id: item.id,
         links: item.links as NonNullable<Json>,
         location: orNull(item.location),
@@ -329,6 +360,19 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
   return defined({
     // Older rows (and the Highlights read before v2) may lack the column.
     countries: (trip.countries ?? []) as TripDocument["countries"],
+    // Likewise rows and Highlights reads from before v4.
+    rentsCar: trip.rents_car ?? false,
+    carRentals: bySortOrder(snapshot.car_rentals).map((row) => defined({
+      company: row.company,
+      dropOff: rentalEndFromRow(row.drop_off_date, row.drop_off_time, row.drop_off_location, row.drop_off_place_id),
+      id: row.id,
+      links: row.links as TripDocument["carRentals"][number]["links"],
+      notes: optional(row.notes),
+      pickUp: rentalEndFromRow(row.pick_up_date, row.pick_up_time, row.pick_up_location, row.pick_up_place_id),
+      reservationUrl: optional(row.reservation_url),
+      status: optional(row.status),
+      vehicle: optional(row.vehicle),
+    })),
     accommodations: bySortOrder(snapshot.accommodations).map((row) => defined({
       address: optional(row.address),
       area: optional(row.area),
@@ -416,6 +460,7 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
         description: optional(item.description),
         drivingPlanId: optional(item.driving_plan_id),
         end: toLocalDateTime(item.end_date, item.end_time, item.end_time_zone),
+        googlePlaceId: optional(item.google_place_id),
         id: item.id,
         links: item.links as TripDocument["sections"][number]["items"][number]["links"],
         location: optional(item.location),

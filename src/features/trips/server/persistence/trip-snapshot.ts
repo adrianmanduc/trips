@@ -18,6 +18,7 @@ export type TripSnapshot = {
   accommodations: SnapshotRow<"trip_accommodations">[],
   driving_plans: SnapshotRow<"trip_driving_plans">[],
   driving_stops: SnapshotRow<"trip_driving_stops">[],
+  car_rentals: SnapshotRow<"trip_car_rentals">[],
   sections: SnapshotRow<"trip_sections">[],
   items: SnapshotRow<"itinerary_items">[],
   item_places: Omit<Tables<"itinerary_item_places">, "trip_id" | "created_at">[],
@@ -32,7 +33,7 @@ export type TripSnapshot = {
 
 /** Trip-owned tables whose rows have their own id and version. */
 export type TripRecordTable =
-  | "trip_places" | "trip_accommodations" | "trip_driving_plans" | "trip_driving_stops"
+  | "trip_places" | "trip_accommodations" | "trip_driving_plans" | "trip_driving_stops" | "trip_car_rentals"
   | "trip_sections" | "itinerary_items" | "trip_booking_items"
   | "trip_todo_categories" | "trip_todos" | "trip_notes" | "trip_resources" | "trip_private_details";
 
@@ -66,6 +67,7 @@ export type TripChangeOperation =
 export const SENSITIVE_TARGET_COLUMNS = {
   accommodation: "accommodation_id",
   bookingItem: "booking_item_id",
+  carRental: "car_rental_id",
   drivingPlan: "driving_plan_id",
   item: "item_id",
   place: "place_id",

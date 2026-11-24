@@ -11,6 +11,7 @@ export type TripDocumentSummary = {
   places: number,
   accommodations: number,
   drivingPlans: number,
+  carRentals: number,
   todos: number,
   notes: number,
   resources: number,
@@ -20,6 +21,7 @@ export type TripDocumentSummary = {
 export function summarizeTripDocument(document: TripDocument): TripDocumentSummary {
   return {
     accommodations: document.accommodations.length,
+    carRentals: document.carRentals.length,
     countries: document.countries,
     days: document.sections.filter((section) => section.date !== undefined).length,
     drivingPlans: document.drivingPlans.length,

@@ -76,14 +76,28 @@ export function DayIntro({ day, detail }: { day: TripDay, detail: DayDetail }) {
         </dl>
       )}
       {section.rhythmNote && <p className="mt-3 max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">{section.rhythmNote}</p>}
-      {(overnight || detail.drivingPlan) && (
+      {(overnight || detail.stay || detail.drivingPlan) && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {overnight && (
-            <Chip className="border border-border bg-card py-1 text-foreground">
-              <BedDoubleIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              {t("overnightChip", { place: overnight })}
-            </Chip>
-          )}
+          {detail.stay
+            ? (
+              // The night's hotel, linking to its card on the Hotels page.
+              <Link
+                className={`
+                  inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs
+                  font-medium text-brand-text outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring
+                `}
+                href={`${href("accommodations")}#hotel-${detail.stay.id}`}
+              >
+                <BedDoubleIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="truncate">{t("hotelChip", { name: detail.stay.name })}</span>
+              </Link>
+            )
+            : overnight && (
+              <Chip className="border border-border bg-card py-1 text-foreground">
+                <BedDoubleIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                {t("overnightChip", { place: overnight })}
+              </Chip>
+            )}
           {detail.drivingPlan && (
             <Link
               className={`

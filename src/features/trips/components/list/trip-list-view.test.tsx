@@ -250,9 +250,24 @@ describe("new trip", () => {
 
     expect(mocks.createTrip).toHaveBeenCalledTimes(2);
     const [first, second] = mocks.createTrip.mock.calls.map(([input]) => input);
-    expect(first).toMatchObject({ title: "Coast" });
+    expect(first).toMatchObject({ rentsCar: false, title: "Coast" });
     expect(first).not.toHaveProperty("travelWindow");
     expect(second.operationKey).toBe(first.operationKey);
+  });
+
+  it("sends rentsCar when the car rental switch is on", async () => {
+    renderList([]);
+    fireEvent.click(screen.getAllByRole("button", { name: "New trip" })[0]);
+    fireEvent.change(await screen.findByLabelText("Trip name"), { target: { value: "Coast" } });
+    const rentsCar = screen.getByRole("switch", { name: "We’re renting a car" });
+    expect(rentsCar.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(rentsCar);
+    fireEvent.click(screen.getByRole("button", { name: "Create trip" }));
+
+    expect(mocks.createTrip).toHaveBeenCalledWith(
+      expect.objectContaining({ rentsCar: true, title: "Coast" }),
+      expect.anything(),
+    );
   });
 });
 
@@ -283,6 +298,7 @@ describe("import", () => {
       ok: true,
       summary: {
         accommodations: 1,
+        carRentals: 1,
         countries: ["NZ"],
         days: 3,
         drivingPlans: 0,
@@ -304,6 +320,7 @@ describe("import", () => {
 
     expect(await screen.findByText("Ready to import")).not.toBeNull();
     expect(screen.getByText("3 days")).not.toBeNull();
+    expect(screen.getByText("1 car rental")).not.toBeNull();
     expect(screen.getByText("New Zealand")).not.toBeNull();
     expect(screen.queryByText(/driving plan/)).toBeNull();
 

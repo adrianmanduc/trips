@@ -102,6 +102,26 @@ export const ENTITY_COLUMNS = {
     },
     table: "trip_driving_stops",
   },
+  carRental: {
+    columns: {
+      company: "company",
+      dropOffDate: "drop_off_date",
+      dropOffLocation: "drop_off_location",
+      dropOffPlaceId: "drop_off_place_id",
+      dropOffTime: "drop_off_time",
+      links: "links",
+      notes: "notes",
+      pickUpDate: "pick_up_date",
+      pickUpLocation: "pick_up_location",
+      pickUpPlaceId: "pick_up_place_id",
+      pickUpTime: "pick_up_time",
+      reservationUrl: "reservation_url",
+      sortOrder: "sort_order",
+      status: "status",
+      vehicle: "vehicle",
+    },
+    table: "trip_car_rentals",
+  },
   section: {
     columns: {
       accommodationId: "accommodation_id",
@@ -131,6 +151,7 @@ export const ENTITY_COLUMNS = {
       endDate: "end_date",
       endTime: "end_time",
       endTimeZone: "end_time_zone",
+      googlePlaceId: "google_place_id",
       links: "links",
       location: "location",
       priority: "priority",
@@ -204,6 +225,7 @@ export const ENTITY_COLUMNS = {
 
 export const TRIP_COLUMNS = {
   countries: "countries",
+  rentsCar: "rents_car",
   slug: "slug",
   status: "status",
   summary: "summary",
@@ -214,6 +236,7 @@ export const TRIP_COLUMNS = {
 export const PRIVATE_DETAIL_TARGET_COLUMNS = {
   accommodationId: "accommodation_id",
   bookingItemId: "booking_item_id",
+  carRentalId: "car_rental_id",
   drivingPlanId: "driving_plan_id",
   itemId: "item_id",
   placeId: "place_id",

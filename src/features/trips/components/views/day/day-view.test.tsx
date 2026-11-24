@@ -80,9 +80,10 @@ describe("DayView", () => {
     expect(sectionTitles(day)).toEqual([
       "Timeline", "Hotel", "Getting around", "Bookings", "To-dos", "Notes & tips", "Optional ideas", "Plan B", "Walks & trails", "Weather",
     ]);
-    // The rhythm strip and the overnight chip.
+    // The rhythm strip, and the night's hotel linking to its card on the Hotels page.
     expect(day.getByText("Busy")).not.toBeNull();
-    expect(day.getByText("Overnight · Lake Town")).not.toBeNull();
+    expect(day.getByRole("link", { name: "Hotel · Lakeside Lodge" }).getAttribute("href"))
+      .toBe(`/trips/${tripId}/plan/accommodations#hotel-${ids.lodge}`);
     expect(day.getByText("Lakeside Lodge")).not.toBeNull();
     expect(day.getByText("14:00–18:00")).not.toBeNull();
     expect(day.getByText("3 options")).not.toBeNull();
@@ -91,11 +92,20 @@ describe("DayView", () => {
     expect(day.getByText("Sunny, 22°C")).not.toBeNull();
   });
 
-  it("leaves out empty sections", () => {
+  it("leaves out empty sections, and shows the rental car's drop-off on its day", () => {
     const day = renderDay(ids.day3, { layout: "plan" });
 
     expect(sectionTitles(day)).toEqual(["Timeline", "Hotel"]);
-    expect(day.getByText("Nothing planned for this day yet.")).not.toBeNull();
+    expect(day.getByRole("heading", { level: 3, name: "Drop off Compact SUV or similar · Lakes Car Hire" })).not.toBeNull();
+    expect(day.getByText("10:00")).not.toBeNull();
+  });
+
+  it("has nothing to drive or park on a trip without a rental car", () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: { ...memberModel, trip: { ...trip, rentsCar: false } } });
+
+    expect(sectionTitles(day)).not.toContain("Getting around");
+    expect(day.queryByRole("link", { name: "Driving plan" })).toBeNull();
+    expect(day.queryByText(/Pick up/)).toBeNull();
   });
 
   it("links to the days either side", () => {

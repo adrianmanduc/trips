@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
 import { tripDocumentSchema } from "../schema/trip-document";
 
-import { describeDayDetail } from "./day-detail";
+import { describeDayDetail, timelineRows } from "./day-detail";
 import { projectShareable } from "./project-trip";
 
 const trip = tripDocumentSchema.parse(richTripDocument);
@@ -49,5 +49,39 @@ describe("describeDayDetail", () => {
 
   it("returns null for a day that is not in the trip", () => {
     expect(describeDayDetail(trip, "10000000-0000-4000-8000-999999999999")).toBeNull();
+  });
+});
+
+describe("timelineRows", () => {
+  const rowsOf = (sectionId: string, source = trip) => {
+    const day = describeDayDetail(source, sectionId);
+
+    return day ? timelineRows(day).map((row) => (row.row === "item" ? row.item.id : `${row.kind}`)) : [];
+  };
+
+  it("places a timed pick-up after the last item that starts before it, counting an overnight flight from its arrival", () => {
+    // Flight lands 13:20, lunch ~12:30, the drive has no time: the 13:50 pick-up follows the flight and lunch.
+    expect(rowsOf(ids.day1)).toEqual([ids.flight, ids.lunchSlot, "pickUp", ids.drive]);
+  });
+
+  it("puts a drop-off without a time before the day's closing flights", () => {
+    const withoutTime = {
+      ...trip,
+      carRentals: trip.carRentals.map((rental) => ({ ...rental, dropOff: { ...rental.dropOff, time: undefined } })),
+      sections: trip.sections.map((section) => (section.id === ids.day3
+        ? { ...section, items: [{ ...trip.sections[1].items[0], id: "10000000-0000-4000-8000-0000000000f1" }] }
+        : section)),
+    };
+
+    expect(rowsOf(ids.day3, withoutTime)).toEqual(["dropOff", "10000000-0000-4000-8000-0000000000f1"]);
+  });
+
+  it("shows no car events, drives or parking for a trip without a rental car", () => {
+    const day = describeDayDetail({ ...trip, rentsCar: false }, ids.day1);
+
+    expect(day?.carEvents).toEqual([]);
+    expect(day?.drivingPlan).toBeNull();
+    expect(day?.parkingPlace).toBeNull();
+    expect(day?.selfDrive).toBe(false);
   });
 });

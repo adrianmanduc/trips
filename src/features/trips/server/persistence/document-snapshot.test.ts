@@ -27,7 +27,19 @@ describe("document ⇄ snapshot", () => {
       accommodation_id: ids.lodge, item_id: null, section_id: null,
     });
     expect(snapshot.todos.every((todo) => todo.completed_by === null)).toBe(true);
-    expect(snapshot.trip).toMatchObject({ end_date: "2030-03-03", start_date: "2030-03-01", window_month: null });
+    expect(snapshot.trip).toMatchObject({ end_date: "2030-03-03", rents_car: true, start_date: "2030-03-01", window_month: null });
+    expect(snapshot.car_rentals).toEqual([expect.objectContaining({
+      drop_off_date: "2030-03-03",
+      drop_off_place_id: ids.lakeTown,
+      id: ids.carRental,
+      pick_up_place_id: null,
+      pick_up_time: "13:50",
+      sort_order: 0,
+    })]);
+    expect(snapshot.private_details.find((detail) => detail.id === ids.carReference)).toMatchObject({
+      car_rental_id: ids.carRental, driving_plan_id: null,
+    });
+    expect(snapshot.items.find((item) => item.id === ids.walk)?.google_place_id).toBe("ChIJ-example-glow-worm-cave");
   });
 
   it("reads rows as the database returns them", () => {
@@ -42,6 +54,11 @@ describe("document ⇄ snapshot", () => {
         start_time: item.start_time && `${item.start_time}:00`,
         version: 3,
       })),
+      car_rentals: snapshot.car_rentals.map((rental) => ({
+        ...rental,
+        drop_off_time: rental.drop_off_time && `${rental.drop_off_time}:00`,
+        pick_up_time: rental.pick_up_time && `${rental.pick_up_time}:00`,
+      })),
       todos: snapshot.todos.map((todo) => ({ ...todo, completed_by: "11111111-1111-4111-8111-111111111111" })),
     };
 
@@ -49,6 +66,7 @@ describe("document ⇄ snapshot", () => {
 
     expect(result.sections[1].items[0].start).toEqual({ date: "2030-02-28", time: "21:05", timeZone: "Australia/Sydney" });
     expect(JSON.stringify(result)).not.toContain("11111111-1111-4111-8111-111111111111");
+    expect(result.carRentals[0].pickUp).toEqual({ date: "2030-03-01", location: "Coast Airport, rental desk", time: "13:50" });
   });
 
   it("orders a day's weather places by sort order, whatever order the rows arrive in", () => {

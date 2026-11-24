@@ -28,6 +28,7 @@ const SNAPSHOT_KEY = {
   itinerary_items: "items",
   trip_accommodations: "accommodations",
   trip_booking_items: "booking_items",
+  trip_car_rentals: "car_rentals",
   trip_driving_plans: "driving_plans",
   trip_driving_stops: "driving_stops",
   trip_notes: "notes",
@@ -50,6 +51,7 @@ const INSERT_DEFAULTS: Record<TripRecordTable, Record<string, unknown>> = {
   itinerary_items: { links: [], state: "tentative" },
   trip_accommodations: { links: [], sort_order: 0 },
   trip_booking_items: { status: "pending" },
+  trip_car_rentals: { links: [], sort_order: 0 },
   trip_driving_plans: { links: [], sort_order: 0 },
   trip_driving_stops: { is_optional: false },
   trip_notes: { kind: "note", visibility: "private" },
@@ -73,6 +75,9 @@ const REFERENCED_BY: Partial<Record<RecordKey, ForeignKey[]>> = {
   booking_items: [
     { child: "private_details", column: "booking_item_id", onDelete: "cascade" },
   ],
+  car_rentals: [
+    { child: "private_details", column: "car_rental_id", onDelete: "cascade" },
+  ],
   driving_plans: [
     { child: "driving_stops", column: "plan_id", onDelete: "cascade" },
     { child: "sections", column: "driving_plan_id", onDelete: "set null" },
@@ -89,6 +94,8 @@ const REFERENCED_BY: Partial<Record<RecordKey, ForeignKey[]>> = {
     { child: "driving_plans", column: "origin_place_id", onDelete: "set null" },
     { child: "driving_plans", column: "destination_place_id", onDelete: "set null" },
     { child: "driving_stops", column: "place_id", onDelete: "set null" },
+    { child: "car_rentals", column: "pick_up_place_id", onDelete: "set null" },
+    { child: "car_rentals", column: "drop_off_place_id", onDelete: "set null" },
     { child: "sections", column: "parking_place_id", onDelete: "set null" },
     { child: "item_places", column: "place_id", onDelete: "cascade" },
     { child: "section_weather_places", column: "place_id", onDelete: "cascade" },

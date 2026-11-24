@@ -94,9 +94,49 @@ describe("toDatabaseOperations", () => {
     expect(toDatabaseOperations([change])[0]).toMatchObject({
       op: "update",
       row: {
-        accommodation_id: null, booking_item_id: null, driving_plan_id: null, item_id: null, place_id: id, section_id: null,
+        accommodation_id: null,
+        booking_item_id: null,
+        car_rental_id: null,
+        driving_plan_id: null,
+        item_id: null,
+        place_id: id,
+        section_id: null,
       },
     });
+  });
+
+  it("creates a car rental with its pick-up and drop-off columns", () => {
+    const change = tripChangeSchema.parse({
+      entity: "carRental",
+      fields: {
+        company: "Lakes Car Hire", dropOffDate: "2030-03-03", pickUpDate: "2030-03-01", pickUpPlaceId: sectionId, pickUpTime: "13:50", sortOrder: 0,
+      },
+      id,
+      op: "create",
+    });
+
+    expect(toDatabaseOperations([change])).toEqual([{
+      op: "insert",
+      row: {
+        company: "Lakes Car Hire",
+        drop_off_date: "2030-03-03",
+        id,
+        pick_up_date: "2030-03-01",
+        pick_up_place_id: sectionId,
+        pick_up_time: "13:50",
+        sort_order: 0,
+      },
+      table: "trip_car_rentals",
+    }]);
+  });
+
+  it("refuses a car rental field outside the allowlist", () => {
+    expect(tripChangeSchema.safeParse({
+      entity: "carRental", fields: { tripId: id }, id, op: "update",
+    }).success).toBe(false);
+    expect(tripChangeSchema.safeParse({
+      entity: "carRental", fields: { company: "Lakes Car Hire", sortOrder: 0 }, id, op: "create",
+    }).success).toBe(false);
   });
 
   it("updates the trip row itself", () => {
@@ -116,6 +156,10 @@ describe("changeSetColumns", () => {
     expect(columns.trips).toContain("start_date");
     expect(columns.trip_sections).not.toContain("weather_place_id");
     expect(columns.trip_section_weather_places).toEqual(["section_id", "place_id", "sort_order"]);
-    expect(Object.keys(columns)).toHaveLength(15);
+    expect(columns.trips).toContain("rents_car");
+    expect(columns.itinerary_items).toContain("google_place_id");
+    expect(columns.trip_private_details).toContain("car_rental_id");
+    expect(columns.trip_car_rentals).not.toContain("trip_id");
+    expect(Object.keys(columns)).toHaveLength(16);
   });
 });

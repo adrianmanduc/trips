@@ -82,5 +82,5 @@ export function DayGettingAround({ detail }: { detail: DayDetail }) {
 }
 
 export function hasGettingAround(detail: DayDetail): boolean {
-  return Boolean(detail.drivingPlan || detail.parkingPlace || detail.section.details.parking);
+  return detail.selfDrive && Boolean(detail.drivingPlan || detail.parkingPlace || detail.section.details.parking);
 }

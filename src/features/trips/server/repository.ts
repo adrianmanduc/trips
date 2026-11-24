@@ -98,7 +98,7 @@ export type StoredTripSnapshot = TripSnapshot & {
 };
 
 const VERSIONED_KEYS = [
-  "places", "accommodations", "driving_plans", "driving_stops", "sections", "items", "booking_items",
+  "places", "accommodations", "driving_plans", "driving_stops", "car_rentals", "sections", "items", "booking_items",
   "todo_categories", "todos", "notes", "resources", "private_details",
 ] as const;
 

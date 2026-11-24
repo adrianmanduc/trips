@@ -51,6 +51,20 @@ describe("projectShareable", () => {
     expect(shared.todos.map((todo) => todo.id)).toEqual([ids.visaTodo]);
   });
 
+  it("keeps a rental's company, vehicle, ends and links, but not its status, notes or reservation link", () => {
+    const shared = projectShareable(trip);
+
+    expect(shared.rentsCar).toBe(true);
+    expect(shared.carRentals).toEqual([{
+      company: "Lakes Car Hire",
+      dropOff: trip.carRentals[0].dropOff,
+      id: ids.carRental,
+      links: trip.carRentals[0].links,
+      pickUp: trip.carRentals[0].pickUp,
+      vehicle: "Compact SUV or similar",
+    }]);
+  });
+
   it("drops to-do categories that would only hold hidden tasks", () => {
     expect(projectShareable(trip).todoCategories.map((category) => category.id)).toEqual([ids.documents]);
   });

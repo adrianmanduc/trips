@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseMapsUrl } from "./maps-url";
+import { mapsLinkFor, parseMapsUrl } from "./maps-url";
 
 describe("parseMapsUrl", () => {
   it("reads the precise pin of a place link over the viewport centre", () => {
@@ -37,5 +37,20 @@ describe("parseMapsUrl", () => {
     "not a url",
   ])("returns nothing it cannot read safely: %s", (value) => {
     expect(parseMapsUrl(value)).toEqual({});
+  });
+});
+
+describe("mapsLinkFor", () => {
+  it("prefers the place's own Maps link", () => {
+    expect(mapsLinkFor({ mapsUrl: "https://maps.google.com/?cid=1", query: "Lodge" })).toBe("https://maps.google.com/?cid=1");
+  });
+
+  it("pins the exact place when a Google place id is given", () => {
+    expect(mapsLinkFor({ googlePlaceId: "ChIJabcdefghij123", query: "Mirror Lakes" }))
+      .toBe("https://www.google.com/maps/search/?api=1&query=Mirror+Lakes&query_place_id=ChIJabcdefghij123");
+  });
+
+  it("searches by text otherwise", () => {
+    expect(mapsLinkFor({ query: "Mirror Lakes" })).toBe("https://www.google.com/maps/search/?api=1&query=Mirror+Lakes");
   });
 });

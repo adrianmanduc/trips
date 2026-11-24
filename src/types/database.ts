@@ -40,14 +40,14 @@ export type Database = {
       },
       itinerary_items: {
         Row: {
-          accommodation_id: string | null, created_at: string, description: string | null, driving_plan_id: string | null, end_date: string | null, end_time: string | null, end_time_zone: string | null, id: string, links: NonNullable<Json>, location: string | null, priority: Database["public"]["Enums"]["item_priority"] | null, section_id: string, sort_order: number, start_date: string | null, start_time: string | null, start_time_zone: string | null, state: Database["public"]["Enums"]["item_state"], time_label: string | null, title: string, trip_id: string, type: Database["public"]["Enums"]["item_type"], updated_at: string, version: number
+          accommodation_id: string | null, created_at: string, description: string | null, driving_plan_id: string | null, end_date: string | null, end_time: string | null, end_time_zone: string | null, google_place_id: string | null, id: string, links: NonNullable<Json>, location: string | null, priority: Database["public"]["Enums"]["item_priority"] | null, section_id: string, sort_order: number, start_date: string | null, start_time: string | null, start_time_zone: string | null, state: Database["public"]["Enums"]["item_state"], time_label: string | null, title: string, trip_id: string, type: Database["public"]["Enums"]["item_type"], updated_at: string, version: number
         },
         ComputedFields: never,
         Insert: {
-          accommodation_id?: string | null, created_at?: string, description?: string | null, driving_plan_id?: string | null, end_date?: string | null, end_time?: string | null, end_time_zone?: string | null, id?: string, links?: NonNullable<Json>, location?: string | null, priority?: Database["public"]["Enums"]["item_priority"] | null, section_id: string, sort_order: number, start_date?: string | null, start_time?: string | null, start_time_zone?: string | null, state?: Database["public"]["Enums"]["item_state"], time_label?: string | null, title: string, trip_id: string, type: Database["public"]["Enums"]["item_type"], updated_at?: string, version?: number
+          accommodation_id?: string | null, created_at?: string, description?: string | null, driving_plan_id?: string | null, end_date?: string | null, end_time?: string | null, end_time_zone?: string | null, google_place_id?: string | null, id?: string, links?: NonNullable<Json>, location?: string | null, priority?: Database["public"]["Enums"]["item_priority"] | null, section_id: string, sort_order: number, start_date?: string | null, start_time?: string | null, start_time_zone?: string | null, state?: Database["public"]["Enums"]["item_state"], time_label?: string | null, title: string, trip_id: string, type: Database["public"]["Enums"]["item_type"], updated_at?: string, version?: number
         },
         Update: {
-          accommodation_id?: string | null, created_at?: string, description?: string | null, driving_plan_id?: string | null, end_date?: string | null, end_time?: string | null, end_time_zone?: string | null, id?: string, links?: NonNullable<Json>, location?: string | null, priority?: Database["public"]["Enums"]["item_priority"] | null, section_id?: string, sort_order?: number, start_date?: string | null, start_time?: string | null, start_time_zone?: string | null, state?: Database["public"]["Enums"]["item_state"], time_label?: string | null, title?: string, trip_id?: string, type?: Database["public"]["Enums"]["item_type"], updated_at?: string, version?: number
+          accommodation_id?: string | null, created_at?: string, description?: string | null, driving_plan_id?: string | null, end_date?: string | null, end_time?: string | null, end_time_zone?: string | null, google_place_id?: string | null, id?: string, links?: NonNullable<Json>, location?: string | null, priority?: Database["public"]["Enums"]["item_priority"] | null, section_id?: string, sort_order?: number, start_date?: string | null, start_time?: string | null, start_time_zone?: string | null, state?: Database["public"]["Enums"]["item_state"], time_label?: string | null, title?: string, trip_id?: string, type?: Database["public"]["Enums"]["item_type"], updated_at?: string, version?: number
         },
         Relationships: [
           {
@@ -139,6 +139,39 @@ export type Database = {
             referencedColumns: ["trip_id", "id"]
           }, {
             foreignKeyName: "trip_booking_items_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_car_rentals: {
+        Row: {
+          company: string, created_at: string, drop_off_date: string, drop_off_location: string | null, drop_off_place_id: string | null, drop_off_time: string | null, id: string, links: NonNullable<Json>, notes: string | null, pick_up_date: string, pick_up_location: string | null, pick_up_place_id: string | null, pick_up_time: string | null, reservation_url: string | null, sort_order: number, status: Database["public"]["Enums"]["booking_status"] | null, trip_id: string, updated_at: string, vehicle: string | null, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          company: string, created_at?: string, drop_off_date: string, drop_off_location?: string | null, drop_off_place_id?: string | null, drop_off_time?: string | null, id?: string, links?: NonNullable<Json>, notes?: string | null, pick_up_date: string, pick_up_location?: string | null, pick_up_place_id?: string | null, pick_up_time?: string | null, reservation_url?: string | null, sort_order?: number, status?: Database["public"]["Enums"]["booking_status"] | null, trip_id: string, updated_at?: string, vehicle?: string | null, version?: number
+        },
+        Update: {
+          company?: string, created_at?: string, drop_off_date?: string, drop_off_location?: string | null, drop_off_place_id?: string | null, drop_off_time?: string | null, id?: string, links?: NonNullable<Json>, notes?: string | null, pick_up_date?: string, pick_up_location?: string | null, pick_up_place_id?: string | null, pick_up_time?: string | null, reservation_url?: string | null, sort_order?: number, status?: Database["public"]["Enums"]["booking_status"] | null, trip_id?: string, updated_at?: string, vehicle?: string | null, version?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_car_rentals_drop_off_place_fk",
+            columns: ["trip_id", "drop_off_place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_car_rentals_pick_up_place_fk",
+            columns: ["trip_id", "pick_up_place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_car_rentals_trip_id_fkey",
             columns: ["trip_id"],
             isOneToOne: false,
             referencedRelation: "trips",
@@ -295,14 +328,14 @@ export type Database = {
       },
       trip_private_details: {
         Row: {
-          accommodation_id: string | null, booking_item_id: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at: string, driving_plan_id: string | null, fields: NonNullable<Json>, id: string, item_id: string | null, place_id: string | null, section_id: string | null, sort_order: number, trip_id: string, updated_at: string, version: number
+          accommodation_id: string | null, booking_item_id: string | null, car_rental_id: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at: string, driving_plan_id: string | null, fields: NonNullable<Json>, id: string, item_id: string | null, place_id: string | null, section_id: string | null, sort_order: number, trip_id: string, updated_at: string, version: number
         },
         ComputedFields: never,
         Insert: {
-          accommodation_id?: string | null, booking_item_id?: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, sort_order?: number, trip_id: string, updated_at?: string, version?: number
+          accommodation_id?: string | null, booking_item_id?: string | null, car_rental_id?: string | null, category: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, sort_order?: number, trip_id: string, updated_at?: string, version?: number
         },
         Update: {
-          accommodation_id?: string | null, booking_item_id?: string | null, category?: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields?: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, sort_order?: number, trip_id?: string, updated_at?: string, version?: number
+          accommodation_id?: string | null, booking_item_id?: string | null, car_rental_id?: string | null, category?: Database["public"]["Enums"]["private_detail_category"], created_at?: string, driving_plan_id?: string | null, fields?: NonNullable<Json>, id?: string, item_id?: string | null, place_id?: string | null, section_id?: string | null, sort_order?: number, trip_id?: string, updated_at?: string, version?: number
         },
         Relationships: [
           {
@@ -316,6 +349,12 @@ export type Database = {
             columns: ["trip_id", "booking_item_id"],
             isOneToOne: false,
             referencedRelation: "trip_booking_items",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_private_details_car_rental_fk",
+            columns: ["trip_id", "car_rental_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_car_rentals",
             referencedColumns: ["trip_id", "id"]
           }, {
             foreignKeyName: "trip_private_details_driving_plan_fk",
@@ -520,14 +559,14 @@ export type Database = {
       },
       trips: {
         Row: {
-          countries: (string)[], created_at: string, created_by: string | null, end_date: string | null, id: string, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null, workspace_id: string
+          countries: (string)[], created_at: string, created_by: string | null, end_date: string | null, id: string, rents_car: boolean, revision: number, slug: string, start_date: string | null, status: Database["public"]["Enums"]["trip_status"], summary: string | null, time_zone: string, title: string, updated_at: string, window_month: number | null, window_year: number | null, workspace_id: string
         },
         ComputedFields: never,
         Insert: {
-          countries?: (string)[], created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id: string
+          countries?: (string)[], created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, rents_car?: boolean, revision?: number, slug: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id: string
         },
         Update: {
-          countries?: (string)[], created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id?: string
+          countries?: (string)[], created_at?: string, created_by?: string | null, end_date?: string | null, id?: string, rents_car?: boolean, revision?: number, slug?: string, start_date?: string | null, status?: Database["public"]["Enums"]["trip_status"], summary?: string | null, time_zone?: string, title?: string, updated_at?: string, window_month?: number | null, window_year?: number | null, workspace_id?: string
         },
         Relationships: [
           {

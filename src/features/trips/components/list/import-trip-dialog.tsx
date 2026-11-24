@@ -30,7 +30,8 @@ const MAX_FILE_MEGABYTES = TRIP_DOCUMENT_LIMITS.maxBytes / (1024 * 1024);
 const SHOWN_ISSUES = 8;
 
 const COUNT_KEYS = [
-  "days", "undatedSections", "items", "places", "accommodations", "drivingPlans", "todos", "notes", "resources",
+  "days", "undatedSections", "items", "places", "accommodations", "drivingPlans", "carRentals", "todos", "notes",
+  "resources",
   "privateDetails",
 ] as const satisfies readonly (keyof TripDocumentSummary)[];
 

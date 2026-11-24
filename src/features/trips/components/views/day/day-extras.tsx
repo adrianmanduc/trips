@@ -121,8 +121,7 @@ export function DayWalks({ walks }: { walks: NonNullable<Section["details"]["wal
 
 /**
  * The day's forecast note, then one forecast link per weather place (up to
- * ten, in the planner's order), opening the weather app at that place, plus
- * the planner's own forecast link when there is one.
+ * ten, in the planner's order), opening the weather app at that place.
  */
 export function DayWeather({ places, weather }: { weather: Section["details"]["weather"], places: DayDetail["weatherPlaces"] }) {
   const t = useText("trips.trip.day");
@@ -136,7 +135,7 @@ export function DayWeather({ places, weather }: { weather: Section["details"]["w
           {weather.forecastText && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere">{weather.forecastText}</p>}
         </div>
       )}
-      {(places.length > 0 || weather?.link) && (
+      {places.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {places.map((place) => (
             <li key={place.id}>
@@ -155,11 +154,6 @@ export function DayWeather({ places, weather }: { weather: Section["details"]["w
               </a>
             </li>
           ))}
-          {weather?.link && (
-            <li>
-              <ExternalLink className="min-h-11 px-1 sm:min-h-9" href={weather.link}>{t("forecastLink")}</ExternalLink>
-            </li>
-          )}
         </ul>
       )}
     </div>
@@ -167,5 +161,5 @@ export function DayWeather({ places, weather }: { weather: Section["details"]["w
 }
 
 export function hasWeather(weather: Section["details"]["weather"], places: DayDetail["weatherPlaces"]): boolean {
-  return places.length > 0 || Boolean(weather?.forecastText || weather?.link);
+  return places.length > 0 || Boolean(weather?.forecastText);
 }

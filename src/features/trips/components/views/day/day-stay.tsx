@@ -1,16 +1,21 @@
 "use client";
 
-import { MapPinIcon } from "lucide-react";
+import {
+  CalendarCheckIcon, MapPinIcon, ParkingSquareIcon, SparklesIcon
+} from "lucide-react";
 
+import { Link } from "@/components/ui/link";
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
 import { useText } from "@/hooks/use-text";
 
 import { mapsLinkFor } from "../../../domain/maps-url";
 import { useTripContext } from "../../shell/trip-context";
+import { useTripPage } from "../../shell/use-trip-page";
 
-import { Chip, ExternalLink, Facts } from "./day-parts";
+import { Chip, ExternalLink } from "./day-parts";
 
 import type { DayDetail } from "../../../domain/day-detail";
+import type { LucideIcon } from "lucide-react";
 
 type Stay = NonNullable<DayDetail["stay"]>;
 
@@ -31,54 +36,105 @@ function privateField<K extends string>(stay: Stay, key: K): string | undefined 
   return typeof value === "string" && value ? value : undefined;
 }
 
+/** A practical note (parking, facilities): label above wrapping text, so long notes never crowd the grid. */
+function StayNote({ icon: Icon, label, value }: { icon: LucideIcon, label: string, value: string }) {
+  return (
+    <div className="flex gap-2.5 text-sm">
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div className="flex min-w-0 flex-col">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="leading-relaxed wrap-anywhere">{value}</span>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Where the night is spent: name, area and status, the check-in and
- * check-out windows, the address with a Maps link, the practical facts
- * (breakfast, kitchen, parking, facilities) and links.
+ * A hotel's details: name, status and area; the short facts (check-in,
+ * check-out, breakfast, kitchen) as a grid; longer notes (parking,
+ * facilities) and free cancellation on their own rows; then the address
+ * with Maps, the planner's note and links. On a day it also links to the
+ * hotel's full card on the Hotels page.
  */
-export function DayStay({ stay }: { stay: Stay }) {
+export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelLink?: boolean }) {
   const t = useText("trips.trip.day");
   const dates = useCalendarDates();
-  const { model } = useTripContext();
+  const { layout, model, tripId } = useTripContext();
+  const { href } = useTripPage(tripId, layout);
   const place = stay.placeId ? model.trip.places.find((candidate) => candidate.id === stay.placeId) : undefined;
   const status = privateField(stay, "status") as keyof typeof BOOKING_CHIP | undefined;
   const reservationUrl = privateField(stay, "reservationUrl");
   const freeCancellation = privateField(stay, "freeCancellationUntil");
   const note = privateField(stay, "note");
+  const parking = privateField(stay, "parking");
+  const facilities = privateField(stay, "facilities");
 
   const facts = [
     stay.checkInWindow && { label: t("stayFacts.checkIn"), value: stay.checkInWindow },
     stay.checkOutWindow && { label: t("stayFacts.checkOut"), value: stay.checkOutWindow },
-    ...(["breakfast", "kitchen", "parking", "facilities"] as const).map((key) => {
+    ...(["breakfast", "kitchen"] as const).map((key) => {
       const value = privateField(stay, key);
 
       return value ? { label: t(`stayFacts.${key}`), value } : null;
     }),
-    freeCancellation && { label: t("stayFacts.freeCancellation"), value: dates.date(freeCancellation) },
   ].filter((fact): fact is { label: string, value: string } => Boolean(fact));
+  const hasLinks = stay.links.length > 0 || Boolean(reservationUrl) || showHotelLink;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="text-lg font-semibold tracking-tight wrap-anywhere">{stay.name}</p>
-        {status && <Chip className={BOOKING_CHIP[status]}>{t(`bookingStatus.${status}`)}</Chip>}
-        {stay.area && <p className="basis-full text-sm text-muted-foreground">{stay.area}</p>}
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-lg font-semibold tracking-tight wrap-anywhere">{stay.name}</p>
+          {status && <Chip className={BOOKING_CHIP[status]}>{t(`bookingStatus.${status}`)}</Chip>}
+        </div>
+        {stay.area && <p className="text-sm text-muted-foreground">{stay.area}</p>}
       </div>
-      <Facts items={facts} />
+      {facts.length > 0 && (
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+          {facts.map(({ label, value }) => (
+            <div key={label} className="flex min-w-0 flex-col bg-card px-3 py-2">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-sm font-medium wrap-anywhere tabular-nums">{value}</dd>
+            </div>
+          ))}
+          {/* Fills the last cell so an odd count leaves no gap in the grid. */}
+          {facts.length % 2 === 1 && <div aria-hidden="true" className="bg-card" />}
+        </dl>
+      )}
+      {(parking || facilities || freeCancellation) && (
+        <div className="flex flex-col gap-3">
+          {parking && <StayNote icon={ParkingSquareIcon} label={t("stayFacts.parking")} value={parking} />}
+          {facilities && <StayNote icon={SparklesIcon} label={t("stayFacts.facilities")} value={facilities} />}
+          {freeCancellation && (
+            <StayNote icon={CalendarCheckIcon} label={t("stayFacts.freeCancellation")} value={dates.date(freeCancellation)} />
+          )}
+        </div>
+      )}
       {stay.address && (
         <div className="flex flex-col items-start gap-0.5 text-sm">
-          <span className="inline-flex items-start gap-2">
+          <span className="inline-flex items-start gap-2.5">
             <MapPinIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <span className="wrap-anywhere">{stay.address}</span>
           </span>
-          <ExternalLink className="ms-6" href={mapsLinkFor({ mapsUrl: place?.mapsUrl, query: stay.address })}>{t("openInMaps")}</ExternalLink>
+          <ExternalLink className="ms-6.5" href={mapsLinkFor({ mapsUrl: place?.mapsUrl, query: stay.address })}>{t("openInMaps")}</ExternalLink>
         </div>
       )}
       {note && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">{note}</p>}
-      {(stay.links.length > 0 || reservationUrl) && (
-        <div className="flex flex-wrap gap-x-4">
+      {hasLinks && (
+        <div className="flex flex-wrap gap-x-4 border-t border-border/70 pt-3">
           {stay.links.map((link) => <ExternalLink key={link.url} href={link.url}>{link.label || t("directions")}</ExternalLink>)}
           {reservationUrl && <ExternalLink href={reservationUrl}>{t("reservation")}</ExternalLink>}
+          {showHotelLink && (
+            <Link
+              className={`
+                inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline-offset-4 outline-none
+                hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0
+              `}
+              href={`${href("accommodations")}#hotel-${stay.id}`}
+            >
+              {t("allHotelDetails")}
+            </Link>
+          )}
         </div>
       )}
     </div>

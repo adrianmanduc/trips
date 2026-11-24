@@ -280,6 +280,53 @@ describe("trip service against the database", () => {
     expect(model.trip.todoCategories).toHaveLength(1);
     expect(model.trip.planningNotes).toHaveLength(1);
     expect(model.trip.sections[1].notes).toHaveLength(2);
+    // The rental without its status, notes or reservation link.
+    expect(model.trip).toMatchObject({ carRentals: [{ company: "Lakes Car Hire", vehicle: "Compact SUV or similar" }], rentsCar: true });
+    expect(model.trip.carRentals[0]).not.toHaveProperty("status");
+  });
+
+  it("adds, edits and removes a car rental through a change set", async () => {
+    const tripId = await importRichTrip();
+    const rentalId = globalThis.crypto.randomUUID();
+
+    await service.applyChanges(member, tripId, {
+      changes: [
+        { entity: "trip", fields: { rentsCar: false }, op: "update" },
+        {
+          entity: "carRental",
+          fields: {
+            company: "Hill Cars", dropOffDate: "2030-03-03", dropOffTime: "09:00", pickUpDate: "2030-03-02", sortOrder: 1,
+          },
+          id: rentalId,
+          op: "create",
+        },
+      ],
+      expectedRevision: null,
+    });
+    await service.applyChanges(member, tripId, {
+      changes: [{ entity: "carRental", fields: { vehicle: "Small hatchback" }, id: rentalId, op: "update" }],
+      expectedRevision: null,
+    });
+
+    const edited = await exportOf(tripId);
+
+    expect(edited.rentsCar).toBe(false);
+    expect(edited.carRentals[1]).toMatchObject({
+      company: "Hill Cars", dropOff: { date: "2030-03-03", time: "09:00" }, id: rentalId, vehicle: "Small hatchback",
+    });
+
+    // Dropped off before it is picked up: the service refuses it.
+    await expect(service.applyChanges(member, tripId, {
+      changes: [{ entity: "carRental", fields: { dropOffDate: "2030-03-01" }, id: rentalId, op: "update" }],
+      expectedRevision: null,
+    })).rejects.toMatchObject({ details: { code: "invalid_trip" }, kind: "invalid" });
+
+    await service.applyChanges(member, tripId, {
+      changes: [{ entity: "carRental", id: rentalId, op: "delete" }],
+      expectedRevision: null,
+    });
+
+    expect((await exportOf(tripId)).carRentals).toHaveLength(1);
   });
 
   it("refuses a change set the database would refuse, before writing", async () => {

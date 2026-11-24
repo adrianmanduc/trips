@@ -1,5 +1,6 @@
 -- Trip functions: tenancy, snapshots, create, change sets, to-do status, the
--- Highlights read path, day weather places, delete and unlock throttling.
+-- Highlights read path, day weather places, car rentals, delete and unlock
+-- throttling.
 --
 -- Workspace A holds trip A (dated, with public and private content) and trip
 -- B. Workspace B holds trip X. Nothing of trip B may be reachable through
@@ -8,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(69);
+select plan(80);
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'owner@example.test');
 
@@ -562,6 +563,113 @@ select throws_ok(
   $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000', null,
     '[{"op": "delete", "table": "trip_section_weather_places", "row": {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "c5000000-0000-4000-8000-000000000111"}}]'::jsonb, null)$sql$,
   'TR404', null, 'unlinking a weather place that is not linked fails'
+);
+
+
+-- ---------------------------------------------------------------------------
+-- Car rentals (trip R in workspace A: one place, one rental with private
+-- fields and a private detail, one item with a Google place id)
+-- ---------------------------------------------------------------------------
+
+select is(
+  public.trip_create_from_snapshot(
+    '0a000000-0000-4000-8000-000000000000',
+    $json${
+      "trip": {"id": "c6000000-0000-4000-8000-000000000000", "slug": "rental", "title": "Rental",
+               "start_date": "2027-03-01", "end_date": "2027-03-03", "rents_car": true},
+      "places": [{"id": "c6000000-0000-4000-8000-000000000001", "name": "Airport", "kind": "airport"}],
+      "car_rentals": [{"id": "c6000000-0000-4000-8000-000000000014", "company": "Lakes Car Hire",
+                       "vehicle": "Compact SUV or similar",
+                       "pick_up_date": "2027-03-01", "pick_up_time": "13:50",
+                       "pick_up_place_id": "c6000000-0000-4000-8000-000000000001",
+                       "drop_off_date": "2027-03-03", "drop_off_time": "10:00", "drop_off_location": "Depot",
+                       "status": "booked", "notes": "SENTINEL-CAR-NOTE",
+                       "links": [{"url": "https://maps.example.test/depot"}],
+                       "reservation_url": "https://booking.example.test/SENTINEL-CAR-RESERVATION"}],
+      "sections": [{"id": "c6000000-0000-4000-8000-000000000005", "date": "2027-03-01", "title": "Pick-up", "sort_order": 1}],
+      "items": [{"id": "c6000000-0000-4000-8000-000000000006", "section_id": "c6000000-0000-4000-8000-000000000005",
+                 "type": "activity", "title": "Cave", "sort_order": 1, "google_place_id": "ChIJ-example-cave"}],
+      "private_details": [{"id": "c6000000-0000-4000-8000-000000000012", "category": "booking_reference",
+                           "fields": {"reference": "SENTINEL-CAR-REF"},
+                           "car_rental_id": "c6000000-0000-4000-8000-000000000014"}]
+    }$json$::jsonb,
+    'e0000000-0000-4000-8000-000000000004', 'import', null
+  ),
+  'c6000000-0000-4000-8000-000000000000'::uuid,
+  'a trip is created from a snapshot with a car rental and a private detail on it'
+);
+
+select ok(
+  (public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000') -> 'trip' -> 'rents_car')
+    = 'true'::jsonb,
+  'the snapshot keeps that the trip rents a car'
+);
+
+select ok(
+  (public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000') -> 'car_rentals' -> 0)
+    @> $json${"id": "c6000000-0000-4000-8000-000000000014", "company": "Lakes Car Hire", "vehicle": "Compact SUV or similar",
+              "pick_up_date": "2027-03-01", "pick_up_time": "13:50:00",
+              "pick_up_place_id": "c6000000-0000-4000-8000-000000000001",
+              "drop_off_date": "2027-03-03", "drop_off_time": "10:00:00", "drop_off_location": "Depot",
+              "status": "booked", "notes": "SENTINEL-CAR-NOTE", "sort_order": 0, "version": 1,
+              "reservation_url": "https://booking.example.test/SENTINEL-CAR-RESERVATION"}$json$::jsonb,
+  'the snapshot returns the rental as it was created, private fields included'
+);
+
+select is(
+  public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000')
+    -> 'private_details' -> 0 ->> 'car_rental_id',
+  'c6000000-0000-4000-8000-000000000014',
+  'a private detail keeps its car rental target'
+);
+
+select ok(
+  (public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000') -> 'trip' -> 'rents_car')
+    = 'true'::jsonb,
+  'Highlights shows that the trip rents a car'
+);
+
+select ok(
+  (public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000') -> 'car_rentals' -> 0)
+    @> $json${"id": "c6000000-0000-4000-8000-000000000014", "company": "Lakes Car Hire", "vehicle": "Compact SUV or similar",
+              "pick_up_date": "2027-03-01", "pick_up_place_id": "c6000000-0000-4000-8000-000000000001",
+              "drop_off_date": "2027-03-03", "drop_off_location": "Depot",
+              "links": [{"url": "https://maps.example.test/depot"}]}$json$::jsonb,
+  'Highlights shows the rental''s shareable columns'
+);
+
+select ok(
+  not ((public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000') -> 'car_rentals' -> 0)
+    ?| array['reservation_url', 'notes', 'status']),
+  'Highlights never shows a rental''s reservation link, notes or status'
+);
+
+select ok(
+  public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000')::text !~ 'SENTINEL',
+  'no private rental value appears anywhere in the Highlights snapshot'
+);
+
+select is(
+  public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000')
+    -> 'items' -> 0 ->> 'google_place_id',
+  'ChIJ-example-cave',
+  'Highlights shows an item''s Google place id'
+);
+
+select lives_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c6000000-0000-4000-8000-000000000000', null,
+    '[{"op": "update", "table": "trip_car_rentals", "expectedVersion": 1,
+       "row": {"id": "c6000000-0000-4000-8000-000000000014", "vehicle": "Small hatchback"}},
+      {"op": "update", "table": "trips", "row": {"rents_car": false}}]'::jsonb, null)$sql$,
+  'a change set edits a rental and the trip''s rents_car'
+);
+
+select is(
+  (select format('%s v%s, rents_car %s', r.vehicle, r.version, t.rents_car)
+   from public.trip_car_rentals r join public.trips t on t.id = r.trip_id
+   where r.id = 'c6000000-0000-4000-8000-000000000014'),
+  'Small hatchback v2, rents_car f',
+  'the edited rental has a new version and the trip no longer rents a car'
 );
 
 

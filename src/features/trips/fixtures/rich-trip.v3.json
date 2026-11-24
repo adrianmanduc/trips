@@ -1,0 +1,339 @@
+{
+  "accommodations": [
+    {
+      "address": "1 Lakeside Road, Lake Town",
+      "area": "Lake Town",
+      "checkIn": "2030-03-01",
+      "checkInWindow": "14:00–18:00",
+      "checkOut": "2030-03-04",
+      "id": "10000000-0000-4000-8000-000000000050",
+      "links": [
+        {
+          "label": "Directions",
+          "url": "https://maps.example.test/lodge"
+        }
+      ],
+      "name": "Lakeside Lodge",
+      "placeId": "10000000-0000-4000-8000-000000000045",
+      "reservationUrl": "https://booking.example.test/SENTINEL-RESERVATION",
+      "status": "booked_paid"
+    }
+  ],
+  "countries": [
+    "NZ",
+    "AU"
+  ],
+  "drivingPlans": [
+    {
+      "destination": {
+        "placeId": "10000000-0000-4000-8000-000000000045",
+        "text": "Lake Town"
+      },
+      "estimatedTravel": "3–4h",
+      "id": "10000000-0000-4000-8000-000000000060",
+      "origin": {
+        "text": "Airport"
+      },
+      "stops": [
+        {
+          "id": "10000000-0000-4000-8000-000000000061",
+          "label": "Cliff lookout",
+          "parkingTip": "Small car park, arrive early",
+          "placeId": "10000000-0000-4000-8000-000000000043"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000062",
+          "label": "Fruit stand",
+          "optional": true
+        }
+      ],
+      "title": "Airport to Lake Town"
+    }
+  ],
+  "id": "10000000-0000-4000-8000-000000000000",
+  "places": [
+    {
+      "id": "10000000-0000-4000-8000-000000000040",
+      "kind": "cafe",
+      "locality": "Lake Town",
+      "mealTypes": [
+        "lunch"
+      ],
+      "name": "Blue Door Cafe"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000041",
+      "kind": "restaurant",
+      "locality": "Lake Town",
+      "mealTypes": [
+        "lunch",
+        "dinner"
+      ],
+      "name": "Harbour Kitchen"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000042",
+      "kind": "cafe",
+      "locality": "Lake Town",
+      "name": "Corner Bakery"
+    },
+    {
+      "coordinateSource": "maps_url",
+      "coordinates": {
+        "lat": -44.6,
+        "lng": 168.1
+      },
+      "id": "10000000-0000-4000-8000-000000000043",
+      "kind": "attraction",
+      "name": "Cliff Lookout"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000044",
+      "kind": "parking",
+      "name": "Lakefront car park"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000045",
+      "kind": "weather",
+      "name": "Lake Town"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000046",
+      "kind": "weather",
+      "name": "Hill Town"
+    }
+  ],
+  "planningNotes": [
+    {
+      "id": "10000000-0000-4000-8000-000000000033",
+      "kind": "preference",
+      "text": "Relaxed pace, short walks only",
+      "visibility": "shareable"
+    }
+  ],
+  "resources": [
+    {
+      "id": "10000000-0000-4000-8000-000000000090",
+      "kind": "google_drive",
+      "title": "Trip folder",
+      "url": "https://drive.google.com/drive/folders/SENTINEL-DRIVE"
+    }
+  ],
+  "schemaVersion": 3,
+  "sections": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "items": [
+        {
+          "id": "10000000-0000-4000-8000-000000000012",
+          "title": "Glow-worm walk",
+          "type": "activity"
+        }
+      ],
+      "title": "Ideas"
+    },
+    {
+      "accommodationId": "10000000-0000-4000-8000-000000000050",
+      "bookingNote": "SENTINEL-BOOKING-NOTE",
+      "bookings": [
+        {
+          "detail": "SENTINEL-BOOKING-DETAIL",
+          "id": "10000000-0000-4000-8000-000000000020",
+          "name": "Boat cruise",
+          "status": "booked_paid"
+        }
+      ],
+      "date": "2030-03-01",
+      "details": {
+        "optionalIdeas": [
+          "Sunset at the jetty"
+        ],
+        "planB": {
+          "text": "Visit the museum instead",
+          "trigger": "If it rains"
+        },
+        "walks": [
+          {
+            "distance": "2 km",
+            "duration": "40 min",
+            "grade": "Easy",
+            "name": "Lakeshore loop"
+          }
+        ],
+        "weather": {
+          "forecastText": "Sunny, 22°C"
+        }
+      },
+      "drivingPlanId": "10000000-0000-4000-8000-000000000060",
+      "id": "10000000-0000-4000-8000-000000000002",
+      "items": [
+        {
+          "end": {
+            "date": "2030-03-01",
+            "time": "13:20",
+            "timeZone": "Pacific/Auckland"
+          },
+          "id": "10000000-0000-4000-8000-000000000010",
+          "priority": "booked",
+          "start": {
+            "date": "2030-02-28",
+            "time": "21:05",
+            "timeZone": "Australia/Sydney"
+          },
+          "state": "confirmed",
+          "title": "Flight to the coast",
+          "type": "flight"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000011",
+          "placeIds": [
+            "10000000-0000-4000-8000-000000000040",
+            "10000000-0000-4000-8000-000000000041",
+            "10000000-0000-4000-8000-000000000042"
+          ],
+          "timeLabel": "~12:30",
+          "title": "Lunch",
+          "type": "meal"
+        },
+        {
+          "drivingPlanId": "10000000-0000-4000-8000-000000000060",
+          "id": "10000000-0000-4000-8000-000000000013",
+          "timeLabel": "Afternoon",
+          "title": "Drive to Lake Town",
+          "type": "drive"
+        }
+      ],
+      "notes": [
+        {
+          "id": "10000000-0000-4000-8000-000000000030",
+          "kind": "tip",
+          "text": "Fuel up before the pass",
+          "visibility": "shareable"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000031",
+          "itemId": "10000000-0000-4000-8000-000000000011",
+          "text": "Blue Door closes at 15:00",
+          "visibility": "shareable"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000032",
+          "text": "SENTINEL-PRIVATE-NOTE"
+        }
+      ],
+      "overnight": {
+        "kind": "place",
+        "label": "Lake Town"
+      },
+      "pace": "busy",
+      "parkingPlaceId": "10000000-0000-4000-8000-000000000044",
+      "start": "07:30",
+      "title": "Arrival and drive",
+      "travel": "3–4h",
+      "weatherPlaceIds": [
+        "10000000-0000-4000-8000-000000000045",
+        "10000000-0000-4000-8000-000000000046"
+      ]
+    },
+    {
+      "accommodationId": "10000000-0000-4000-8000-000000000050",
+      "date": "2030-03-02",
+      "id": "10000000-0000-4000-8000-000000000003",
+      "pace": "relaxed",
+      "title": "Lake day"
+    },
+    {
+      "accommodationId": "10000000-0000-4000-8000-000000000050",
+      "date": "2030-03-03",
+      "id": "10000000-0000-4000-8000-000000000004",
+      "title": "Hills"
+    }
+  ],
+  "sensitive": [
+    {
+      "category": "price",
+      "fields": {
+        "amount": 640,
+        "currency": "EUR",
+        "label": "SENTINEL-PRICE"
+      },
+      "id": "10000000-0000-4000-8000-0000000000a0",
+      "target": {
+        "id": "10000000-0000-4000-8000-000000000050",
+        "type": "accommodation"
+      }
+    },
+    {
+      "category": "booking_reference",
+      "fields": {
+        "reference": "SENTINEL-REF-123"
+      },
+      "id": "10000000-0000-4000-8000-0000000000a1",
+      "target": {
+        "id": "10000000-0000-4000-8000-000000000020",
+        "type": "bookingItem"
+      }
+    },
+    {
+      "category": "personal",
+      "fields": {
+        "label": "Passport",
+        "value": "SENTINEL-PASSPORT"
+      },
+      "id": "10000000-0000-4000-8000-0000000000a2"
+    },
+    {
+      "category": "private_note",
+      "fields": {
+        "text": "SENTINEL-TRIP-NOTE"
+      },
+      "id": "10000000-0000-4000-8000-0000000000a3",
+      "target": {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "type": "section"
+      }
+    }
+  ],
+  "slug": "coast-and-lakes",
+  "status": "planned",
+  "summary": "A relaxed self-drive along the coast and the lakes.",
+  "timeZone": "Pacific/Auckland",
+  "title": "Coast and Lakes",
+  "todoCategories": [
+    {
+      "id": "10000000-0000-4000-8000-000000000070",
+      "subtitle": "Before leaving home",
+      "title": "Documents",
+      "urgent": true
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000071",
+      "title": "Bookings"
+    }
+  ],
+  "todos": [
+    {
+      "categoryId": "10000000-0000-4000-8000-000000000070",
+      "dueDate": "2030-02-01",
+      "id": "10000000-0000-4000-8000-000000000080",
+      "title": "Apply for the visa",
+      "visibility": "shareable"
+    },
+    {
+      "categoryId": "10000000-0000-4000-8000-000000000071",
+      "id": "10000000-0000-4000-8000-000000000081",
+      "sectionId": "10000000-0000-4000-8000-000000000002",
+      "title": "Confirm the boat time"
+    },
+    {
+      "completedAt": "2030-01-10T09:00:00Z",
+      "id": "10000000-0000-4000-8000-000000000082",
+      "status": "done",
+      "title": "Book the flights"
+    }
+  ],
+  "travelWindow": {
+    "endDate": "2030-03-03",
+    "startDate": "2030-03-01"
+  }
+}

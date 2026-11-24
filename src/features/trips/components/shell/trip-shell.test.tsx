@@ -75,6 +75,24 @@ describe("TripShell", () => {
     expect(screen.getByText("Page body")).not.toBeNull();
   });
 
+  it("lists the Driving guide only for a trip with a rental car", () => {
+    renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>);
+    expect(within(screen.getByRole("navigation", { name: "Trip" })).getByRole("link", { name: "Driving" })).not.toBeNull();
+    cleanup();
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(tripQueries.detail(tripId).queryKey, { ...model, trip: { ...trip, rentsCar: false } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="en" messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }} timeZone="UTC">
+          <TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(within(screen.getByRole("navigation", { name: "Trip" })).queryByRole("link", { name: "Driving" })).toBeNull();
+  });
+
   it("links back to the list of trips", () => {
     renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>);
 

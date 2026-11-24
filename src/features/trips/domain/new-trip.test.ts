@@ -4,7 +4,7 @@ import { toCreateTripRequest, validateNewTrip } from "./new-trip";
 
 describe("new trip rules", () => {
   const values = {
-    countries: ["NZ", "AU"], endDate: "2030-03-03", name: "Coast", startDate: "2030-03-01", timeZone: "UTC",
+    countries: ["NZ", "AU"], endDate: "2030-03-03", name: "Coast", rentsCar: false, startDate: "2030-03-01", timeZone: "UTC",
   };
 
   it("accepts a dated trip and builds its request", () => {
@@ -12,6 +12,7 @@ describe("new trip rules", () => {
     expect(toCreateTripRequest(values, "key")).toEqual({
       countries: ["NZ", "AU"],
       operationKey: "key",
+      rentsCar: false,
       timeZone: "UTC",
       title: "Coast",
       travelWindow: { endDate: "2030-03-03", startDate: "2030-03-01" },
@@ -23,6 +24,10 @@ describe("new trip rules", () => {
 
     expect(validateNewTrip(undated)).toEqual({});
     expect(toCreateTripRequest(undated, "key")).not.toHaveProperty("travelWindow");
+  });
+
+  it("sends whether the travellers rent a car", () => {
+    expect(toCreateTripRequest({ ...values, rentsCar: true }, "key")).toMatchObject({ rentsCar: true });
   });
 
   it.each([

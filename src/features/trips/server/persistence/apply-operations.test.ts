@@ -53,3 +53,31 @@ describe("applyOperations: day weather places", () => {
     expect(withoutDay.section_weather_places).toEqual([]);
   });
 });
+
+describe("applyOperations: car rentals", () => {
+  it("clears a rental's place when the place is deleted", () => {
+    const result = applyOperations(snapshot, [{ id: ids.lakeTown, op: "delete", table: "trip_places" }]);
+
+    expect(result.car_rentals[0]).toMatchObject({ drop_off_place_id: null, id: ids.carRental });
+  });
+
+  it("deletes a rental's private details with it", () => {
+    const result = applyOperations(snapshot, [{ id: ids.carRental, op: "delete", table: "trip_car_rentals" }]);
+
+    expect(result.car_rentals).toEqual([]);
+    expect(result.private_details.map((detail) => detail.id)).not.toContain(ids.carReference);
+  });
+
+  it("inserts a rental with the table's defaults", () => {
+    const rentalId = "10000000-0000-4000-8000-0000000000c0";
+    const result = applyOperations(snapshot, [{
+      op: "insert",
+      row: { company: "Hill Cars", drop_off_date: "2030-03-03", id: rentalId, pick_up_date: "2030-03-02" },
+      table: "trip_car_rentals",
+    }]);
+
+    expect(result.car_rentals.find((rental) => rental.id === rentalId)).toMatchObject({
+      links: [], reservation_url: null, sort_order: 0, status: null,
+    });
+  });
+});

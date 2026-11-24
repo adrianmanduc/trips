@@ -259,6 +259,7 @@ export function createTripService({
       const parsed = tripDocumentSchema.safeParse({
         countries: input.countries,
         id: newId(),
+        rentsCar: input.rentsCar,
         schemaVersion: TRIP_SCHEMA_VERSION,
         sections: [],
         slug: slugify(input.title),

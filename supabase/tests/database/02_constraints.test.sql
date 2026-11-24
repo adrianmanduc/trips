@@ -4,12 +4,12 @@
 -- one record of every kind. Ids end in the same two digits per kind:
 -- 01 place, 02 accommodation, 03 driving plan, 04 stop, 05 section, 06 item,
 -- 07 booking item, 08 to-do category, 09 to-do, 10 note, 11 resource,
--- 12 private detail, 13 share link.
+-- 12 private detail, 13 share link, 14 car rental.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(58);
 
 insert into public.workspaces (id, name) values ('0a000000-0000-4000-8000-000000000000', 'Workspace');
 
@@ -36,6 +36,12 @@ insert into public.trip_driving_stops (id, trip_id, plan_id, sort_order, label) 
    'a0000000-0000-4000-8000-000000000003', 1, 'Lookout'),
   ('b0000000-0000-4000-8000-000000000004', 'b0000000-0000-4000-8000-000000000000',
    'b0000000-0000-4000-8000-000000000003', 1, 'Pass');
+
+insert into public.trip_car_rentals (id, trip_id, company, pick_up_date, pick_up_place_id, drop_off_date) values
+  ('a0000000-0000-4000-8000-000000000014', 'a0000000-0000-4000-8000-000000000000', 'Lakes Car Hire',
+   '2027-01-24', 'a0000000-0000-4000-8000-000000000001', '2027-01-30'),
+  ('b0000000-0000-4000-8000-000000000014', 'b0000000-0000-4000-8000-000000000000', 'City Cars',
+   '2027-05-01', 'b0000000-0000-4000-8000-000000000001', '2027-05-03');
 
 insert into public.trip_sections (id, trip_id, date, title, sort_order) values
   ('a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000000', '2027-01-24', 'Arrival', 1),
@@ -80,7 +86,7 @@ insert into public.trip_share_links (id, trip_id, name, access_level, enabled, p
 
 
 -- ---------------------------------------------------------------------------
--- A record of trip A can never reference a record of trip B (26 links)
+-- A record of trip A can never reference a record of trip B (29 links)
 -- ---------------------------------------------------------------------------
 
 select throws_ok($$update public.trip_accommodations set place_id = 'b0000000-0000-4000-8000-000000000001'
@@ -140,6 +146,12 @@ select throws_ok($$update public.trip_private_details set place_id = 'b0000000-0
   where id = 'a0000000-0000-4000-8000-000000000012'$$, '23503', null, 'private detail place stays in its trip');
 select throws_ok($$update public.trip_private_details set driving_plan_id = 'b0000000-0000-4000-8000-000000000003'
   where id = 'a0000000-0000-4000-8000-000000000012'$$, '23503', null, 'private detail drive stays in its trip');
+select throws_ok($$update public.trip_private_details set car_rental_id = 'b0000000-0000-4000-8000-000000000014'
+  where id = 'a0000000-0000-4000-8000-000000000012'$$, '23503', null, 'private detail car rental stays in its trip');
+select throws_ok($$update public.trip_car_rentals set pick_up_place_id = 'b0000000-0000-4000-8000-000000000001'
+  where id = 'a0000000-0000-4000-8000-000000000014'$$, '23503', null, 'rental pick-up place stays in its trip');
+select throws_ok($$update public.trip_car_rentals set drop_off_place_id = 'b0000000-0000-4000-8000-000000000001'
+  where id = 'a0000000-0000-4000-8000-000000000014'$$, '23503', null, 'rental drop-off place stays in its trip');
 
 
 -- ---------------------------------------------------------------------------
@@ -165,6 +177,18 @@ select throws_ok($$update public.trip_todos set status = 'done' where id = 'a000
 select throws_ok($$update public.trip_private_details set section_id = 'a0000000-0000-4000-8000-000000000005',
   place_id = 'a0000000-0000-4000-8000-000000000001' where id = 'a0000000-0000-4000-8000-000000000012'$$,
   '23514', null, 'a private detail has at most one target');
+select throws_ok($$update public.trip_private_details set car_rental_id = 'a0000000-0000-4000-8000-000000000014',
+  place_id = 'a0000000-0000-4000-8000-000000000001' where id = 'a0000000-0000-4000-8000-000000000012'$$,
+  '23514', null, 'a private detail on a car rental has no other target');
+select throws_ok($$update public.trip_car_rentals set drop_off_date = '2027-01-23'
+  where id = 'a0000000-0000-4000-8000-000000000014'$$,
+  '23514', null, 'a rental is dropped off on or after its pick-up date');
+select throws_ok($$update public.trip_car_rentals set drop_off_date = '2027-01-24', pick_up_time = '13:50', drop_off_time = '13:50'
+  where id = 'a0000000-0000-4000-8000-000000000014'$$,
+  '23514', null, 'a same-day rental is dropped off after its pick-up time');
+select throws_ok($$update public.itinerary_items set google_place_id = repeat('x', 301)
+  where id = 'a0000000-0000-4000-8000-000000000006'$$,
+  '23514', null, 'an item Google place id is at most 300 characters');
 select throws_ok($$insert into public.trip_share_links (trip_id, name, access_level, enabled) values
   ('a0000000-0000-4000-8000-000000000000', 'No password', 'highlights', true)$$,
   '23514', null, 'an enabled share link needs a password');
@@ -212,6 +236,7 @@ select is(
       + (select count(*) from public.trip_accommodations where trip_id = 'a0000000-0000-4000-8000-000000000000')
       + (select count(*) from public.trip_driving_plans where trip_id = 'a0000000-0000-4000-8000-000000000000')
       + (select count(*) from public.trip_driving_stops where trip_id = 'a0000000-0000-4000-8000-000000000000')
+      + (select count(*) from public.trip_car_rentals where trip_id = 'a0000000-0000-4000-8000-000000000000')
       + (select count(*) from public.trip_booking_items where trip_id = 'a0000000-0000-4000-8000-000000000000')
       + (select count(*) from public.trip_todo_categories where trip_id = 'a0000000-0000-4000-8000-000000000000')
       + (select count(*) from public.trip_todos where trip_id = 'a0000000-0000-4000-8000-000000000000')
@@ -257,6 +282,26 @@ select throws_ok(
   '23514', null, 'a country is listed once'
 );
 
+-- Car rentals: deleting a place clears only the reference; deleting a rental
+-- deletes its private details.
+insert into public.trip_private_details (id, trip_id, category, fields, car_rental_id) values
+  ('b0000000-0000-4000-8000-000000000012', 'b0000000-0000-4000-8000-000000000000', 'booking_reference',
+   '{"reference": "X"}', 'b0000000-0000-4000-8000-000000000014');
+delete from public.trip_places where id = 'b0000000-0000-4000-8000-000000000001';
+
+select is(
+  (select pick_up_place_id from public.trip_car_rentals where id = 'b0000000-0000-4000-8000-000000000014'),
+  null,
+  'deleting a place keeps the rental and clears its place'
+);
+
+delete from public.trip_car_rentals where id = 'b0000000-0000-4000-8000-000000000014';
+
+select is(
+  (select count(*)::integer from public.trip_private_details where id = 'b0000000-0000-4000-8000-000000000012'),
+  0,
+  'deleting a rental deletes its private details'
+);
 select * from finish();
 
 rollback;

@@ -32,7 +32,7 @@ describe("parseTripDocument", () => {
       expect(result.document.sections[0].details).toEqual({});
       expect(result.document.todos[1].visibility).toBe("private");
       expect(summarizeTripDocument(result.document)).toMatchObject({
-        accommodations: 1, days: 3, items: 4, notes: 4, places: 7, privateDetails: 4, todos: 3, undatedSections: 1,
+        accommodations: 1, carRentals: 1, days: 3, items: 4, notes: 4, places: 7, privateDetails: 5, todos: 3, undatedSections: 1,
       });
     }
   });
@@ -98,6 +98,20 @@ describe("parseTripDocument", () => {
       d.sections[1].items[0].end = { date: "2030-02-28", time: "20:00", timeZone: "Australia/Sydney" };
     }, "end_before_start", "sections[1].items[0].end"],
     ["a check-out before check-in", (d: TripDocument) => { d.accommodations[0].checkOut = "2030-03-01"; }, "end_before_start", "accommodations[0].checkOut"],
+    ["a rental pick-up place that is not a place", (d: TripDocument) => {
+      d.carRentals[0].pickUp.placeId = ids.lodge;
+    }, "unknown_reference", "carRentals[0].pickUp.placeId"],
+    ["a rental drop-off at a missing place", (d: TripDocument) => {
+      d.carRentals[0].dropOff.placeId = "10000000-0000-4000-8000-0000000000fe";
+    }, "unknown_reference", "carRentals[0].dropOff.placeId"],
+    ["an impossible rental date", (d: TripDocument) => { d.carRentals[0].dropOff.date = "2030-02-30"; }, "invalid_date", "carRentals[0].dropOff.date"],
+    ["a rental dropped off before pick-up", (d: TripDocument) => { d.carRentals[0].dropOff.date = "2030-02-28"; }, "end_before_start", "carRentals[0].dropOff.date"],
+    ["a same-day rental dropped off before its pick-up time", (d: TripDocument) => {
+      d.carRentals[0].dropOff = { date: "2030-03-01", time: "13:50" };
+    }, "end_before_start", "carRentals[0].dropOff.time"],
+    ["a private detail on a missing car rental", (d: TripDocument) => {
+      d.sensitive[4] = { ...d.sensitive[4], target: { id: ids.lodge, type: "carRental" } };
+    }, "unknown_reference", "sensitive[4].target.id"],
     ["an unknown currency", (d: TripDocument) => {
       d.sensitive[0] = { ...d.sensitive[0], fields: { amount: 1, currency: "ZZZ" } } as never;
     }, "invalid_currency", "sensitive[0].fields.currency"],
@@ -116,11 +130,18 @@ describe("parseTripDocument", () => {
     expect(issuesOf(richTripDocument)).toEqual([]);
   });
 
+  it("accepts a same-day rental dropped off after its pick-up time", () => {
+    expect(issuesOf(variant((document) => {
+      document.carRentals[0].dropOff = { date: "2030-03-01", time: "18:00" };
+    }))).toEqual([]);
+  });
+
   it("never echoes submitted values in issues", () => {
     const issues = issuesOf(variant((document) => {
       document.sections[1].date = "SENTINEL-DATE";
       document.sensitive[0] = { ...document.sensitive[0], fields: { amount: "SENTINEL-AMOUNT" } } as never;
       document.places[0].id = "SENTINEL-ID";
+      document.carRentals[0].pickUp.date = "SENTINEL-CAR-DATE";
     }));
 
     expect(issues.length).toBeGreaterThan(0);

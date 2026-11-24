@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(20);
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'owner@example.test');
 insert into public.workspaces (id, name) values ('0a000000-0000-4000-8000-000000000000', 'Workspace A');
@@ -59,6 +59,11 @@ select ok(
 );
 
 select ok(
+  has_table_privilege('service_role', 'public.trip_car_rentals', 'select, insert, update, delete'),
+  'the service role can use car rentals'
+);
+
+select ok(
   has_function_privilege('service_role', 'public.trip_apply_changes(uuid, uuid, bigint, jsonb, uuid)', 'execute'),
   'the service role can execute trip functions'
 );
@@ -68,6 +73,7 @@ set local role anon;
 
 select throws_ok('select * from public.trips', '42501', null, 'anon cannot read trips');
 select throws_ok('select * from public.workspace_members', '42501', null, 'anon cannot read memberships');
+select throws_ok('select * from public.trip_car_rentals', '42501', null, 'anon cannot read car rentals');
 
 reset role;
 
@@ -84,6 +90,12 @@ select throws_ok('select * from public.trips', '42501', null, 'a member session 
 select throws_ok(
   $$insert into public.trips (workspace_id, slug, title) values ('0a000000-0000-4000-8000-000000000000', 'x', 'X')$$,
   '42501', null, 'a member session cannot write trips directly'
+);
+select throws_ok('select * from public.trip_car_rentals', '42501', null, 'a member session cannot read car rentals directly');
+select throws_ok(
+  $$insert into public.trip_car_rentals (trip_id, company, pick_up_date, drop_off_date)
+    values ('a0000000-0000-4000-8000-000000000000', 'X', '2030-03-01', '2030-03-02')$$,
+  '42501', null, 'a member session cannot write car rentals directly'
 );
 select throws_ok(
   $$select public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000')$$,

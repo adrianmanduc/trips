@@ -12,7 +12,9 @@ export type NewTripValues = {
   /** Both empty, or both set: dates are optional when creating a trip. */
   startDate: string,
   endDate: string,
-  timeZone: string
+  timeZone: string,
+  /** The travellers rent a car on this trip. */
+  rentsCar: boolean
 };
 
 export type NewTripErrorKey = "nameRequired" | "startRequired" | "endRequired" | "endBeforeStart" | "tooLong";
@@ -46,7 +48,11 @@ export function validateNewTrip(values: NewTripValues): Errors {
 
 export function toCreateTripRequest(values: NewTripValues, operationKey: string): CreateTripRequest {
   const base = {
-    countries: values.countries as CreateTripRequest["countries"], operationKey, timeZone: values.timeZone, title: values.name.trim(),
+    countries: values.countries as CreateTripRequest["countries"],
+    operationKey,
+    rentsCar: values.rentsCar,
+    timeZone: values.timeZone,
+    title: values.name.trim(),
   };
 
   return values.startDate && values.endDate

@@ -22,8 +22,9 @@ const GUIDES: readonly GuideSpec[] = [
 /**
  * The guide pages this viewer can open. Resources exist only in the complete
  * trip (members and Full trip links); the shareable view has none, so the
- * entry is absent rather than empty.
+ * entry is absent rather than empty. The Driving guide exists only for a trip
+ * that uses a rental car (`rentsCar`).
  */
 export function guidesFor(trip: TripView): readonly GuideSpec[] {
-  return "resources" in trip ? GUIDES : GUIDES.filter((guide) => guide.key !== "resources");
+  return GUIDES.filter((guide) => (guide.key !== "resources" || "resources" in trip) && (guide.key !== "driving" || trip.rentsCar));
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  BedDoubleIcon, CarFrontIcon, InfoIcon, MapPinIcon, PlaneIcon, StickyNoteIcon, TicketIcon, UtensilsIcon
+  BedDoubleIcon, CarFrontIcon, InfoIcon, KeyRoundIcon, MapPinIcon, PlaneIcon, StickyNoteIcon, TicketIcon, UtensilsIcon
 } from "lucide-react";
 
 import { useText } from "@/hooks/use-text";
@@ -11,7 +11,7 @@ import { mapsLinkFor } from "../../../domain/maps-url";
 
 import { Chip, ExternalLink } from "./day-parts";
 
-import type { DayTimelineEntry } from "../../../domain/day-detail";
+import type { CarEvent, DayTimelineEntry, DayTimelineRow } from "../../../domain/day-detail";
 import type { TripItem } from "../../../schema/trip-document";
 import type { LucideIcon } from "lucide-react";
 
@@ -95,9 +95,13 @@ function TimelineEntry({ entry }: { entry: DayTimelineEntry }) {
           {note.text}
         </p>
       ))}
-      {(item.location || item.links.length > 0) && (
+      {(item.location || item.googlePlaceId || item.links.length > 0) && (
         <div className="mt-1 flex flex-wrap gap-x-4">
-          {item.location && <ExternalLink href={mapsLinkFor({ query: item.location })}>{t("seeLocation")}</ExternalLink>}
+          {(item.location || item.googlePlaceId) && (
+            <ExternalLink href={mapsLinkFor({ googlePlaceId: item.googlePlaceId, query: item.location ?? item.title })}>
+              {t("seeLocation")}
+            </ExternalLink>
+          )}
           {item.links.map((link) => <ExternalLink key={link.url} href={link.url}>{link.label || t("link")}</ExternalLink>)}
         </div>
       )}
@@ -105,17 +109,54 @@ function TimelineEntry({ entry }: { entry: DayTimelineEntry }) {
   );
 }
 
-/** The day's plan in order, on a spine: time badge, priority, title, places, notes and links. */
-export function DayTimeline({ timeline }: { timeline: DayTimelineEntry[] }) {
+/** A rental car's pick-up or drop-off, placed on the day's timeline among the items. */
+function CarEntry({ event }: { event: CarEvent }) {
+  const t = useText("trips.trip.day.car");
+  const { end, kind, place, rental } = event;
+  const where = end.location ?? place?.name;
+  const what = [rental.vehicle, rental.company].filter(Boolean).join(" · ");
+
+  return (
+    <li className="relative ps-6 pb-6 last:pb-1">
+      <span aria-hidden="true" className="absolute inset-s-[-7px] top-1 size-3 rounded-full bg-foreground/70 ring-4 ring-card" />
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        {end.time && (
+          <span className="rounded-md border border-brand/20 bg-brand-subtle px-2 py-0.5 text-xs font-semibold text-brand-text tabular-nums">
+            {end.time}
+          </span>
+        )}
+        <Chip className="bg-muted text-foreground">{t(kind)}</Chip>
+      </div>
+      <h3 className="flex items-start gap-2 font-semibold wrap-anywhere">
+        <KeyRoundIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />
+        {t(`${kind}Title`, { what })}
+      </h3>
+      {where && <p className="mt-1 max-w-prose text-sm wrap-anywhere text-foreground/80">{where}</p>}
+      {where && (
+        <ExternalLink href={mapsLinkFor({ googlePlaceId: place?.googlePlaceId, mapsUrl: place?.mapsUrl, query: place?.address ?? where })}>
+          {t("seeLocation")}
+        </ExternalLink>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The day's plan in order, on a spine: time badge, priority, title, places,
+ * notes and links, with rental car pick-ups and drop-offs placed among them.
+ */
+export function DayTimeline({ rows }: { rows: DayTimelineRow[] }) {
   const t = useText("trips.trip.day");
 
-  if (timeline.length === 0) {
+  if (rows.length === 0) {
     return <p className="text-muted-foreground">{t("emptyTimeline")}</p>;
   }
 
   return (
     <ol className="ms-1.5 mt-1 border-s-2 border-timeline-spine">
-      {timeline.map((entry) => <TimelineEntry key={entry.item.id} entry={entry} />)}
+      {rows.map((row) => (row.row === "item"
+        ? <TimelineEntry key={row.item.id} entry={row} />
+        : <CarEntry key={`${row.rental.id}-${row.kind}`} event={row} />))}
     </ol>
   );
 }

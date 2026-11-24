@@ -17,6 +17,8 @@ const revision = z.int().positive();
 export const createTripRequestSchema = z.strictObject({
   countries: tripCountriesSchema.optional(),
   operationKey,
+  /** Whether the travellers rent a car; false when omitted. */
+  rentsCar: z.boolean().optional(),
   timeZone: timeZoneSchema.optional(),
   title: nonBlank(TEXT_LIMITS.title),
   travelWindow: travelWindowSchema.optional(),

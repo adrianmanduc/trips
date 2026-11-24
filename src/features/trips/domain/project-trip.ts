@@ -1,6 +1,7 @@
 import type {
   TripAccommodation,
   TripBookingItem,
+  TripCarRental,
   TripDocument,
   TripNote,
   TripSection,
@@ -20,6 +21,8 @@ export type SharedAccommodation = Pick<
   TripAccommodation,
   "id" | "name" | "area" | "address" | "placeId" | "checkIn" | "checkOut" | "checkInWindow" | "checkOutWindow" | "links"
 >;
+/** No status, notes or reservation link: those are for members and Full trip viewers. */
+export type SharedCarRental = Pick<TripCarRental, "id" | "company" | "vehicle" | "pickUp" | "dropOff" | "links">;
 export type SharedBookingItem = Pick<TripBookingItem, "id" | "name" | "status">;
 export type SharedNote = Pick<TripNote, "id" | "kind" | "text" | "itemId">;
 export type SharedTodo = Pick<TripTodo, "id" | "title" | "details" | "status" | "dueDate" | "sectionId" | "categoryId">;
@@ -31,12 +34,13 @@ export type SharedSection = Omit<TripSection, "bookingNote" | "bookings" | "note
 /** No resources: in v1 they are for workspace members and Full trip viewers only. */
 export type SharedTripView = Pick<
   TripDocument,
-  "schemaVersion" | "id" | "slug" | "title" | "status" | "summary" | "travelWindow" | "countries" | "timeZone" | "places"
-  | "drivingPlans"
+  "schemaVersion" | "id" | "slug" | "title" | "status" | "summary" | "travelWindow" | "countries" | "rentsCar" | "timeZone"
+  | "places" | "drivingPlans"
 > & {
   planningNotes: SharedNote[],
   sections: SharedSection[],
   accommodations: SharedAccommodation[],
+  carRentals: SharedCarRental[],
   todoCategories: TripTodoCategory[],
   todos: SharedTodo[]
 };
@@ -71,10 +75,13 @@ export function projectShareable(trip: TripDocument): SharedTripView {
   const usedCategories = new Set(todos.map((todo) => todo.categoryId));
 
   return {
-    ...pick(trip, ["schemaVersion", "id", "slug", "title", "status", "summary", "travelWindow", "countries", "timeZone"]),
+    ...pick(trip, [
+      "schemaVersion", "id", "slug", "title", "status", "summary", "travelWindow", "countries", "rentsCar", "timeZone",
+    ]),
     accommodations: trip.accommodations.map((stay) => pick(stay, [
       "id", "name", "area", "address", "placeId", "checkIn", "checkOut", "checkInWindow", "checkOutWindow", "links",
     ])),
+    carRentals: trip.carRentals.map((rental) => pick(rental, ["id", "company", "vehicle", "pickUp", "dropOff", "links"])),
     drivingPlans: trip.drivingPlans,
     places: trip.places,
     planningNotes: trip.planningNotes.filter(isShareable).map((note) => pick(note, NOTE_FIELDS)),

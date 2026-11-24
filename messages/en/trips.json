@@ -54,7 +54,9 @@
     },
     "datesHint": "Each day of the trip gets its own page to plan. You can add dates later.",
     "countriesLabel": "Countries (optional)",
-    "countriesHint": "Where the trip goes. Pick them in the order you'll visit."
+    "countriesHint": "Where the trip goes. Pick them in the order you'll visit.",
+    "rentsCarLabel": "We’re renting a car",
+    "rentsCarHint": "Adds a driving guide, and car pick-up and drop-off on your days."
   },
   "import": {
     "title": "Import trip",
@@ -76,7 +78,8 @@
       "todos": "{count, plural, one {# to-do} other {# to-dos}}",
       "notes": "{count, plural, one {# note} other {# notes}}",
       "resources": "{count, plural, one {# resource} other {# resources}}",
-      "privateDetails": "{count, plural, one {# private detail} other {# private details}}"
+      "privateDetails": "{count, plural, one {# private detail} other {# private details}}",
+      "carRentals": "{count, plural, one {# car rental} other {# car rentals}}"
     },
     "submit": "Import trip",
     "cancel": "Cancel",
@@ -236,13 +239,13 @@
         "terrain": "Terrain"
       },
       "forecastFor": "Forecast for {date}",
-      "forecastLink": "Saved forecast",
       "todo": {
         "done": "Done",
         "open": "Open",
         "due": "Due {date}",
         "tickFailed": "Couldn't update the task",
-        "retry": "Try again"
+        "retry": "Try again",
+        "onDay": "Day {number, number} · {title}"
       },
       "link": "Link",
       "rhythm": {
@@ -267,7 +270,16 @@
         "facilities": "Facilities",
         "freeCancellation": "Free cancellation until"
       },
-      "forecastAt": "{place} forecast"
+      "forecastAt": "{place} forecast",
+      "hotelChip": "Hotel · {name}",
+      "allHotelDetails": "All hotel details",
+      "car": {
+        "pickUp": "Car pick-up",
+        "dropOff": "Car drop-off",
+        "pickUpTitle": "Pick up {what}",
+        "dropOffTitle": "Drop off {what}",
+        "seeLocation": "See location"
+      }
     },
     "summary": {
       "daysTitle": "Day by day",
@@ -282,6 +294,64 @@
       "title": "Couldn't load this trip",
       "description": "Something went wrong while fetching it. Nothing was changed. Try again in a moment."
     },
-    "loading": "Loading trip"
+    "loading": "Loading trip",
+    "guides": {
+      "hotels": {
+        "days": "Days here",
+        "description": "Where you sleep, with check-in times, what's included and how to get there.",
+        "empty": "No hotels yet. Hotels you add to the trip appear here.",
+        "nights": "{count, plural, one {# night} other {# nights}}",
+        "title": "Hotels"
+      },
+      "itinerary": {
+        "description": "The whole trip day by day. Open a day for its plan.",
+        "empty": "No days yet. Days appear here once the trip has dates.",
+        "openDay": "Open {title}",
+        "title": "Itinerary"
+      },
+      "resources": {
+        "description": "Tickets, booking folders and links for the trip.",
+        "empty": "No resources yet.",
+        "title": "Resources"
+      },
+      "restaurants": {
+        "description": "Where to eat, meal by meal, then other places worth a visit.",
+        "empty": "No restaurants or cafés yet.",
+        "otherPlaces": "More places",
+        "seeLocation": "See location",
+        "title": "Restaurants & cafés",
+        "website": "Website"
+      },
+      "todos": {
+        "description": "Everything to do before and during the trip.",
+        "empty": "No to-dos yet.",
+        "left": "{count, plural, =0 {All done} one {# to do} other {# to do}}",
+        "other": "Other tasks",
+        "title": "To-dos",
+        "urgent": "Urgent"
+      },
+      "driving": {
+        "copied": "Stops copied",
+        "copyFailed": "Couldn't copy the stops",
+        "copyStops": "Copy stops",
+        "description": "Your rental cars and every drive, with stops, parking tips and directions.",
+        "distance": "Distance",
+        "dropOff": "Drop-off",
+        "empty": "No drives or rental cars yet.",
+        "from": "From",
+        "link": "Link",
+        "noRentalCar": "This trip doesn't use a rental car. Turn on \"We're renting a car\" in the trip's settings to plan drives.",
+        "openDirections": "Open in Google Maps",
+        "optional": "Optional",
+        "otherDrives": "Other drives",
+        "pickUp": "Pick-up",
+        "rental": "Rental car",
+        "seeLocation": "See location",
+        "thingsToKnow": "Things to know",
+        "time": "Time",
+        "title": "Driving",
+        "to": "To"
+      }
+    }
   }
 }

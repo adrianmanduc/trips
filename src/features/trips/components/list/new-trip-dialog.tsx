@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useRequestErrorToast } from "@/hooks/use-request-error-toast";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
@@ -33,7 +34,7 @@ function NewTripForm({ onClose }: { onClose: () => void }) {
   // One key per opened form: a retried or double-sent submit creates one trip.
   const [operationKey] = useState(() => globalThis.crypto.randomUUID());
   const [values, setValues] = useState<NewTripValues>(() => ({
-    countries: [], endDate: "", name: "", startDate: "", timeZone: deviceTimeZone(),
+    countries: [], endDate: "", name: "", rentsCar: false, startDate: "", timeZone: deviceTimeZone(),
   }));
   const [errors, setErrors] = useState<ReturnType<typeof validateNewTrip>>({});
 
@@ -113,6 +114,13 @@ function NewTripForm({ onClose }: { onClose: () => void }) {
               <TimeZonePicker {...props} value={values.timeZone} onChange={(zone) => set("timeZone", zone)} />
             )}
           </FormField>
+
+          <Switch
+            checked={values.rentsCar}
+            description={t("rentsCarHint")}
+            label={t("rentsCarLabel")}
+            onCheckedChange={(checked) => set("rentsCar", checked)}
+          />
         </form>
       </DialogPanel>
       <DialogFooter>

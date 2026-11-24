@@ -29,6 +29,7 @@ export function collectTripIds(document: TripDocument): string[] {
     ...document.places.map((place) => place.id),
     ...document.accommodations.map((stay) => stay.id),
     ...document.drivingPlans.flatMap((plan) => [plan.id, ...plan.stops.map((stop) => stop.id)]),
+    ...document.carRentals.map((rental) => rental.id),
     ...document.todoCategories.map((category) => category.id),
     ...document.todos.map((todo) => todo.id),
     ...document.resources.map((resource) => resource.id),
@@ -69,6 +70,12 @@ export function remapTripIds(document: TripDocument, newId: () => string = defau
       ...stay,
       id: to(stay.id, `accommodations[${a}].id`),
       placeId: toOptional(stay.placeId, `accommodations[${a}].placeId`),
+    })),
+    carRentals: document.carRentals.map((rental, r) => ({
+      ...rental,
+      dropOff: { ...rental.dropOff, placeId: toOptional(rental.dropOff.placeId, `carRentals[${r}].dropOff.placeId`) },
+      id: to(rental.id, `carRentals[${r}].id`),
+      pickUp: { ...rental.pickUp, placeId: toOptional(rental.pickUp.placeId, `carRentals[${r}].pickUp.placeId`) },
     })),
     drivingPlans: document.drivingPlans.map((plan, d) => ({
       ...plan,

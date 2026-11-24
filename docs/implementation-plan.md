@@ -551,7 +551,18 @@ and To-dos; a quick link or a `#<section>` link opens its section. On trip pages
 summary the shell's back link names the trip and returns to its summary; the summary keeps
 "All trips". `TodoList` (shared with Trip To-dos) ticks with `useSetTodoStatus` for viewers who
 hold `todo.setStatus` (`canTickTodos`: members in v1), rolls back with a retry toast on failure,
-and shows a read-only mark otherwise. The other guide routes arrive in slices 3–4.
+and shows a read-only mark otherwise. **Slice 3 (done):** guide pages under both layouts
+(`components/views/guides/`): Itinerary (every day folding, open in Plan, today in Travel),
+Hotels (`#hotel-<id>` cards with nights and the days there; a day's hotel chip and Hotel
+section link to them), Driving (rental cars with pick-up and drop-off, then drives grouped by
+the rental in use, folding to numbered stops, parking tips, "Copy stops" and Google Maps
+directions; `#drive-<id>` opens one), Restaurants & cafés (by day and meal slot, then other
+places), Trip To-dos (by category, urgent marked, each linking to `…/days/<id>#todos`) and
+Resources. Trip JSON v4 adds `rentsCar` (asked in New trip; settings toggle in WP8) and
+`carRentals`; a trip without a rental car hides the Driving guide, drives, parking and car
+events. Each rental's pick-up and drop-off appears on its day's timeline, placed by time
+(`timelineRows`). Timeline items may carry a `googlePlaceId` for exact Maps links. Slice 4
+(Today landing, Today tab, must-see toggle) remains.
 
 - **Plan and Travel are layouts, not permissions.** The same view components render both; the
   layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode

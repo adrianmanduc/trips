@@ -52,12 +52,29 @@ function upgradeWeatherPlaces(document: RawDocument): RawDocument {
   };
 }
 
+/**
+ * v3 → v4: a trip with driving plans is taken to rent a car; no trip has
+ * rentals yet. v3 never had `rentsCar` or `carRentals`, so stray values are
+ * replaced, not trusted.
+ */
+function upgradeCarRentals(document: RawDocument): RawDocument {
+  const drivingPlans = document.drivingPlans;
+
+  return {
+    ...document,
+    carRentals: [],
+    rentsCar: Array.isArray(drivingPlans) && drivingPlans.length > 0,
+  };
+}
+
 /** One step per released version change, oldest first. */
 export const TRIP_DOCUMENT_UPGRADES: readonly TripDocumentUpgrade[] = [
   // v2 added `countries` (the countries a trip visits). v1 trips name none.
   { from: 1, upgrade: (document) => ({ ...document, countries: [] }) },
   // v3 replaced a day's one `weatherPlaceId` with ordered `weatherPlaceIds`.
   { from: 2, upgrade: upgradeWeatherPlaces },
+  // v4 added `rentsCar`, `carRentals` and an item's `googlePlaceId`.
+  { from: 3, upgrade: upgradeCarRentals },
 ];
 
 export type UpgradeResult =

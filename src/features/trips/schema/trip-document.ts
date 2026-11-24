@@ -76,7 +76,7 @@ export const noteKindSchema = z.enum([
 ]);
 export const resourceKindSchema = z.enum(["google_drive", "link"]);
 export const sensitiveTargetTypeSchema = z.enum([
-  "section", "item", "accommodation", "bookingItem", "place", "drivingPlan",
+  "section", "item", "accommodation", "bookingItem", "place", "drivingPlan", "carRental",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -171,6 +171,29 @@ export const drivingPlanSchema = z.strictObject({
   stops: z.array(drivingStopSchema).max(LIMITS.stopsPerPlan).default([]),
 });
 
+/** Where and when a rental car is picked up or dropped off (v4). */
+export const rentalEndSchema = z.strictObject({
+  date: localDateSchema,
+  time: localTimeSchema.optional(),
+  location: text(TEXT_LIMITS.location).optional(),
+  placeId: id.optional(),
+});
+
+export const carRentalSchema = z.strictObject({
+  id,
+  company: nonBlank(TEXT_LIMITS.title),
+  /** e.g. "Toyota RAV4 or similar". */
+  vehicle: text(TEXT_LIMITS.short).optional(),
+  pickUp: rentalEndSchema,
+  dropOff: rentalEndSchema,
+  status: bookingStatusSchema.optional(),
+  notes: text(TEXT_LIMITS.note).optional(),
+  /** Shareable links such as the depot's map pin. */
+  links,
+  /** Private: shown to workspace members and Full trip viewers only. */
+  reservationUrl: httpUrl.optional(),
+});
+
 export const itemSchema = z.strictObject({
   id,
   type: itemTypeSchema,
@@ -188,6 +211,8 @@ export const itemSchema = z.strictObject({
   placeIds: z.array(id).max(LIMITS.placesPerItem).default([]),
   accommodationId: id.optional(),
   drivingPlanId: id.optional(),
+  /** Google Maps place id of the item's location (v4). */
+  googlePlaceId: text(TEXT_LIMITS.medium).optional(),
 });
 
 export const bookingItemSchema = z.strictObject({
@@ -345,7 +370,7 @@ export const sensitiveSchema = z.discriminatedUnion("category", [
 // ---------------------------------------------------------------------------
 
 /** See `domain/trip-document-versions.ts` before changing: every bump needs an upgrade step. */
-export const TRIP_SCHEMA_VERSION = 3;
+export const TRIP_SCHEMA_VERSION = 4;
 
 /** ISO 3166-1 alpha-2, e.g. "NZ". */
 export const countryCodeSchema = z.enum(COUNTRY_CODES);
@@ -364,6 +389,8 @@ export const tripDocumentSchema = z.strictObject({
   travelWindow: travelWindowSchema.optional(),
   /** Countries the trip visits, in the planner's order (v2). */
   countries: tripCountriesSchema.default([]),
+  /** Whether the travellers rent a car on this trip (v4). */
+  rentsCar: z.boolean().default(false),
   /** The trip's home time zone; "today" in Travel mode is computed in it. */
   timeZone: timeZoneSchema.default("UTC"),
   /** Trip-wide notes (preferences, open questions, ideas, ...). */
@@ -372,6 +399,8 @@ export const tripDocumentSchema = z.strictObject({
   places: z.array(placeSchema).max(LIMITS.places).default([]),
   accommodations: z.array(accommodationSchema).max(LIMITS.accommodations).default([]),
   drivingPlans: z.array(drivingPlanSchema).max(LIMITS.drivingPlans).default([]),
+  /** Rental cars, in display order (v4). */
+  carRentals: z.array(carRentalSchema).max(LIMITS.carRentals).default([]),
   todoCategories: z.array(todoCategorySchema).max(LIMITS.todoCategories).default([]),
   todos: z.array(todoSchema).max(LIMITS.todos).default([]),
   resources: z.array(resourceSchema).max(LIMITS.resources).default([]),
@@ -390,6 +419,8 @@ export type TripPlace = TripDocument["places"][number];
 export type TripAccommodation = TripDocument["accommodations"][number];
 export type TripDrivingPlan = TripDocument["drivingPlans"][number];
 export type TripDrivingStop = TripDrivingPlan["stops"][number];
+export type TripCarRental = TripDocument["carRentals"][number];
+export type TripRentalEnd = TripCarRental["pickUp"];
 export type TripTodoCategory = TripDocument["todoCategories"][number];
 export type TripTodo = TripDocument["todos"][number];
 export type TripResource = TripDocument["resources"][number];

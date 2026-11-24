@@ -124,6 +124,26 @@ export const TRIP_CHANGE_ENTITIES = {
     },
     required: ["planId", "label", "sortOrder"],
   },
+  carRental: {
+    fields: {
+      company: nonBlank(TEXT_LIMITS.title),
+      dropOffDate: localDateSchema,
+      dropOffLocation: optionalText(TEXT_LIMITS.location),
+      dropOffPlaceId: optionalId,
+      dropOffTime: localTimeSchema.nullable(),
+      links: linkListSchema,
+      notes: optionalText(TEXT_LIMITS.note),
+      pickUpDate: localDateSchema,
+      pickUpLocation: optionalText(TEXT_LIMITS.location),
+      pickUpPlaceId: optionalId,
+      pickUpTime: localTimeSchema.nullable(),
+      reservationUrl: httpUrl.nullable(),
+      sortOrder,
+      status: bookingStatusSchema.nullable(),
+      vehicle: optionalText(TEXT_LIMITS.short),
+    },
+    required: ["company", "pickUpDate", "dropOffDate", "sortOrder"],
+  },
   section: {
     fields: {
       accommodationId: optionalId,
@@ -153,6 +173,7 @@ export const TRIP_CHANGE_ENTITIES = {
       endDate: optionalDate,
       endTime: localTimeSchema.nullable(),
       endTimeZone: timeZoneSchema.nullable(),
+      googlePlaceId: optionalText(TEXT_LIMITS.medium),
       links: linkListSchema,
       location: optionalText(TEXT_LIMITS.location),
       priority: itemPrioritySchema.nullable(),
@@ -229,6 +250,7 @@ export type TripChangeEntity = keyof typeof TRIP_CHANGE_ENTITIES;
 /** Trip-level fields. Dates change only through the date-range flow. */
 export const TRIP_FIELDS = {
   countries: tripCountriesSchema,
+  rentsCar: z.boolean(),
   slug: z.string().min(1).max(TEXT_LIMITS.slug)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   status: tripStatusSchema,
@@ -239,7 +261,7 @@ export const TRIP_FIELDS = {
 
 /** What a private detail can be attached to; at most one is set, none means trip-wide. */
 export const PRIVATE_DETAIL_TARGETS = [
-  "accommodationId", "bookingItemId", "drivingPlanId", "itemId", "placeId", "sectionId",
+  "accommodationId", "bookingItemId", "carRentalId", "drivingPlanId", "itemId", "placeId", "sectionId",
 ] as const;
 
 export type PrivateDetailTarget = (typeof PRIVATE_DETAIL_TARGETS)[number];

@@ -1,9 +1,12 @@
 "use client";
 
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
-import { CheckIcon, CircleCheckIcon, CircleIcon } from "lucide-react";
+import {
+  CalendarDaysIcon, CheckIcon, CircleCheckIcon, CircleIcon
+} from "lucide-react";
 import { useId } from "react";
 
+import { Link } from "@/components/ui/link";
 import { toastManager } from "@/components/ui/toast";
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
 import { useText } from "@/hooks/use-text";
@@ -11,6 +14,9 @@ import { cn } from "@/utils/styles";
 
 import { useSetTodoStatus } from "../../api/mutations";
 import { canTickTodos, useTripContext } from "../shell/trip-context";
+import { useTripPage } from "../shell/use-trip-page";
+
+import { useDayLabel } from "./use-day-label";
 
 import type { TripView } from "../../domain/trip-days";
 import type { TodoStatus } from "../../schema/trip-document";
@@ -98,19 +104,42 @@ function ReadOnlyTodo({ todo }: { todo: Todo }) {
 /**
  * Tasks with a tick box for viewers who may set their status (members in
  * v1), else with a read-only mark. A tick updates the cached trip, so the
- * day view and Trip To-dos agree at once in either layout.
+ * day view and Trip To-dos agree at once in either layout. With `showDay`
+ * (Trip To-dos), a task that belongs to a day links to that day's to-dos;
+ * the link sits beside the row, not inside its tap target.
  */
-export function TodoList({ todos }: { todos: Todo[] }) {
-  const { model } = useTripContext();
+export function TodoList({ showDay = false, todos }: { todos: Todo[], showDay?: boolean }) {
+  const t = useText("trips.trip.day.todo");
+  const { days, layout, model, tripId } = useTripContext();
+  const { href } = useTripPage(tripId, layout);
+  const labelOf = useDayLabel();
   const tickable = canTickTodos(model);
 
   return (
     <ul className="flex flex-col">
-      {todos.map((todo) => (
-        <li key={todo.id}>
-          {tickable ? <TickableTodo todo={todo} /> : <ReadOnlyTodo todo={todo} />}
-        </li>
-      ))}
+      {todos.map((todo) => {
+        const day = showDay && todo.sectionId ? days.find((candidate) => candidate.sectionId === todo.sectionId) : undefined;
+
+        return (
+          <li key={todo.id}>
+            {tickable ? <TickableTodo todo={todo} /> : <ReadOnlyTodo todo={todo} />}
+            {day && (
+              <Link
+                className={`
+                  ms-8 -mt-1 mb-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-brand-text underline-offset-4
+                  outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0
+                `}
+                href={`${href(`days/${day.sectionId}`)}#todos`}
+              >
+                <CalendarDaysIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                {day.dayNumber === null
+                  ? labelOf(day).title
+                  : t("onDay", { number: day.dayNumber, title: labelOf(day).title })}
+              </Link>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -11,12 +11,16 @@ import type { ReactNode } from "react";
 type DaySectionProps = {
   id: string,
   title: string,
-  icon: LucideIcon,
+  /** The heading's icon; or pass `leading` for something else (e.g. a day disc). */
+  icon?: LucideIcon,
+  leading?: ReactNode,
   children: ReactNode,
   /** Shown beside the title, e.g. a count or a status. */
   aside?: ReactNode,
   open: boolean,
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean) => void,
+  /** Overrides the anchor offset (`scroll-mt-*`); day pages leave room for the sticky day bar. */
+  className?: string
 };
 
 /**
@@ -26,14 +30,14 @@ type DaySectionProps = {
  * the heading clear of the app header and the sticky day bar.
  */
 export function DaySection({
-  aside, children, icon: Icon, id, onOpenChange, open, title,
+  aside, children, className, icon: Icon, id, leading, onOpenChange, open, title,
 }: DaySectionProps) {
   const headingId = `${id}-title`;
 
   return (
     <Collapsible.Root
       open={open}
-      render={<section aria-labelledby={headingId} className="scroll-mt-52 rounded-2xl border border-border bg-card shadow-xs" id={id} />}
+      render={<section aria-labelledby={headingId} className={cn("scroll-mt-52 rounded-2xl border border-border bg-card shadow-xs", className)} id={id} />}
       onOpenChange={onOpenChange}
     >
       <h2 className="flex min-w-0">
@@ -43,9 +47,9 @@ export function DaySection({
             focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5
           `}
         >
-          <Icon aria-hidden="true" className="size-4.5 shrink-0 text-brand-text" />
-          <span className="shrink-0 text-base font-semibold tracking-tight" id={headingId}>{title}</span>
-          {aside && <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
+          {leading ?? (Icon && <Icon aria-hidden="true" className="size-4.5 shrink-0 text-brand-text" />)}
+          <span className="min-w-0 truncate text-base font-semibold tracking-tight" id={headingId}>{title}</span>
+          {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
           {/* Hover lights up only the fold control, not the whole heading row. */}
           <span
             aria-hidden="true"
