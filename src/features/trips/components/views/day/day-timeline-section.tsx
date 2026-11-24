@@ -1,8 +1,6 @@
 "use client";
 
-import {
-  ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon
-} from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -10,7 +8,7 @@ import { useText } from "@/hooks/use-text";
 
 import { timelineRows } from "../../../domain/day-detail";
 import { reorderChanges } from "../../../domain/edit/item-changes";
-import { moveInList } from "../../edit/fields";
+import { MoveButtons, moveInList } from "../../edit/fields";
 import { useSaveTripChanges } from "../../edit/use-save-trip-changes";
 
 import { DayTimeline, hasFadeableEntries } from "./day-timeline";
@@ -73,26 +71,14 @@ function EditableTimeline({
 
   const controlsFor = (itemId: string, index: number, count: number) => (
     <>
-      <Button
-        iconOnly
-        aria-label={tItem("moveUp", { title: titleOf(itemId) })}
-        color="secondary"
-        disabled={index === 0 || saver.isSaving}
-        variant="ghost"
-        onClick={() => move(index, index - 1)}
-      >
-        <ArrowUpIcon aria-hidden="true" />
-      </Button>
-      <Button
-        iconOnly
-        aria-label={tItem("moveDown", { title: titleOf(itemId) })}
-        color="secondary"
-        disabled={index === count - 1 || saver.isSaving}
-        variant="ghost"
-        onClick={() => move(index, index + 1)}
-      >
-        <ArrowDownIcon aria-hidden="true" />
-      </Button>
+      <MoveButtons
+        disabled={saver.isSaving}
+        downLabel={tItem("moveDown", { title: titleOf(itemId) })}
+        index={index}
+        length={count}
+        upLabel={tItem("moveUp", { title: titleOf(itemId) })}
+        onMove={move}
+      />
       <Button iconOnly aria-label={tItem("edit", { title: titleOf(itemId) })} color="secondary" variant="ghost" onClick={() => onEditItem(itemId)}>
         <PencilIcon aria-hidden="true" />
       </Button>

@@ -20,6 +20,42 @@ export function isHttpUrl(value: string): boolean {
   return /^https?:\/\/\S+$/.test(value.trim());
 }
 
+/** An https address, as resources and Google Maps links need. */
+export function isHttpsUrl(value: string): boolean {
+  return /^https:\/\/\S+$/.test(value.trim());
+}
+
+/**
+ * Every id in `ids` gets its index as sort order. Lists whose order is unique
+ * in the database are renumbered whenever something is added or moved, since
+ * deletes leave gaps; the database checks the order when the change set ends.
+ */
+export function renumberChanges(entity: TripChange["entity"], ids: string[]): TripChange[] {
+  return ids.map((id, index) => ({
+    entity, fields: { sortOrder: index }, id, op: "update",
+  }) as TripChange);
+}
+
+/**
+ * The link changes that turn an ordered set of links from `before` into
+ * `after`: removed ids are unlinked; when anything changed, every remaining
+ * id is linked at its new position (re-linking re-orders).
+ */
+export function orderedLinkChanges(
+  before: string[],
+  after: string[],
+  { link, unlink }: { link: (id: string, sortOrder: number) => TripChange, unlink: (id: string) => TripChange },
+): TripChange[] {
+  if (before.length === after.length && before.every((id, index) => after[index] === id)) {
+    return [];
+  }
+
+  return [
+    ...before.filter((id) => !after.includes(id)).map(unlink),
+    ...after.map((id, sortOrder) => link(id, sortOrder)),
+  ];
+}
+
 type FieldValues = Record<string, unknown>;
 
 type RecordChangeInput = {

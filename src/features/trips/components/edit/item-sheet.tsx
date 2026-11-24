@@ -12,14 +12,14 @@ import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { itemTypeSchema } from "../../schema/trip-document";
 import { FormField } from "../list/form-field";
 import { useTripContext } from "../shell/trip-context";
-import { useDayLabel } from "../views/use-day-label";
 
-import { DeleteRecordDialog } from "./delete-record-dialog";
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   DateInputField, FieldGroup, LinksField, SelectField, TextField, TimeInputField
 } from "./fields";
 import { PlaceListField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
+import { useDayOptions } from "./use-edit-options";
 import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { ItemValues } from "../../domain/edit/item-changes";
@@ -44,15 +44,17 @@ type ItemSheetProps = {
 export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
   const t = useText("trips.edit.item");
   const tDay = useText("trips.trip.day");
-  const { days, model, tripId } = useTripContext();
-  const labelOf = useDayLabel();
+  const { model, tripId } = useTripContext();
+  const dayOptions = useDayOptions();
   const versionOf = useRecordVersion();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newId] = useState(() => crypto.randomUUID());
   const sections = model.trip.sections as TripSection[];
   const section = sections.find((candidate) => candidate.id === sectionId);
   const item: TripItem | null = (section?.items.find((candidate) => candidate.id === itemId) as TripItem | undefined) ?? null;
   const id = item?.id ?? newId;
+  const remove = useDeleteRecord("item", id, onClose, {
+    confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
+  });
   const initial = itemValuesOf(item, sectionId);
   const otherIdsOn = (daySectionId: string) => (sections.find((candidate) => candidate.id === daySectionId)?.items ?? [])
     .map((candidate) => candidate.id)
@@ -74,7 +76,7 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
         validate={itemProblem}
         wholeTrip={(values) => itemSaveRenumbers(item, sectionId, values)}
         onClose={onClose}
-        onDelete={item ? () => setConfirmDelete(true) : undefined}
+        onDelete={item ? remove.ask : undefined}
       >
         {({
           addPlace, newPlaces, set, showErrors, values,
@@ -171,10 +173,7 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
                 <SelectField
                   hint={t("dayHint")}
                   label={t("day")}
-                  options={days.map((day) => ({
-                    label: [day.dayNumber === null ? null : tDay("number", { number: day.dayNumber }), labelOf(day).title].filter(Boolean).join(" · "),
-                    value: day.sectionId,
-                  }))}
+                  options={dayOptions}
                   value={values.sectionId}
                   onChange={(value) => set("sectionId", value)}
                 />
@@ -199,16 +198,7 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
           );
         }}
       </RecordSheet>
-      <DeleteRecordDialog
-        confirmLabel={t("deleteConfirm")}
-        description={t("deleteDescription")}
-        entity="item"
-        id={id}
-        open={confirmDelete}
-        title={t("deleteTitle")}
-        onDeleted={onClose}
-        onOpenChange={setConfirmDelete}
-      />
+      {remove.dialog}
     </>
   );
 }

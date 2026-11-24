@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 
+import { isHttpsUrl } from "../../domain/edit/record-changes";
 import { useTripContext } from "../shell/trip-context";
 
 import {
@@ -31,7 +32,7 @@ function NewPlaceForm({ kind, onAdd, onCancel }: { kind: TripPlace["kind"], onAd
   const [name, setName] = useState("");
   const [locality, setLocality] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
-  const invalidLink = mapsUrl.trim() !== "" && !mapsUrl.trim().startsWith("https://");
+  const invalidLink = mapsUrl.trim() !== "" && !isHttpsUrl(mapsUrl);
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-background/60 p-3">

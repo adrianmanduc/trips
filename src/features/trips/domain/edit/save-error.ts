@@ -43,14 +43,3 @@ export function toSaveError(error: unknown): SaveError {
 
   return { error, kind: "failed" };
 }
-
-/**
- * The issues that belong to one record's form: those whose path starts with
- * the record's document path (e.g. `sections[3]`), with that prefix removed
- * so a form matches its own field names (`title`, `details.planB.text`).
- */
-export function issuesFor(issues: SaveIssue[], recordPath: string): SaveIssue[] {
-  return issues
-    .filter((issue) => issue.path === recordPath || issue.path.startsWith(`${recordPath}.`))
-    .map((issue) => ({ ...issue, path: issue.path.slice(recordPath.length).replace(/^\./, "") }));
-}

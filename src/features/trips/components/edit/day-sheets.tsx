@@ -311,6 +311,7 @@ function walksProblem(walks: Walk[] | undefined): "linkInvalid" | null {
 function WalksEditor({ onChange, showErrors, walks }: { walks: Walk[], onChange: (walks: Walk[]) => void, showErrors: boolean }) {
   const t = useText("trips.edit.day");
   const tWalk = useText("trips.trip.day.walk");
+  const tPlace = useText("trips.edit.place");
   const setWalk = (index: number, patch: Partial<Walk>) => onChange(walks.map((walk, at) => (at === index ? { ...walk, ...patch } : walk)));
 
   return (
@@ -345,10 +346,14 @@ function WalksEditor({ onChange, showErrors, walks }: { walks: Walk[], onChange:
           />
         </div>
       ))}
-      <Button className="self-start" color="secondary" type="button" variant="outline" onClick={() => onChange([...walks, { name: "" }])}>
-        <PlusIcon aria-hidden="true" />
-        {t("addWalk")}
-      </Button>
+      {walks.length < TRIP_DOCUMENT_LIMITS.walks
+        ? (
+          <Button className="self-start" color="secondary" type="button" variant="outline" onClick={() => onChange([...walks, { name: "" }])}>
+            <PlusIcon aria-hidden="true" />
+            {t("addWalk")}
+          </Button>
+        )
+        : <p className="text-sm text-muted-foreground">{tPlace("max", { max: TRIP_DOCUMENT_LIMITS.walks })}</p>}
     </div>
   );
 }
@@ -426,13 +431,19 @@ export function DaySheet({ kind, onClose, sectionId }: { kind: DaySheetKind, sec
     case "ideas":
       return (
         <DetailsSheet detail="optionalIdeas" section={section} title={t("ideasTitle")} onClose={onClose}>
-          {(ideas, set) => <TextListField addLabel={t("addIdea")} label={t("ideas")} values={ideas ?? []} onChange={set} />}
+          {(ideas, set) => <TextListField addLabel={t("addIdea")} label={t("ideas")} max={TRIP_DOCUMENT_LIMITS.optionalIdeas} values={ideas ?? []} onChange={set} />}
         </DetailsSheet>
       );
     case "plan-b":
       return (
-        <DetailsSheet detail="planB" section={section} title={t("planBTitle")} onClose={onClose}>
-          {(planB, set) => (
+        <DetailsSheet
+          detail="planB"
+          section={section}
+          title={t("planBTitle")}
+          validate={(planB) => (planB?.trigger?.trim() && !planB.text.trim() ? "planBTextRequired" : null)}
+          onClose={onClose}
+        >
+          {(planB, set, showErrors) => (
             <>
               <TextField
                 hint={t("planBTriggerHint")}
@@ -440,7 +451,13 @@ export function DaySheet({ kind, onClose, sectionId }: { kind: DaySheetKind, sec
                 value={planB?.trigger ?? ""}
                 onChange={(trigger) => set({ text: planB?.text ?? "", trigger })}
               />
-              <TextField multiline label={t("planBText")} value={planB?.text ?? ""} onChange={(text) => set({ ...planB, text })} />
+              <TextField
+                multiline
+                error={showErrors && planB?.trigger?.trim() && !planB.text.trim() ? t("planBTextRequired") : undefined}
+                label={t("planBText")}
+                value={planB?.text ?? ""}
+                onChange={(text) => set({ ...planB, text })}
+              />
             </>
           )}
         </DetailsSheet>

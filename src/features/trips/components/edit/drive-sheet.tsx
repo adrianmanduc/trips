@@ -12,14 +12,14 @@ import {
 } from "../../domain/edit/guide-changes";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { useTripContext } from "../shell/trip-context";
-import { useDayLabel } from "../views/use-day-label";
 
-import { DeleteRecordDialog } from "./delete-record-dialog";
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   FieldGroup, LinksField, RowControls, SelectField, TextField, moveInList
 } from "./fields";
 import { PlaceSelectField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
+import { useDayOptions } from "./use-edit-options";
 import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { DriveValues, StopValues } from "../../domain/edit/guide-changes";
@@ -104,23 +104,24 @@ function StopsField({
  * with parking tips, notes and links. A new drive can be set as a day's
  * drive straight away; otherwise a day picks it under Getting around.
  */
-export function DriveSheet({ onClose, planId, sectionId }: { planId: string | null, sectionId?: string, onClose: () => void }) {
+export function DriveSheet({ onClose, planId }: { planId: string | null, onClose: () => void }) {
   const t = useText("trips.edit.drive");
-  const tDay = useText("trips.trip.day");
-  const { days, model, tripId } = useTripContext();
-  const labelOf = useDayLabel();
+  const { model, tripId } = useTripContext();
+  const dayOptions = useDayOptions();
   const versionOf = useRecordVersion();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newId] = useState(() => crypto.randomUUID());
   const plans = model.trip.drivingPlans as TripDrivingPlan[];
   const plan = plans.find((candidate) => candidate.id === planId) ?? null;
   const id = plan?.id ?? newId;
+  const remove = useDeleteRecord("drivingPlan", id, onClose, {
+    confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
+  });
 
   return (
     <>
       <RecordSheet
         draftKey={`${tripId}.drive.${plan ? id : "new"}`}
-        initial={driveValuesOf(plan, sectionId)}
+        initial={driveValuesOf(plan)}
         missing={planId !== null && !plan}
         privateTarget={{ id, type: "drivingPlan" }}
         title={plan ? t("editTitle") : t("addTitle")}
@@ -130,7 +131,7 @@ export function DriveSheet({ onClose, planId, sectionId }: { planId: string | nu
         validate={driveProblem}
         wholeTrip={(values) => driveRenumbersStops(plan, values)}
         onClose={onClose}
-        onDelete={plan ? () => setConfirmDelete(true) : undefined}
+        onDelete={plan ? remove.ask : undefined}
       >
         {({
           addPlace, newPlaces, set, showErrors, values,
@@ -146,10 +147,7 @@ export function DriveSheet({ onClose, planId, sectionId }: { planId: string | nu
                   hint={t("dayHint")}
                   label={t("day")}
                   noneLabel={t("noDay")}
-                  options={days.map((day) => ({
-                    label: [day.dayNumber === null ? null : tDay("number", { number: day.dayNumber }), labelOf(day).title].filter(Boolean).join(" · "),
-                    value: day.sectionId,
-                  }))}
+                  options={dayOptions}
                   value={values.sectionId}
                   onChange={(value) => set("sectionId", value)}
                 />
@@ -193,16 +191,7 @@ export function DriveSheet({ onClose, planId, sectionId }: { planId: string | nu
           );
         }}
       </RecordSheet>
-      <DeleteRecordDialog
-        confirmLabel={t("deleteConfirm")}
-        description={t("deleteDescription")}
-        entity="drivingPlan"
-        id={id}
-        open={confirmDelete}
-        title={t("deleteTitle")}
-        onDeleted={onClose}
-        onOpenChange={setConfirmDelete}
-      />
+      {remove.dialog}
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const PREFIX = "trips.draft.";
 
@@ -39,18 +39,21 @@ export function useEditDraft<T>(key: string, initial: T) {
 
     return { restored: draft !== null, value: draft ?? initial };
   });
+  // The latest value, so several updates in one event build on each other.
+  const latest = useRef(state.value);
 
-  const set = (next: T | ((current: T) => T)) => setState((current) => {
-    const value = typeof next === "function" ? (next as (current: T) => T)(current.value) : next;
+  const set = (next: T | ((current: T) => T)) => {
+    const value = typeof next === "function" ? (next as (current: T) => T)(latest.current) : next;
+    latest.current = value;
     writeDraft(key, value);
-
-    return { ...current, value };
-  });
+    setState((current) => ({ ...current, value }));
+  };
 
   const clear = () => writeDraft(key, null);
 
   const discard = () => {
     clear();
+    latest.current = initial;
     setState({ restored: false, value: initial });
   };
 

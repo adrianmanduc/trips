@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
-import { deleteChange } from "../../domain/edit/record-changes";
+import { deleteChange, renumberChanges } from "../../domain/edit/record-changes";
 import { useTripContext } from "../shell/trip-context";
 
 import { useRecordVersion, useSaveTripChanges } from "./use-save-trip-changes";
@@ -28,7 +28,7 @@ export function AddUndatedDayButton({ onDone }: { onDone?: () => void }) {
     // The new day goes last; the days are renumbered with it, since deleted days leave gaps.
     const sections = model.trip.sections as { id: string }[];
     const changes = [
-      ...sections.map((section, index) => ({ entity: "section", fields: { sortOrder: index }, id: section.id, op: "update" }) as TripChange),
+      ...renumberChanges("section", sections.map((section) => section.id)),
       { entity: "section", fields: { sortOrder: sections.length, title: t("undatedTitle") }, id, op: "create" } as TripChange,
     ];
 

@@ -1,15 +1,12 @@
 "use client";
 
-import {
-  ArrowDownIcon, ArrowUpIcon, ListChecksIcon
-} from "lucide-react";
+import { ListChecksIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 
-import { renumberChanges } from "../../../domain/edit/planning-changes";
-import { moveInList } from "../../edit/fields";
+import { renumberChanges } from "../../../domain/edit/record-changes";
+import { MoveButtons, moveInList } from "../../edit/fields";
 import { CategorySheet, TodoSheet } from "../../edit/planning-sheets";
 import { useSaveTripChanges } from "../../edit/use-save-trip-changes";
 import { useCanEdit, useTripContext } from "../../shell/trip-context";
@@ -92,26 +89,14 @@ export function TodosView() {
               <span className="ms-auto text-sm text-muted-foreground">{t("left", { count: open })}</span>
               {canEdit && isCategory && (
                 <span className="-my-2 -me-2 flex">
-                  <Button
-                    iconOnly
-                    aria-label={tCategory("moveUp", { name: group.title })}
-                    color="secondary"
-                    disabled={group.index === 0 || saver.isSaving}
-                    variant="ghost"
-                    onClick={() => move(group.index, group.index - 1)}
-                  >
-                    <ArrowUpIcon aria-hidden="true" />
-                  </Button>
-                  <Button
-                    iconOnly
-                    aria-label={tCategory("moveDown", { name: group.title })}
-                    color="secondary"
-                    disabled={group.index === categoryIds.length - 1 || saver.isSaving}
-                    variant="ghost"
-                    onClick={() => move(group.index, group.index + 1)}
-                  >
-                    <ArrowDownIcon aria-hidden="true" />
-                  </Button>
+                  <MoveButtons
+                    disabled={saver.isSaving}
+                    downLabel={tCategory("moveDown", { name: group.title })}
+                    index={group.index}
+                    length={categoryIds.length}
+                    upLabel={tCategory("moveUp", { name: group.title })}
+                    onMove={move}
+                  />
                   <GuideEditButton label={tCategory("edit", { name: group.title })} onClick={() => setEditing({ id: group.key, kind: "category" })} />
                 </span>
               )}

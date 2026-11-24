@@ -1,5 +1,7 @@
 import { diffFields } from "./diff-fields";
-import { cleanLinks, hasInvalidLink } from "./record-changes";
+import {
+  cleanLinks, hasInvalidLink, orderedLinkChanges, recordChange, renumberChanges
+} from "./record-changes";
 
 import type { TripChange } from "../../schema/trip-changes";
 import type { TripItem } from "../../schema/trip-document";
@@ -79,17 +81,14 @@ function scalarFields(values: ItemValues) {
 
 /** Link changes that turn an entry's places from `before` into `after` (re-linking re-orders). */
 export function itemPlaceChanges(itemId: string, before: string[], after: string[]): TripChange[] {
-  if (before.length === after.length && before.every((id, index) => after[index] === id)) {
-    return [];
-  }
-
-  return [
-    ...before.filter((id) => !after.includes(id))
-      .map((placeId) => ({ entity: "itemPlace", itemId, op: "unlink", placeId }) as TripChange),
-    ...after.map((placeId, sortOrder) => ({
-      entity: "itemPlace", itemId, op: "link", placeId, sortOrder
-    }) as TripChange),
-  ];
+  return orderedLinkChanges(before, after, {
+    link: (placeId, sortOrder) => ({
+      entity: "itemPlace", itemId, op: "link", placeId, sortOrder,
+    }) as TripChange,
+    unlink: (placeId) => ({
+      entity: "itemPlace", itemId, op: "unlink", placeId,
+    }) as TripChange,
+  });
 }
 
 type SaveItemInput = {
@@ -122,18 +121,11 @@ export function itemChanges({
   const links = cleanLinks(values.links);
 
   if (!item) {
-    const fields = Object.fromEntries(Object.entries(scalarFields(values)).filter(([, value]) => value !== "")) as Record<string, unknown>;
-
     return [
       ...reorderChanges(targetItemIds),
-      {
-        entity: "item",
-        fields: {
-          ...fields, links, sortOrder: sortOrderInTarget, title: values.title.trim(),
-        },
-        id,
-        op: "create",
-      } as TripChange,
+      ...recordChange({
+        after: { ...scalarFields(values), links }, before: null, entity: "item", id, sortOrder: sortOrderInTarget,
+      }),
       ...itemPlaceChanges(id, [], values.placeIds),
     ];
   }
@@ -164,9 +156,9 @@ export function itemChanges({
 /**
  * The updates that put a day's entries in a new order: every entry gets its
  * new index as sort order, so stored gaps from earlier moves can never clash.
- * Saved as one change set at the trip's revision (the database checks order
- * uniqueness at the end), so a concurrent edit is refused rather than mixed.
+ * Saved as one change set at the trip's revision, so a concurrent edit is
+ * refused rather than mixed.
  */
 export function reorderChanges(nextIds: string[]): TripChange[] {
-  return nextIds.map((id, index) => ({ entity: "item", fields: { sortOrder: index }, id, op: "update" }) as TripChange);
+  return renumberChanges("item", nextIds);
 }

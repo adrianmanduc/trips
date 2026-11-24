@@ -190,6 +190,27 @@ describe("places", () => {
     });
   });
 
+  it("unpins coordinates that came from a Maps link when the link is removed", () => {
+    const pinned: TripPlace = {
+      ...place, coordinateSource: "maps_url", coordinates: { lat: -45, lng: 168 }, mapsUrl: "https://maps.test/p",
+    };
+
+    expect(placeChanges({
+      id: "p1", place: pinned, sortOrder: 0, values: { ...placeValuesOf(pinned), mapsUrl: "" },
+    })[0]).toMatchObject({
+      fields: {
+        coordinateSource: null, lat: null, lng: null, mapsUrl: null,
+      },
+    });
+    // An unrelated edit leaves the pin alone.
+    expect(placeChanges({
+      id: "p1", place: pinned, sortOrder: 0, values: { ...placeValuesOf(pinned), notes: "Book ahead" },
+    })[0]).toMatchObject({ fields: { notes: "Book ahead" } });
+    expect(Object.keys((placeChanges({
+      id: "p1", place: pinned, sortOrder: 0, values: { ...placeValuesOf(pinned), notes: "Book ahead" },
+    })[0] as { fields: object }).fields)).toEqual(["notes"]);
+  });
+
   it("drops empty meal types and requires https Maps links", () => {
     expect(placeChanges({
       id: "p9", place: null, sortOrder: 4, values: { ...placeValuesOf(null), mealTypes: ["Dinner", " "], name: "Harbour Kitchen" },

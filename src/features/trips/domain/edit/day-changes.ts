@@ -1,3 +1,5 @@
+import { orderedLinkChanges } from "./record-changes";
+
 import type { TripChange } from "../../schema/trip-changes";
 import type { DayDetails } from "../../schema/trip-document";
 
@@ -57,15 +59,12 @@ export function sectionUpdate(sectionId: string, fields: Record<string, unknown>
  * when the order or membership changed.
  */
 export function weatherPlaceChanges(sectionId: string, before: string[], after: string[]): TripChange[] {
-  if (before.length === after.length && before.every((id, index) => after[index] === id)) {
-    return [];
-  }
-
-  return [
-    ...before.filter((id) => !after.includes(id))
-      .map((placeId): TripChange => ({ entity: "sectionWeatherPlace", op: "unlink", placeId, sectionId } as TripChange)),
-    ...after.map((placeId, sortOrder): TripChange => ({
+  return orderedLinkChanges(before, after, {
+    link: (placeId, sortOrder) => ({
       entity: "sectionWeatherPlace", op: "link", placeId, sectionId, sortOrder,
-    } as TripChange)),
-  ];
+    }) as TripChange,
+    unlink: (placeId) => ({
+      entity: "sectionWeatherPlace", op: "unlink", placeId, sectionId,
+    }) as TripChange,
+  });
 }

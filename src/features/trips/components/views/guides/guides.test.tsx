@@ -14,8 +14,8 @@ import { tripQueries } from "../../../api/queries";
 import { projectShareable } from "../../../domain/project-trip";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../../../fixtures/rich-trip";
 import { tripDocumentSchema } from "../../../schema/trip-document";
-import { SettingsView } from "../../edit/settings-view";
 import { TripShell } from "../../shell/trip-shell";
+import { SettingsView } from "../settings-view";
 import { SummaryView } from "../summary-view";
 
 import { DrivingView } from "./driving-view";

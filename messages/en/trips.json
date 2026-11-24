@@ -424,7 +424,8 @@
       "yes": "Yes",
       "no": "No",
       "dates": "Dates",
-      "datesLater": "Changing the trip's dates comes in the next update; it shows what happens to each day before anything changes."
+      "datesLater": "Changing the trip's dates comes in the next update; it shows what happens to each day before anything changes.",
+      "noCountries": "None yet"
     },
     "day": {
       "overviewTitle": "Edit day",
@@ -498,7 +499,8 @@
       "coverStay": "{count, plural, one {Also use it for the other night of the stay} other {Also use it for the other # nights of the stay}}",
       "newHotelLater": "Add the address, check-in times and what's included on the Hotels page.",
       "titleRequired": "Give the day a title.",
-      "walkLinkInvalid": "Use a link that starts with http:// or https://."
+      "walkLinkInvalid": "Use a link that starts with http:// or https://.",
+      "planBTextRequired": "Say what you would do instead."
     },
     "checkFields": "Check the highlighted fields.",
     "linkLabel": "Label",

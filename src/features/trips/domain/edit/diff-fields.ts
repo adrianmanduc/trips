@@ -31,8 +31,3 @@ export function normalize(value: unknown): unknown {
 
   return typeof value === "string" ? value.trim() || undefined : value;
 }
-
-/** True when the edit changes nothing worth saving. */
-export function isUnchanged<T extends Record<string, unknown>>(before: T, after: T): boolean {
-  return Object.keys(diffFields(before, after)).length === 0;
-}

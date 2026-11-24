@@ -2,7 +2,7 @@ import { parseMapsUrl } from "../maps-url";
 
 import { normalize } from "./diff-fields";
 import {
-  cleanLinks, deleteChange, hasInvalidLink, isHttpUrl, recordChange
+  cleanLinks, deleteChange, hasInvalidLink, isHttpUrl, isHttpsUrl, recordChange
 } from "./record-changes";
 
 import type { LinkValue } from "./record-changes";
@@ -378,7 +378,7 @@ export function placeProblem(values: PlaceValues): PlaceProblem | null {
     return "nameRequired";
   }
 
-  if (values.mapsUrl.trim() && !/^https:\/\/\S+$/.test(values.mapsUrl.trim())) {
+  if (values.mapsUrl.trim() && !isHttpsUrl(values.mapsUrl)) {
     return "mapsLinkInvalid";
   }
 
@@ -396,12 +396,17 @@ function placeFields(values: PlaceValues) {
 /**
  * Creates or updates a place. A new or changed Maps link also pins the
  * place: its coordinates, and its Google place id when none is given.
+ * Removing the link unpins coordinates that came from it.
  */
 export function placeChanges({
   id, place, sortOrder, values, version,
 }: { place: TripPlace | null, id: string, values: PlaceValues, sortOrder: number, version?: number }): TripChange[] {
   const after: Record<string, unknown> = placeFields(values);
   const mapsUrl = normalize(values.mapsUrl) as string | undefined;
+
+  if (!mapsUrl && place?.mapsUrl && place.coordinateSource === "maps_url") {
+    Object.assign(after, { coordinateSource: null, lat: null, lng: null });
+  }
 
   if (mapsUrl && mapsUrl !== place?.mapsUrl) {
     const info = parseMapsUrl(mapsUrl);
@@ -415,7 +420,14 @@ export function placeChanges({
     }
   }
 
+  // The pin is compared only when the Maps link changed it (`after` carries it then).
+  const before = place
+    ? {
+      ...placeFields(placeValuesOf(place)), coordinateSource: place.coordinateSource, lat: place.coordinates?.lat, lng: place.coordinates?.lng,
+    }
+    : null;
+
   return recordChange({
-    after, before: place ? placeFields(placeValuesOf(place)) : null, entity: "place", id, sortOrder, version,
+    after, before, entity: "place", id, sortOrder, version,
   });
 }

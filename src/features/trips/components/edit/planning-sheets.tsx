@@ -14,56 +14,19 @@ import {
 import { noteKindSchema } from "../../schema/trip-document";
 import { useTripContext } from "../shell/trip-context";
 import { NOTE_STYLE } from "../views/day/day-extras";
-import { useDayLabel } from "../views/use-day-label";
 
-import { DeleteRecordDialog } from "./delete-record-dialog";
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   DateInputField, SelectField, SwitchRow, TextField
 } from "./fields";
-import { useBookingStatusOptions } from "./hotel-sheet";
 import { RecordSheet } from "./record-sheet";
+import { useBookingStatusOptions, useDayOptions } from "./use-edit-options";
 import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { NoteValues, ResourceValues, TodoValues } from "../../domain/edit/planning-changes";
-import type { TripChange } from "../../schema/trip-changes";
 import type {
   TripBookingItem, TripNote, TripResource, TripSection, TripTodo, TripTodoCategory
 } from "../../schema/trip-document";
-
-type DeleteCopy = { title: string, description: string, confirmLabel: string };
-
-/** Delete with a confirmation, for a sheet whose record exists. */
-function useDelete(entity: TripChange["entity"], id: string, onDeleted: () => void, copy: DeleteCopy) {
-  const [open, setOpen] = useState(false);
-
-  return {
-    ask: () => setOpen(true),
-    dialog: (
-      <DeleteRecordDialog
-        confirmLabel={copy.confirmLabel}
-        description={copy.description}
-        entity={entity}
-        id={id}
-        open={open}
-        title={copy.title}
-        onDeleted={onDeleted}
-        onOpenChange={setOpen}
-      />
-    ),
-  };
-}
-
-/** Day options labelled "Day 3 · Title", with a "none" choice left to the field. */
-function useDayOptions() {
-  const tDay = useText("trips.trip.day");
-  const { days } = useTripContext();
-  const labelOf = useDayLabel();
-
-  return days.map((day) => ({
-    label: [day.dayNumber === null ? null : tDay("number", { number: day.dayNumber }), labelOf(day).title].filter(Boolean).join(" · "),
-    value: day.sectionId,
-  }));
-}
 
 function useSections(): TripSection[] {
   return useTripContext().model.trip.sections as TripSection[];
@@ -79,7 +42,7 @@ export function BookingSheet({ bookingId, onClose, sectionId }: { sectionId: str
   const section = useSections().find((candidate) => candidate.id === sectionId);
   const booking: TripBookingItem | null = section?.bookings.find((candidate) => candidate.id === bookingId) ?? null;
   const id = booking?.id ?? newId;
-  const remove = useDelete("bookingItem", id, onClose, {
+  const remove = useDeleteRecord("bookingItem", id, onClose, {
     confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
   });
 
@@ -169,14 +132,12 @@ type NoteSheetProps = {
   /** The day the note is on; null for a trip-wide planning note. */
   sectionId: string | null,
   noteId: string | null,
-  /** A new note about this timeline entry. */
-  itemId?: string,
   onClose: () => void
 };
 
 /** Adds or edits a note: on a day (optionally about one of its entries), or trip-wide. */
 export function NoteSheet({
-  itemId, noteId, onClose, sectionId,
+  noteId, onClose, sectionId,
 }: NoteSheetProps) {
   const t = useText("trips.edit.note");
   const tDay = useText("trips.trip.day");
@@ -188,15 +149,15 @@ export function NoteSheet({
   const notes: TripNote[] = section ? section.notes : (model.trip.planningNotes as TripNote[]);
   const note = notes.find((candidate) => candidate.id === noteId) ?? null;
   const id = note?.id ?? newId;
-  const remove = useDelete("note", id, onClose, {
+  const remove = useDeleteRecord("note", id, onClose, {
     confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
   });
 
   return (
     <>
       <RecordSheet
-        draftKey={`${tripId}.note.${note ? id : `new.${sectionId ?? "trip"}.${itemId ?? ""}`}`}
-        initial={noteValuesOf(note, itemId)}
+        draftKey={`${tripId}.note.${note ? id : `new.${sectionId ?? "trip"}`}`}
+        initial={noteValuesOf(note)}
         missing={noteId !== null && !note}
         title={note ? t("editTitle") : t("addTitle")}
         toChanges={(values) => noteChanges({
@@ -268,7 +229,7 @@ export function TodoSheet({ defaults, onClose, todoId }: TodoSheetProps) {
   const todos = model.trip.todos as TripTodo[];
   const todo = todos.find((candidate) => candidate.id === todoId) ?? null;
   const id = todo?.id ?? newId;
-  const remove = useDelete("todo", id, onClose, {
+  const remove = useDeleteRecord("todo", id, onClose, {
     confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
   });
 
@@ -320,7 +281,7 @@ export function CategorySheet({ categoryId, onClose }: { categoryId: string | nu
   const categories = model.trip.todoCategories as TripTodoCategory[];
   const category = categories.find((candidate) => candidate.id === categoryId) ?? null;
   const id = category?.id ?? newId;
-  const remove = useDelete("todoCategory", id, onClose, {
+  const remove = useDeleteRecord("todoCategory", id, onClose, {
     confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
   });
 
@@ -389,7 +350,7 @@ export function ResourceSheet({ onClose, resourceId }: { resourceId: string | nu
   const resources: TripResource[] = "resources" in model.trip ? model.trip.resources : [];
   const resource = resources.find((candidate) => candidate.id === resourceId) ?? null;
   const id = resource?.id ?? newId;
-  const remove = useDelete("resource", id, onClose, {
+  const remove = useDeleteRecord("resource", id, onClose, {
     confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
   });
 

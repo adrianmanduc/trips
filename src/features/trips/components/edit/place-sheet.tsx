@@ -7,10 +7,11 @@ import { useText } from "@/hooks/use-text";
 import {
   placeChanges, placeProblem, placeValuesOf
 } from "../../domain/edit/guide-changes";
+import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { placeKindSchema } from "../../schema/trip-document";
 import { useTripContext } from "../shell/trip-context";
 
-import { DeleteRecordDialog } from "./delete-record-dialog";
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   FieldGroup, LinksField, SelectField, TextField, TextListField
 } from "./fields";
@@ -29,11 +30,13 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
   const t = useText("trips.edit.placeSheet");
   const { model, tripId } = useTripContext();
   const versionOf = useRecordVersion();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newId] = useState(() => crypto.randomUUID());
   const places = model.trip.places as TripPlace[];
   const place = places.find((candidate) => candidate.id === placeId) ?? null;
   const id = place?.id ?? newId;
+  const remove = useDeleteRecord("place", id, onClose, {
+    confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
+  });
 
   return (
     <>
@@ -48,7 +51,7 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
         })}
         validate={placeProblem}
         onClose={onClose}
-        onDelete={place ? () => setConfirmDelete(true) : undefined}
+        onDelete={place ? remove.ask : undefined}
       >
         {({ set, showErrors, values }) => {
           const problem = showErrors ? placeProblem(values) : null;
@@ -72,6 +75,7 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
                 <TextListField
                   addLabel={t("addMeal")}
                   label={t("mealTypes")}
+                  max={TRIP_DOCUMENT_LIMITS.mealTypes}
                   placeholder={t("mealPlaceholder")}
                   values={values.mealTypes}
                   onChange={(mealTypes) => set("mealTypes", mealTypes)}
@@ -100,16 +104,7 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
           );
         }}
       </RecordSheet>
-      <DeleteRecordDialog
-        confirmLabel={t("deleteConfirm")}
-        description={t("deleteDescription")}
-        entity="place"
-        id={id}
-        open={confirmDelete}
-        title={t("deleteTitle")}
-        onDeleted={onClose}
-        onOpenChange={setConfirmDelete}
-      />
+      {remove.dialog}
     </>
   );
 }

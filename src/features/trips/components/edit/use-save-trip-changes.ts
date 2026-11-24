@@ -32,8 +32,8 @@ type SaveOptions = {
  * Saves an edit sheet's changes as one change set. Returns true when saved
  * (a "Saved" toast shows and the trip refetches). On failure it keeps a
  * `SaveError` for the sheet: a conflict (the trip changed elsewhere; `reload`
- * fetches the latest while the sheet keeps its input), invalid input mapped
- * to fields, or a general failure.
+ * fetches the latest while the sheet keeps its input), input the trip
+ * refuses (the sheet says to check its fields), or a general failure.
  */
 export function useSaveTripChanges() {
   const t = useText("trips.edit");
@@ -79,7 +79,6 @@ export function useSaveTripChanges() {
       setError(null);
       void queryClient.invalidateQueries({ queryKey: tripQueries.detail(tripId).queryKey });
     },
-    reset: () => setError(null),
     save,
   };
 }

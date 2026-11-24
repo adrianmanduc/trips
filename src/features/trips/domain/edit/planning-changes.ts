@@ -1,4 +1,6 @@
-import { isHttpUrl, recordChange } from "./record-changes";
+import {
+  isHttpUrl, isHttpsUrl, recordChange, renumberChanges
+} from "./record-changes";
 
 import type { TripChange } from "../../schema/trip-changes";
 import type {
@@ -11,13 +13,6 @@ import type {
  * order is unique in the database (bookings, categories, resources) are
  * renumbered when something is added or moved, at the trip's revision.
  */
-
-/** Every id in `ids` gets its index as sort order (deletes leave gaps; the order is checked when the set ends). */
-export function renumberChanges(entity: TripChange["entity"], ids: string[]): TripChange[] {
-  return ids.map((id, index) => ({
-    entity, fields: { sortOrder: index }, id, op: "update",
-  }) as TripChange);
-}
 
 // ---------------------------------------------------------------------------
 // Bookings
@@ -69,9 +64,9 @@ export type NoteValues = {
   itemId: string
 };
 
-export function noteValuesOf(note: TripNote | null, itemId = ""): NoteValues {
+export function noteValuesOf(note: TripNote | null): NoteValues {
   return {
-    itemId: note?.itemId ?? itemId, kind: note?.kind ?? "note", shareable: note ? note.visibility === "shareable" : false, text: note?.text ?? "",
+    itemId: note?.itemId ?? "", kind: note?.kind ?? "note", shareable: note ? note.visibility === "shareable" : false, text: note?.text ?? "",
   };
 }
 
@@ -195,7 +190,7 @@ export function resourceProblem(values: ResourceValues): "titleRequired" | "urlI
     return "titleRequired";
   }
 
-  return /^https:\/\/\S+$/.test(values.url.trim()) ? null : "urlInvalid";
+  return isHttpsUrl(values.url) ? null : "urlInvalid";
 }
 
 /** A Google Drive address is a Drive resource; anything else a plain link. */

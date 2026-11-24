@@ -14,8 +14,10 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useText } from "@/hooks/use-text";
 
+import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { FormField } from "../list/form-field";
 
+import type { LinkValue } from "../../domain/edit/record-changes";
 import type { ReactNode } from "react";
 
 type BaseFieldProps = { label: string, hint?: string, error?: string };
@@ -83,12 +85,14 @@ export function TimeInputField({
   );
 }
 
-export type LinkValue = { label: string, url: string };
+export type { LinkValue } from "../../domain/edit/record-changes";
 
 /** Links as label + address rows: edit, reorder, remove, add. Rows without an address are dropped on save. */
 export function LinksField({
   error, label, onChange, values,
 }: { label: string, values: LinkValue[], onChange: (values: LinkValue[]) => void, error?: string }) {
+  const tPlace = useText("trips.edit.place");
+  const max = TRIP_DOCUMENT_LIMITS.links;
   const t = useText("trips.edit");
   const setRow = (index: number, patch: Partial<LinkValue>) => onChange(values.map((link, at) => (at === index ? { ...link, ...patch } : link)));
 
@@ -124,17 +128,21 @@ export function LinksField({
         </div>
       ))}
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-      <Button
-        className="self-start"
-        color="secondary"
-        size="sm"
-        type="button"
-        variant="ghost"
-        onClick={() => onChange([...values, { label: "", url: "" }])}
-      >
-        <PlusIcon aria-hidden="true" />
-        {t("addLink")}
-      </Button>
+      {values.length < max
+        ? (
+          <Button
+            className="self-start"
+            color="secondary"
+            size="sm"
+            type="button"
+            variant="ghost"
+            onClick={() => onChange([...values, { label: "", url: "" }])}
+          >
+            <PlusIcon aria-hidden="true" />
+            {t("addLink")}
+          </Button>
+        )
+        : <p className="text-sm text-muted-foreground">{tPlace("max", { max })}</p>}
     </div>
   );
 }
@@ -218,19 +226,17 @@ export function FieldGroup({ children, title }: { title: string, children: React
   );
 }
 
-/** Buttons that move a row up or down, or remove it. */
-export function RowControls({
-  index, label, length, onMove, onRemove,
-}: { index: number, length: number, label: string, onMove: (from: number, to: number) => void, onRemove: () => void }) {
-  const t = useText("trips.edit");
-
+/** Up and down buttons for one row of an ordered list; the ends are disabled. */
+export function MoveButtons({
+  disabled = false, downLabel, index, length, onMove, upLabel,
+}: { index: number, length: number, upLabel: string, downLabel: string, onMove: (from: number, to: number) => void, disabled?: boolean }) {
   return (
-    <div className="flex shrink-0 gap-0.5">
+    <>
       <Button
         iconOnly
-        aria-label={t("moveUp", { item: label })}
+        aria-label={upLabel}
         color="secondary"
-        disabled={index === 0}
+        disabled={disabled || index === 0}
         type="button"
         variant="ghost"
         onClick={() => onMove(index, index - 1)}
@@ -239,15 +245,28 @@ export function RowControls({
       </Button>
       <Button
         iconOnly
-        aria-label={t("moveDown", { item: label })}
+        aria-label={downLabel}
         color="secondary"
-        disabled={index === length - 1}
+        disabled={disabled || index === length - 1}
         type="button"
         variant="ghost"
         onClick={() => onMove(index, index + 1)}
       >
         <ArrowDownIcon aria-hidden="true" />
       </Button>
+    </>
+  );
+}
+
+/** Buttons that move a row up or down, or remove it. */
+export function RowControls({
+  index, label, length, onMove, onRemove,
+}: { index: number, length: number, label: string, onMove: (from: number, to: number) => void, onRemove: () => void }) {
+  const t = useText("trips.edit");
+
+  return (
+    <div className="flex shrink-0 gap-0.5">
+      <MoveButtons downLabel={t("moveDown", { item: label })} index={index} length={length} upLabel={t("moveUp", { item: label })} onMove={onMove} />
       <Button
         iconOnly
         aria-label={t("remove", { item: label })}
@@ -275,10 +294,15 @@ export function moveInList<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-/** An ordered list of short texts (e.g. optional ideas): edit, reorder, remove, add. */
+/**
+ * An ordered list of short texts (e.g. optional ideas): edit, reorder,
+ * remove, add, up to `max`. Text typed into the add field and not added yet
+ * is added when the field loses focus, so tapping Save keeps it.
+ */
 export function TextListField({
-  addLabel, label, onChange, placeholder, values,
-}: { label: string, values: string[], onChange: (values: string[]) => void, addLabel: string, placeholder?: string }) {
+  addLabel, label, max, onChange, placeholder, values,
+}: { label: string, values: string[], onChange: (values: string[]) => void, addLabel: string, max: number, placeholder?: string }) {
+  const tPlace = useText("trips.edit.place");
   const [draft, setDraft] = useState("");
 
   const add = () => {
@@ -313,25 +337,30 @@ export function TextListField({
           ))}
         </ul>
       )}
-      <div className="flex gap-2">
-        <Input
-          aria-label={addLabel}
-          className="text-base sm:text-sm"
-          placeholder={placeholder}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              add();
-            }
-          }}
-        />
-        <Button color="secondary" disabled={!draft.trim()} type="button" variant="outline" onClick={add}>
-          <PlusIcon aria-hidden="true" />
-          {addLabel}
-        </Button>
-      </div>
+      {values.length < max
+        ? (
+          <div className="flex gap-2">
+            <Input
+              aria-label={addLabel}
+              className="text-base sm:text-sm"
+              placeholder={placeholder}
+              value={draft}
+              onBlur={add}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  add();
+                }
+              }}
+            />
+            <Button color="secondary" disabled={!draft.trim()} type="button" variant="outline" onClick={add}>
+              <PlusIcon aria-hidden="true" />
+              {addLabel}
+            </Button>
+          </div>
+        )
+        : <p className="text-sm text-muted-foreground">{tPlace("max", { max })}</p>}
     </div>
   );
 }

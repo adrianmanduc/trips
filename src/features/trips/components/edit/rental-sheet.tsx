@@ -9,13 +9,13 @@ import {
 } from "../../domain/edit/guide-changes";
 import { useTripContext } from "../shell/trip-context";
 
-import { DeleteRecordDialog } from "./delete-record-dialog";
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   DateInputField, FieldGroup, LinksField, SelectField, TextField, TimeInputField
 } from "./fields";
-import { useBookingStatusOptions } from "./hotel-sheet";
 import { PlaceSelectField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
+import { useBookingStatusOptions } from "./use-edit-options";
 import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { RentalProblem, RentalValues } from "../../domain/edit/guide-changes";
@@ -33,11 +33,13 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
   const { days, model, tripId } = useTripContext();
   const versionOf = useRecordVersion();
   const statusOptions = useBookingStatusOptions();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newId] = useState(() => crypto.randomUUID());
   const rentals = model.trip.carRentals as TripCarRental[];
   const rental = rentals.find((candidate) => candidate.id === rentalId) ?? null;
   const id = rental?.id ?? newId;
+  const remove = useDeleteRecord("carRental", id, onClose, {
+    confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
+  });
   // A new rental spans the trip's dated days until changed.
   const dated = days.flatMap((day) => (day.date ? [day.date] : []));
   const initial = rentalValuesOf(rental, { dropOffDate: dated.at(-1), pickUpDate: dated[0] });
@@ -55,7 +57,7 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
         })}
         validate={rentalProblem}
         onClose={onClose}
-        onDelete={rental ? () => setConfirmDelete(true) : undefined}
+        onDelete={rental ? remove.ask : undefined}
       >
         {({
           addPlace, newPlaces, set, showErrors, values,
@@ -105,16 +107,7 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
           );
         }}
       </RecordSheet>
-      <DeleteRecordDialog
-        confirmLabel={t("deleteConfirm")}
-        description={t("deleteDescription")}
-        entity="carRental"
-        id={id}
-        open={confirmDelete}
-        title={t("deleteTitle")}
-        onDeleted={onClose}
-        onOpenChange={setConfirmDelete}
-      />
+      {remove.dialog}
     </>
   );
 }

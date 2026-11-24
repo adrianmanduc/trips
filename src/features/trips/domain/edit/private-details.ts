@@ -54,7 +54,9 @@ export function privateDetailsFor(all: readonly TripSensitive[], target: Private
 }
 
 export function privateDetailValuesOf(detail: TripSensitive): PrivateDetailValues {
-  const values = newPrivateDetail(detail.category);
+  const values: PrivateDetailValues = {
+    amount: "", category: detail.category, currency: "", id: detail.id, label: "", note: "", provider: "", reference: "", text: "", value: "",
+  };
   const fields = detail.fields as Record<string, unknown>;
 
   for (const key of Object.keys(values) as (keyof PrivateDetailValues)[]) {
@@ -63,7 +65,7 @@ export function privateDetailValuesOf(detail: TripSensitive): PrivateDetailValue
     }
   }
 
-  return { ...values, id: detail.id };
+  return values;
 }
 
 /** "12,50" or "12.50" → 12.5; NaN when not a non-negative number. */

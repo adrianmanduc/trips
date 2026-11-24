@@ -11,26 +11,19 @@ import {
   hotelChanges, hotelProblem, hotelValuesOf
 } from "../../domain/edit/guide-changes";
 import { nightsOfStay } from "../../domain/edit/new-hotel";
-import { bookingStatusSchema } from "../../schema/trip-document";
 import { useTripContext } from "../shell/trip-context";
 
-import { DeleteRecordDialog } from "./delete-record-dialog";
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   DateInputField, FieldGroup, LinksField, SelectField, TextField
 } from "./fields";
 import { PlaceSelectField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
+import { useBookingStatusOptions } from "./use-edit-options";
 import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { HotelValues } from "../../domain/edit/guide-changes";
 import type { TripAccommodation, TripSection } from "../../schema/trip-document";
-
-/** Booking status choices, labelled as the day and Hotels page show them. */
-export function useBookingStatusOptions() {
-  const tDay = useText("trips.trip.day");
-
-  return bookingStatusSchema.options.map((status) => ({ label: tDay(`bookingStatus.${status}`), value: status }));
-}
 
 /**
  * Adds or edits a hotel with every detail: dates and check-in times, where it
@@ -43,12 +36,14 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
   const { days, model, tripId } = useTripContext();
   const versionOf = useRecordVersion();
   const statusOptions = useBookingStatusOptions();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newId] = useState(() => crypto.randomUUID());
   const hotels = model.trip.accommodations as TripAccommodation[];
   const sections = model.trip.sections as TripSection[];
   const hotel = hotels.find((candidate) => candidate.id === hotelId) ?? null;
   const id = hotel?.id ?? newId;
+  const remove = useDeleteRecord("accommodation", id, onClose, {
+    confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle"),
+  });
   // A new stay usually starts where the last one ends (else on the trip's first day), for one night.
   const lastCheckOut = hotels.map((candidate) => candidate.checkOut ?? "").sort().at(-1) || undefined;
   const firstNight = lastCheckOut ?? days.find((day) => day.date)?.date ?? undefined;
@@ -74,7 +69,7 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
         })}
         validate={hotelProblem}
         onClose={onClose}
-        onDelete={hotel ? () => setConfirmDelete(true) : undefined}
+        onDelete={hotel ? remove.ask : undefined}
       >
         {({
           addPlace, newPlaces, set, showErrors, values,
@@ -157,16 +152,7 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
           );
         }}
       </RecordSheet>
-      <DeleteRecordDialog
-        confirmLabel={t("deleteConfirm")}
-        description={t("deleteDescription")}
-        entity="accommodation"
-        id={id}
-        open={confirmDelete}
-        title={t("deleteTitle")}
-        onDeleted={onClose}
-        onOpenChange={setConfirmDelete}
-      />
+      {remove.dialog}
     </>
   );
 }

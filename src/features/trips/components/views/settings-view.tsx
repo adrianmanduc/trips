@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
 
+import { TripDetailsSheet } from "../edit/trip-details-sheet";
 import { useTripDates } from "../list/use-trip-dates";
 import { useCanEdit, useTripContext } from "../shell/trip-context";
-import { Facts } from "../views/day/day-parts";
-import { GuideEmpty, GuidePage } from "../views/guides/guide-page";
 
-import { TripDetailsSheet } from "./trip-details-sheet";
+import { Facts } from "./day/day-parts";
+import { GuideEmpty, GuidePage } from "./guides/guide-page";
 
 import type { ReactNode } from "react";
 
@@ -68,7 +68,7 @@ export function SettingsView() {
         <Facts
           items={[
             { label: t("name"), value: trip.title },
-            { label: t("countries"), value: trip.countries.map(countryName).join(", ") || "—" },
+            { label: t("countries"), value: trip.countries.map(countryName).join(", ") || t("noCountries") },
             { label: t("timeZone"), value: trip.timeZone },
             { label: t("rentsCar"), value: trip.rentsCar ? t("yes") : t("no") },
           ]}
@@ -87,7 +87,7 @@ export function SettingsView() {
         <p className="text-sm text-muted-foreground">{t("datesLater")}</p>
       </SettingsCard>
       {/* Mounted only while open, so the form starts from the latest trip each time. */}
-      {editing && <TripDetailsSheet open onClose={() => setEditing(false)} />}
+      {editing && <TripDetailsSheet onClose={() => setEditing(false)} />}
     </GuidePage>
   );
 }

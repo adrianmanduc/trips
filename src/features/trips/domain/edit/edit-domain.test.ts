@@ -7,7 +7,7 @@ import {
   newHotelChanges, newHotelDraft, newHotelProblem, nightsOfStay
 } from "./new-hotel";
 import { newPlaceChanges } from "./new-place";
-import { issuesFor, toSaveError } from "./save-error";
+import { toSaveError } from "./save-error";
 
 const httpError = (status: number, data: unknown) => new AxiosError("failed", "ERR", undefined, undefined, {
   config: { headers: new AxiosHeaders() }, data, headers: {}, status, statusText: "",
@@ -76,11 +76,6 @@ describe("toSaveError", () => {
     expect(toSaveError(httpError(422, { details: { code: "invalid_trip", issues: [{ code: "end_before_start", path: "sections[2].title" }] } })))
       .toEqual({ code: "invalid_trip", issues: [{ code: "end_before_start", path: "sections[2].title" }], kind: "invalid" });
     expect(toSaveError(new Error("offline")).kind).toBe("failed");
-  });
-
-  it("narrows issues to one record's fields", () => {
-    expect(issuesFor([{ code: "x", path: "sections[2].details.planB.text" }, { code: "y", path: "sections[3].title" }], "sections[2]"))
-      .toEqual([{ code: "x", path: "details.planB.text" }]);
   });
 });
 

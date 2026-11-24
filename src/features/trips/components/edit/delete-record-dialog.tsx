@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
 import { useText } from "@/hooks/use-text";
 
@@ -46,4 +48,30 @@ export function DeleteRecordDialog({
       onOpenChange={onOpenChange}
     />
   );
+}
+
+type DeleteCopy = { title: string, description: string, confirmLabel: string };
+
+/**
+ * Delete for a record's sheet: `ask` opens the confirmation, `dialog` is the
+ * element to render beside the sheet. `onDeleted` runs once it's gone.
+ */
+export function useDeleteRecord(entity: TripChange["entity"], id: string, onDeleted: () => void, copy: DeleteCopy) {
+  const [open, setOpen] = useState(false);
+
+  return {
+    ask: () => setOpen(true),
+    dialog: (
+      <DeleteRecordDialog
+        confirmLabel={copy.confirmLabel}
+        description={copy.description}
+        entity={entity}
+        id={id}
+        open={open}
+        title={copy.title}
+        onDeleted={onDeleted}
+        onOpenChange={setOpen}
+      />
+    ),
+  };
 }
