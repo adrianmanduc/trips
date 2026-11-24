@@ -253,7 +253,8 @@ export const sectionSchema = z.strictObject({
   bookingNote: text(TEXT_LIMITS.note).optional(),
   drivingPlanId: id.optional(),
   accommodationId: id.optional(),
-  weatherPlaceId: id.optional(),
+  /** Places whose weather the day shows, in display order (v3). */
+  weatherPlaceIds: z.array(id).max(LIMITS.weatherPlacesPerSection).default([]),
   parkingPlaceId: id.optional(),
   details: dayDetailsSchema.default({}),
   items: z.array(itemSchema).max(LIMITS.itemsPerSection).default([]),
@@ -344,7 +345,7 @@ export const sensitiveSchema = z.discriminatedUnion("category", [
 // ---------------------------------------------------------------------------
 
 /** See `domain/trip-document-versions.ts` before changing: every bump needs an upgrade step. */
-export const TRIP_SCHEMA_VERSION = 2;
+export const TRIP_SCHEMA_VERSION = 3;
 
 /** ISO 3166-1 alpha-2, e.g. "NZ". */
 export const countryCodeSchema = z.enum(COUNTRY_CODES);

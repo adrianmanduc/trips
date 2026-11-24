@@ -17,6 +17,15 @@ const TripContext = createContext<TripContextValue | null>(null);
 
 export const TripProvider = TripContext;
 
+/**
+ * Whether this viewer may tick tasks (`todo.setStatus`). Workspace members
+ * hold every permission; no share-link level has it in v1. A level that adds
+ * it later needs the read model to carry the viewer's permissions.
+ */
+export function canTickTodos(model: TripReadModel): boolean {
+  return model.audience === "member";
+}
+
 /** The open trip, for pages inside `TripShell` (which renders them only once the trip has loaded). */
 export function useTripContext(): TripContextValue {
   const value = use(TripContext);

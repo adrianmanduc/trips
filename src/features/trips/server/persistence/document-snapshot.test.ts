@@ -18,6 +18,10 @@ describe("document ⇄ snapshot", () => {
     expect(snapshot.sections.map((section) => section.sort_order)).toEqual([0, 1, 2, 3]);
     expect(snapshot.item_places.filter((link) => link.item_id === ids.lunchSlot).map((link) => link.place_id))
       .toEqual([ids.cafeA, ids.cafeB, ids.cafeC]);
+    expect(snapshot.section_weather_places).toEqual([
+      { place_id: ids.lakeTown, section_id: ids.day1, sort_order: 0 },
+      { place_id: ids.hillTown, section_id: ids.day1, sort_order: 1 },
+    ]);
     expect(snapshot.notes.find((note) => note.id === ids.planningNote)?.section_id).toBeNull();
     expect(snapshot.private_details.find((detail) => detail.id === ids.lodgePrice)).toMatchObject({
       accommodation_id: ids.lodge, item_id: null, section_id: null,
@@ -45,6 +49,14 @@ describe("document ⇄ snapshot", () => {
 
     expect(result.sections[1].items[0].start).toEqual({ date: "2030-02-28", time: "21:05", timeZone: "Australia/Sydney" });
     expect(JSON.stringify(result)).not.toContain("11111111-1111-4111-8111-111111111111");
+  });
+
+  it("orders a day's weather places by sort order, whatever order the rows arrive in", () => {
+    const snapshot = documentToSnapshot(document);
+    const result = snapshotToDocument({ ...snapshot, section_weather_places: [...snapshot.section_weather_places].reverse() });
+
+    expect(result.sections.find((section) => section.id === ids.day1)?.weatherPlaceIds).toEqual([ids.lakeTown, ids.hillTown]);
+    expect(result.sections.find((section) => section.id === ids.day2)?.weatherPlaceIds).toEqual([]);
   });
 
   it("keeps a month-only window", () => {

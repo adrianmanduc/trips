@@ -15,6 +15,7 @@ import { describeTripDays } from "../../domain/trip-days";
 import { TripProvider } from "./trip-context";
 import { TripDaysNav, TripGuidesNav } from "./trip-nav";
 import { TripLoadFailed, TripNotFound, TripShellSkeleton } from "./trip-shell-states";
+import { useTripPage } from "./use-trip-page";
 
 import type { TripLayout } from "./use-trip-page";
 import type { ReactNode } from "react";
@@ -38,6 +39,8 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
     data: model, error, isError, isFetching, isPending, refetch
   } = useQuery(tripQueries.detail(tripId));
   const days = useMemo(() => (model ? describeTripDays(model.trip, model.today) : []), [model]);
+  const { href, page } = useTripPage(tripId, layout);
+  const onSummary = page === "";
 
   if (isPending) {
     return <TripShellSkeleton />;
@@ -66,14 +69,15 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
         <div className="min-w-0">
           <Link
             className={`
-              touch-target relative -ms-1 mb-5 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground
+              touch-target relative -ms-1 mb-5 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground
               transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring
               motion-reduce:transition-none
             `}
-            href={routes.home}
+            href={onSummary ? routes.home : href("")}
           >
-            <ChevronLeftIcon aria-hidden="true" className="size-4" />
-            {t("allTrips")}
+            <ChevronLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+            {/* One level up: the summary goes back to the trips; any other page back to the trip's summary. */}
+            <span className="truncate">{onSummary ? t("allTrips") : model.trip.title}</span>
           </Link>
           {children}
         </div>

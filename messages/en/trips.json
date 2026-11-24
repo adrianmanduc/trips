@@ -71,7 +71,7 @@
       "undatedSections": "{count, plural, one {# undated section} other {# undated sections}}",
       "items": "{count, plural, one {# itinerary item} other {# itinerary items}}",
       "places": "{count, plural, one {# place} other {# places}}",
-      "accommodations": "{count, plural, one {# stay} other {# stays}}",
+      "accommodations": "{count, plural, one {# hotel} other {# hotels}}",
       "drivingPlans": "{count, plural, one {# driving plan} other {# driving plans}}",
       "todos": "{count, plural, one {# to-do} other {# to-dos}}",
       "notes": "{count, plural, one {# note} other {# notes}}",
@@ -98,6 +98,7 @@
       "too_many": "Too many entries",
       "duplicate_id": "An id is used twice",
       "unknown_reference": "A reference points to nothing",
+      "duplicate_reference": "The same place is listed twice",
       "invalid_date": "An invalid date",
       "invalid_time_zone": "An unknown time zone",
       "invalid_currency": "An unknown currency",
@@ -118,7 +119,7 @@
   },
   "duplicate": {
     "title": "Duplicate trip",
-    "description": "Makes a separate draft copy with all days, stays, guides and to-dos. Changes to one never affect the other. Share links aren't copied.",
+    "description": "Makes a separate draft copy with all days, hotels, guides and to-dos. Changes to one never affect the other. Share links aren't copied.",
     "nameLabel": "Name of the copy",
     "defaultName": "{title} copy",
     "submit": "Duplicate",
@@ -126,7 +127,7 @@
   },
   "delete": {
     "title": "Delete {title}?",
-    "description": "This permanently deletes the trip with all its days, stays, guides, to-dos and share links. It can't be undone.",
+    "description": "This permanently deletes the trip with all its days, hotels, guides, to-dos and share links. It can't be undone.",
     "keepCopy": "Want a copy first? Download the trip file from the trip's menu before deleting.",
     "confirmLabel": "Type the trip name to confirm",
     "submit": "Delete trip",
@@ -146,7 +147,7 @@
       "days": "Days",
       "summary": "Summary",
       "itinerary": "Itinerary",
-      "accommodations": "Stays",
+      "accommodations": "Hotels",
       "driving": "Driving",
       "restaurants": "Restaurants & cafés",
       "todos": "To-dos",
@@ -165,8 +166,108 @@
       "number": "Day {number, number}",
       "undated": "Undated",
       "today": "Today",
-      "newStay": "New stay",
-      "overnight": "Night in {place}"
+      "newStay": "New hotel",
+      "overnight": "Night in {place}",
+      "previous": "Previous day",
+      "next": "Next day",
+      "notFoundTitle": "This day isn't in the trip",
+      "notFoundDescription": "It may have been removed or moved. The summary lists every day.",
+      "backToSummary": "Back to the summary",
+      "pace": {
+        "relaxed": "Relaxed",
+        "moderate": "Moderate",
+        "busy": "Busy",
+        "travel_day": "Travel day",
+        "flexible": "Flexible"
+      },
+      "overnightKind": {
+        "in_transit": "Night in transit",
+        "none": "No overnight stay"
+      },
+      "sections": {
+        "timeline": "Timeline",
+        "stay": "Hotel",
+        "gettingAround": "Getting around",
+        "bookings": "Bookings",
+        "todos": "To-dos",
+        "notes": "Notes & tips",
+        "ideas": "Optional ideas",
+        "planB": "Plan B",
+        "walks": "Walks & trails",
+        "weather": "Weather"
+      },
+      "driveRoute": "{from} to {to}",
+      "openDrivingGuide": "Open in the driving guide",
+      "openInMaps": "Open in Maps",
+      "directions": "Directions",
+      "parking": "Parking",
+      "bookingNote": "Booking note",
+      "reservation": "Reservation",
+      "bookingStatus": {
+        "booked_paid": "Booked and paid",
+        "booked": "Booked",
+        "required": "Booking needed",
+        "optional": "Booking optional",
+        "no_booking": "No booking needed",
+        "pending": "Pending"
+      },
+      "priority": {
+        "must": "Must see",
+        "flexible": "Flexible",
+        "optional": "Optional",
+        "booked": "Booked"
+      },
+      "options": "{count, plural, one {# option} other {# options}}",
+      "emptyTimeline": "Nothing planned for this day yet.",
+      "noteKind": {
+        "note": "Note",
+        "tip": "Tip",
+        "warning": "Warning",
+        "decision": "Decision",
+        "preference": "Preference",
+        "open_question": "Open question",
+        "idea": "Idea"
+      },
+      "walk": {
+        "grade": "Grade",
+        "distance": "Distance",
+        "duration": "Duration",
+        "details": "Trail details",
+        "terrain": "Terrain"
+      },
+      "forecastFor": "Forecast for {date}",
+      "forecastLink": "Saved forecast",
+      "todo": {
+        "done": "Done",
+        "open": "Open",
+        "due": "Due {date}",
+        "tickFailed": "Couldn't update the task",
+        "retry": "Try again"
+      },
+      "link": "Link",
+      "rhythm": {
+        "start": "Start",
+        "travel": "Travel",
+        "pace": "Pace"
+      },
+      "overnightChip": "Overnight · {place}",
+      "drivingPlanLink": "Driving plan",
+      "seeLocation": "See location",
+      "stops": "{count, plural, one {# stop} other {# stops}}",
+      "count": "{count, number}",
+      "todosLeft": "{count, plural, =0 {All done} one {# to do} other {# to do}}",
+      "backToTop": "Day top: {title}",
+      "sectionsLabel": "Sections of this day",
+      "stayFacts": {
+        "checkIn": "Check-in",
+        "checkOut": "Check-out",
+        "breakfast": "Breakfast",
+        "kitchen": "Kitchen",
+        "parking": "Parking",
+        "facilities": "Facilities",
+        "freeCancellation": "Free cancellation until"
+      },
+      "forecastAt": "{place} forecast"
     },
     "summary": {
       "daysTitle": "Day by day",

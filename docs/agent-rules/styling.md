@@ -63,6 +63,13 @@ definition of done for every UI change.
   that reads on the page and on cards; today's is solid Sky). Day colours
   (`--day-1` … `--day-10`, from `describeTripDays`) are reserved for the map
   (markers, routes and their legend); never assign day colours ad hoc.
+- Day pages follow the trip guide's day card: an intro card with a soft
+  `from-brand-subtle to-card` gradient, then one bordered card per section
+  (`DaySection`, which folds). Inside a section use rows with dividers,
+  `InsetPanel` for callouts (callout tokens) and `Facts` for label-over-value
+  data; do not nest cards. The timeline puts a bordered `brand-subtle` time
+  badge and the priority chip above each title; meal dots use
+  `bg-timeline-meal`, optional steps a hollow dot.
 - Small controls get a 44px tap area on touch screens with the `touch-target`
   utility (already on `Button` and `SegmentedControlItem`). Inputs and selects
   use 16px text on phones (`text-base sm:text-sm`) so iOS never zooms in.

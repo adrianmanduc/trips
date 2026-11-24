@@ -45,3 +45,4 @@ next-env.d.ts
 
 # next-intl generated message declarations
 messages/**/*.d.json.ts
+/src/features/trips/server/dev-trip.local.json

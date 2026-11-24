@@ -32,7 +32,7 @@ describe("parseTripDocument", () => {
       expect(result.document.sections[0].details).toEqual({});
       expect(result.document.todos[1].visibility).toBe("private");
       expect(summarizeTripDocument(result.document)).toMatchObject({
-        accommodations: 1, days: 3, items: 4, notes: 4, places: 6, privateDetails: 4, todos: 3, undatedSections: 1,
+        accommodations: 1, days: 3, items: 4, notes: 4, places: 7, privateDetails: 4, todos: 3, undatedSections: 1,
       });
     }
   });
@@ -75,6 +75,13 @@ describe("parseTripDocument", () => {
     ["a duplicated id", (d: TripDocument) => { d.places[1].id = ids.cafeA; }, "duplicate_id", "places[1].id"],
     ["a dangling reference", (d: TripDocument) => { d.sections[1].accommodationId = ids.cafeA; }, "unknown_reference", "sections[1].accommodationId"],
     ["a reference to another kind of record", (d: TripDocument) => { d.todos[1].sectionId = ids.lodge; }, "unknown_reference", "todos[1].sectionId"],
+    ["a weather place that is not a place", (d: TripDocument) => { d.sections[1].weatherPlaceIds[1] = ids.lodge; }, "unknown_reference", "sections[1].weatherPlaceIds[1]"],
+    ["a weather place listed twice in a day", (d: TripDocument) => {
+      d.sections[1].weatherPlaceIds.push(ids.lakeTown);
+    }, "duplicate_reference", "sections[1].weatherPlaceIds[2]"],
+    ["more than ten weather places in a day", (d: TripDocument) => {
+      d.sections[1].weatherPlaceIds = Array.from({ length: 11 }, () => ids.lakeTown);
+    }, "too_many", "sections[1].weatherPlaceIds"],
     ["an impossible date", (d: TripDocument) => { d.todos[0].dueDate = "2030-02-30"; }, "invalid_date", "todos[0].dueDate"],
     ["a day outside the trip dates", (d: TripDocument) => { d.sections[3].date = "2030-03-09"; }, "date_outside_window", "sections[3].date"],
     ["two days on one date", (d: TripDocument) => { d.sections[3].date = "2030-03-02"; }, "duplicate_date", "sections[3].date"],

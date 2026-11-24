@@ -28,6 +28,18 @@ function toCoordinates(lat: string, lng: string): MapsUrlInfo["coordinates"] {
     : undefined;
 }
 
+/**
+ * A Google Maps link for a place or address: the place's own Maps link when
+ * it has one, else a search for the given text (opens the app on phones).
+ */
+export function mapsLinkFor({ mapsUrl, query }: { query: string, mapsUrl?: string }): string {
+  if (mapsUrl) {
+    return mapsUrl;
+  }
+
+  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query }).toString()}`;
+}
+
 export function parseMapsUrl(value: string): MapsUrlInfo {
   let url: URL;
 

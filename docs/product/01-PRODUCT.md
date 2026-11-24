@@ -47,7 +47,7 @@ If several days reference one accommodation, the corresponding copied days still
 | Optional ideas | Optional list of alternatives or extras to consider. |
 | Plan B | Optional fallback plan. |
 | Walking and trails | Optional trail names, distance, duration, difficulty, and practical notes. |
-| Weather forecast | Optional place linked to the day and a manually entered forecast with an optional forecast date. V1 uses manual forecast entry only. |
+| Weather forecast | Up to 10 optional places linked to the day, in order, and a manually entered forecast with an optional forecast date. V1 uses manual forecast entry only. |
 
 Guide pages and the day view reuse linked records. Notes and to-dos have independent content and visibility. New notes and to-dos default to private. Guests see only shareable entries after redaction. Hide empty optional day sections in read-only views and keep them available to edit in Plan mode.
 

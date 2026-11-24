@@ -28,10 +28,36 @@ export type TripDocumentUpgrade = {
   upgrade: (document: RawDocument) => RawDocument
 };
 
+/**
+ * v2 → v3: a day's `weatherPlaceId: x` becomes `weatherPlaceIds: [x]`, and a
+ * day without one gets `[]`. v2 never had `weatherPlaceIds`, so a stray value
+ * is replaced, not trusted. Malformed sections are left for the schema to report.
+ */
+function upgradeWeatherPlaces(document: RawDocument): RawDocument {
+  if (!Array.isArray(document.sections)) {
+    return document;
+  }
+
+  return {
+    ...document,
+    sections: document.sections.map((section: unknown) => {
+      if (!section || typeof section !== "object" || Array.isArray(section)) {
+        return section;
+      }
+
+      const { weatherPlaceId, ...rest } = section as RawDocument;
+
+      return { ...rest, weatherPlaceIds: weatherPlaceId === undefined ? [] : [weatherPlaceId] };
+    }),
+  };
+}
+
 /** One step per released version change, oldest first. */
 export const TRIP_DOCUMENT_UPGRADES: readonly TripDocumentUpgrade[] = [
   // v2 added `countries` (the countries a trip visits). v1 trips name none.
   { from: 1, upgrade: (document) => ({ ...document, countries: [] }) },
+  // v3 replaced a day's one `weatherPlaceId` with ordered `weatherPlaceIds`.
+  { from: 2, upgrade: upgradeWeatherPlaces },
 ];
 
 export type UpgradeResult =

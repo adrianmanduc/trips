@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
-// A real v1 file, frozen when v2 shipped. Never edit it: old files on people's devices look like this.
+// Real v1 and v2 files, frozen when the next version shipped. Never edit them: old files on people's devices look like this.
 import richTripV1 from "../fixtures/rich-trip.v1.json";
+import richTripV2 from "../fixtures/rich-trip.v2.json";
 
 import { parseTripDocumentValue } from "./parse-trip-document";
 import { upgradeTripDocument } from "./trip-document-versions";
@@ -21,7 +22,7 @@ describe("Trip JSON versions", () => {
     [{ schemaVersion: "1" }, "unsupported_version"],
     [{ schemaVersion: 0 }, "unsupported_version"],
     [{ schemaVersion: 1.5 }, "unsupported_version"],
-    [{ schemaVersion: 3 }, "newer_version"],
+    [{ schemaVersion: 4 }, "newer_version"],
   ])("refuses %o as %s", (document, code) => {
     expect(upgradeTripDocument(document)).toEqual({ code, ok: false });
   });
@@ -50,7 +51,35 @@ describe("Trip JSON versions", () => {
     const result = parseTripDocumentValue(richTripV1);
 
     expect(result).toMatchObject({ ok: true, upgradedFrom: 1 });
-    expect(result.ok && result.document).toMatchObject({ countries: [], schemaVersion: 2 });
+    expect(result.ok && result.document).toMatchObject({ countries: [], schemaVersion: 3 });
+  });
+
+  it("imports a v2 file: a day's weather place becomes a one-place list", () => {
+    const result = parseTripDocumentValue(richTripV2);
+
+    expect(result).toMatchObject({ ok: true, upgradedFrom: 2 });
+    expect(result.ok && result.document.schemaVersion).toBe(3);
+    expect(result.ok && result.document.countries).toEqual(["NZ", "AU"]);
+    expect(result.ok && result.document.sections.map((section) => section.weatherPlaceIds))
+      .toEqual([[], [ids.lakeTown], [], []]);
+  });
+
+  it("upgrades v1 weather places through every step", () => {
+    const result = parseTripDocumentValue(richTripV1);
+
+    expect(result.ok && result.document.sections.find((section) => section.id === ids.day1)?.weatherPlaceIds)
+      .toEqual([ids.lakeTown]);
+  });
+
+  it("ignores a weatherPlaceIds field in a v2 file", () => {
+    // v2 never had `weatherPlaceIds`; the upgrade derives it from `weatherPlaceId` alone.
+    const result = parseTripDocumentValue({
+      ...richTripV2,
+      sections: richTripV2.sections.map((section) => ({ ...section, weatherPlaceIds: [ids.cafeA] })),
+    });
+
+    expect(result.ok && result.document.sections.map((section) => section.weatherPlaceIds))
+      .toEqual([[], [ids.lakeTown], [], []]);
   });
 
   it("ignores a countries field in a v1 file", () => {

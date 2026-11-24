@@ -4,7 +4,7 @@ import { TripError } from "../errors";
 
 import { changeSetColumns } from "./change-columns";
 
-import type { TripChangeOperation, TripRecordTable, TripSnapshot } from "./trip-snapshot";
+import type { TripChangeOperation, TripLinkTable, TripRecordTable, TripSnapshot } from "./trip-snapshot";
 
 /**
  * Applies change-set operations to a snapshot in memory, the way
@@ -20,7 +20,9 @@ import type { TripChangeOperation, TripRecordTable, TripSnapshot } from "./trip-
  */
 
 type Row = Record<string, unknown> & { id: string };
-type RecordKey = Exclude<keyof TripSnapshot, "trip" | "item_places">;
+type LinkKey = "item_places" | "section_weather_places";
+type RecordKey = Exclude<keyof TripSnapshot, "trip" | LinkKey>;
+type LinkRow = { place_id: string, sort_order?: number } & Record<string, unknown>;
 
 const SNAPSHOT_KEY = {
   itinerary_items: "items",
@@ -36,6 +38,12 @@ const SNAPSHOT_KEY = {
   trip_todo_categories: "todo_categories",
   trip_todos: "todos",
 } as const satisfies Record<TripRecordTable, RecordKey>;
+
+/** Link tables: a record (the owner) linked to places, ordered by sort_order. */
+const LINKS = {
+  itinerary_item_places: { key: "item_places", owner: "item_id", ownerTable: "itinerary_items" },
+  trip_section_weather_places: { key: "section_weather_places", owner: "section_id", ownerTable: "trip_sections" },
+} as const satisfies Record<TripLinkTable, { key: LinkKey, owner: string, ownerTable: TripRecordTable }>;
 
 /** Column defaults from the schema migration, for columns an insert may omit. */
 const INSERT_DEFAULTS: Record<TripRecordTable, Record<string, unknown>> = {
@@ -53,7 +61,7 @@ const INSERT_DEFAULTS: Record<TripRecordTable, Record<string, unknown>> = {
   trip_todos: { completed_at: null, completed_by: null, status: "open", visibility: "private" },
 };
 
-type ForeignKey = { child: RecordKey | "item_places", column: string, onDelete: "cascade" | "set null" };
+type ForeignKey = { child: RecordKey | LinkKey, column: string, onDelete: "cascade" | "set null" };
 
 /** The same-trip foreign keys of the schema migration, by referenced table. */
 const REFERENCED_BY: Partial<Record<RecordKey, ForeignKey[]>> = {
@@ -81,14 +89,15 @@ const REFERENCED_BY: Partial<Record<RecordKey, ForeignKey[]>> = {
     { child: "driving_plans", column: "origin_place_id", onDelete: "set null" },
     { child: "driving_plans", column: "destination_place_id", onDelete: "set null" },
     { child: "driving_stops", column: "place_id", onDelete: "set null" },
-    { child: "sections", column: "weather_place_id", onDelete: "set null" },
     { child: "sections", column: "parking_place_id", onDelete: "set null" },
     { child: "item_places", column: "place_id", onDelete: "cascade" },
+    { child: "section_weather_places", column: "place_id", onDelete: "cascade" },
     { child: "private_details", column: "place_id", onDelete: "cascade" },
   ],
   sections: [
     { child: "items", column: "section_id", onDelete: "cascade" },
     { child: "booking_items", column: "section_id", onDelete: "cascade" },
+    { child: "section_weather_places", column: "section_id", onDelete: "cascade" },
     { child: "todos", column: "section_id", onDelete: "set null" },
     { child: "notes", column: "section_id", onDelete: "cascade" },
     { child: "private_details", column: "section_id", onDelete: "cascade" },
@@ -163,7 +172,7 @@ class WorkingSnapshot {
   }
 
   /** Deletes matching rows and applies the foreign keys that point at them. */
-  private remove(key: RecordKey | "item_places", matches: (row: Record<string, unknown>) => boolean) {
+  private remove(key: RecordKey | LinkKey, matches: (row: Record<string, unknown>) => boolean) {
     const all = this.data[key] as unknown as Record<string, unknown>[];
     const removed = all.filter(matches);
 
@@ -173,7 +182,7 @@ class WorkingSnapshot {
 
     (this.data as Record<typeof key, unknown>)[key] = all.filter((row) => !matches(row));
 
-    if (key === "item_places") {
+    if (key === "item_places" || key === "section_weather_places") {
       return;
     }
 
@@ -192,27 +201,34 @@ class WorkingSnapshot {
     }
   }
 
-  linkPlace(row: { item_id: string, place_id: string, sort_order?: number }) {
-    const existing = this.data.item_places.find((link) => link.item_id === row.item_id && link.place_id === row.place_id);
+  private links(table: TripLinkTable): Record<string, unknown>[] {
+    return this.data[LINKS[table].key] as unknown as Record<string, unknown>[];
+  }
+
+  /** Links a place, or re-orders an existing link (the database upserts the sort order). */
+  link(table: TripLinkTable, row: LinkRow) {
+    const { owner, ownerTable } = LINKS[table];
+    const existing = this.links(table).find((link) => link[owner] === row[owner] && link.place_id === row.place_id);
 
     if (existing) {
       existing.sort_order = row.sort_order ?? 0;
       return;
     }
 
-    if (!this.find("itinerary_items", row.item_id) || !this.find("trip_places", row.place_id)) {
-      throw TripError.invalid("invalid_reference", "itinerary_item_places");
+    if (!this.find(ownerTable, String(row[owner])) || !this.find("trip_places", row.place_id)) {
+      throw TripError.invalid("invalid_reference", table);
     }
 
-    this.data.item_places.push({ item_id: row.item_id, place_id: row.place_id, sort_order: row.sort_order ?? 0 });
+    this.links(table).push({ [owner]: row[owner], place_id: row.place_id, sort_order: row.sort_order ?? 0 });
   }
 
-  unlinkPlace(row: { item_id: string, place_id: string }) {
-    const before = this.data.item_places.length;
+  unlink(table: TripLinkTable, row: LinkRow) {
+    const { key, owner } = LINKS[table];
+    const before = this.links(table).length;
 
-    this.remove("item_places", (link) => link.item_id === row.item_id && link.place_id === row.place_id);
+    this.remove(key, (link) => link[owner] === row[owner] && link.place_id === row.place_id);
 
-    if (this.data.item_places.length === before) {
+    if (this.links(table).length === before) {
       throw TripError.notFound();
     }
   }
@@ -229,11 +245,11 @@ export function applyOperations(
   for (const operation of operations) {
     if (operation.table === "trips") {
       Object.assign(working.data.trip, operation.row);
-    } else if (operation.table === "itinerary_item_places") {
+    } else if (operation.table === "itinerary_item_places" || operation.table === "trip_section_weather_places") {
       if (operation.op === "insert") {
-        working.linkPlace(operation.row);
+        working.link(operation.table, operation.row);
       } else {
-        working.unlinkPlace(operation.row);
+        working.unlink(operation.table, operation.row);
       }
     } else if (operation.op === "insert") {
       working.insert(operation.table, operation.row);

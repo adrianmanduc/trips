@@ -1,6 +1,12 @@
 import "server-only";
 
-import type { ItemPlaceRow, TripChangeOperation, TripChangeTable, TripRecordTable } from "./trip-snapshot";
+import type {
+  ItemPlaceRow,
+  SectionWeatherPlaceRow,
+  TripChangeOperation,
+  TripChangeTable,
+  TripRecordTable,
+} from "./trip-snapshot";
 import type {
   PrivateDetailFields,
   PrivateDetailTarget,
@@ -114,7 +120,6 @@ export const ENTITY_COLUMNS = {
       themeTag: "theme_tag",
       title: "title",
       travel: "travel_text",
-      weatherPlaceId: "weather_place_id",
     },
     table: "trip_sections",
   },
@@ -233,6 +238,7 @@ export function changeSetColumns(): Record<TripChangeTable, string[]> {
 
   columns.trips = [...Object.values(TRIP_COLUMNS), ...DATE_RANGE_TRIP_COLUMNS];
   columns.itinerary_item_places = ["item_id", "place_id", "sort_order"];
+  columns.trip_section_weather_places = ["section_id", "place_id", "sort_order"];
   columns.trip_private_details = ["category", "fields", ...Object.values(PRIVATE_DETAIL_TARGET_COLUMNS), "sort_order"];
 
   return columns;
@@ -266,6 +272,14 @@ export function toDatabaseOperations(changes: readonly TripChange[]): TripChange
       return change.op === "link"
         ? { op: "insert", row: { ...row, sort_order: change.sortOrder ?? 0 }, table: "itinerary_item_places" }
         : { op: "delete", row, table: "itinerary_item_places" };
+    }
+
+    if (change.entity === "sectionWeatherPlace") {
+      const row: SectionWeatherPlaceRow = { place_id: change.placeId, section_id: change.sectionId };
+
+      return change.op === "link"
+        ? { op: "insert", row: { ...row, sort_order: change.sortOrder ?? 0 }, table: "trip_section_weather_places" }
+        : { op: "delete", row, table: "trip_section_weather_places" };
     }
 
     const table: TripRecordTable = change.entity === "privateDetail"

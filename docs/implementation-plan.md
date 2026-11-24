@@ -254,7 +254,7 @@ Tables — every trip-owned table has `trip_id uuid not null references trips on
 - `trip_sections` — optional `date`, title, summary, sort_order, start/travel text, `pace`
   (relaxed|moderate|busy|travel_day|flexible), rhythm_note, theme_tag, overnight (`kind`
   place|in_transit|none + label), `booking_note` (admin-only), `driving_plan_id`, `accommodation_id`,
-  `weather_place_id`, `parking_place_id`, and `details jsonb` (optional ideas, Plan B
+  `parking_place_id`, and `details jsonb` (optional ideas, Plan B
   `{trigger,text}`, walks `[{name,grade,distance,duration,terrain,notes,link}]`, weather
   `{forecastText,forecastDate,link}`, parking text). **No IDs live inside `details`**; every
   reference is a real column. Partial unique index `(trip_id, date) where date is not null`.
@@ -264,6 +264,9 @@ Tables — every trip-owned table has `trip_id uuid not null references trips on
   links, sort_order, `accommodation_id`, `driving_plan_id`.
 - `itinerary_item_places` — (item_id, place_id, sort_order): one row for a single venue/attraction,
   several for a meal slot's candidates.
+- `trip_section_weather_places` — (section_id, place_id, sort_order): a day's weather places, up to
+  10 in order (checked by `trip_validate`). Replaced `trip_sections.weather_place_id` in migration
+  `20261124090000`; Trip JSON v3 carries them as `weatherPlaceIds`.
 - `trip_places` — name, kind (restaurant|cafe|attraction|parking|weather|lodging|airport|stop|other),
   locality, address, meal types, notes, links, and map fields, all optional in v1: `lat`, `lng`,
   `google_place_id`, `maps_url`, `coordinate_source` (`manual` | `maps_url` | `import` |
@@ -509,8 +512,8 @@ answers 409 and the list refreshes); WP9 adds the same delete to trip settings. 
 Import, then New trip (the main action last). Dates are formatted by `useCalendarDates`, never by
 `Intl` range formatting, whose spacing differs between server and browser ICU builds and broke
 hydration. Trip JSON versions are upgraded on import (see `docs/product/02-TRIP-JSON.md`,
-Versioning). Trips also carry `countries` (ISO alpha-2 codes, visiting order; Trip JSON v2,
-migration `20261123230000`), picked in New trip with `CountryPicker` and listed on the card next to
+Versioning; v3: up to 10 ordered weather places per day, `weatherPlaceIds`). Trips also carry
+`countries` (ISO alpha-2 codes, visiting order; Trip JSON v2, migration `20261123230000`), picked in New trip with `CountryPicker` and listed on the card next to
 a trip icon (`TripIcon`, `plane` for now; `TRIP_ICONS` is the set a future per-trip icon picks from).
 Country names are app copy in `messages/en/countries.json`, never `Intl.DisplayNames`, whose data
 differs between server and browser. New trip asks for
@@ -537,7 +540,18 @@ Delivered in four slices, reviewed and committed one by one. **Slice 1 (done):**
 read `useTripContext`). Phones get `TripBottomBar` (Summary, Days and Guides sheets, To-dos; room
 for Map). `ModeSwitch` keeps the page. Day colours `--day-1` … `--day-10` (white text >= 4.9:1,
 same in both themes) and `describeTripDays` (number, colour, overnight, new stay, today) feed the
-Summary, the day list and later the map. Guide routes other than Summary arrive in slices 2–4.
+Summary, the day list and later the map. **Slice 2 (done):** `…/days/<sectionId>` in both layouts
+renders `DayView` from `describeDayDetail` (references resolved within the trip, works on the
+shareable view), modelled on the NZ guide's day card (decided in the slice 2 review): a sticky
+day bar (day disc back to the top, quick links to every section present with the one being read
+marked, previous/next day), an intro card (day number and date, theme, title, description,
+Start/Travel/Pace strip, rhythm note, overnight and driving-plan chips), then the sections below,
+empty ones left out. Every section is a card that folds: Plan opens all; Travel opens the Timeline
+and To-dos; a quick link or a `#<section>` link opens its section. On trip pages other than the
+summary the shell's back link names the trip and returns to its summary; the summary keeps
+"All trips". `TodoList` (shared with Trip To-dos) ticks with `useSetTodoStatus` for viewers who
+hold `todo.setStatus` (`canTickTodos`: members in v1), rolls back with a retry toast on failure,
+and shows a read-only mark otherwise. The other guide routes arrive in slices 3–4.
 
 - **Plan and Travel are layouts, not permissions.** The same view components render both; the
   layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode
@@ -553,21 +567,24 @@ Summary, the day list and later the map. Guide routes other than Summary arrive 
   `--day-1` … `--day-10` in `tokens.css` (light and dark) used for day badges, the day list and
   timeline accents; one icon per place kind in lists and cards; layout components built as a list
   column that can later sit beside a map panel.
-- Day detail in the handoff's order: Overview (title, summary, theme tag, Start/Travel/Pace pill,
-  rhythm note, overnight chip) → Logistics (driving plan link, stay card, parking) → Bookings →
-  Timeline (time label, priority chip, links, meal slot "see options") → To-dos → Notes & tips →
-  Optional ideas → Plan B → Walking and trails → Weather. Empty optional sections hidden.
+- Day detail (order changed in the slice 2 review so the timeline leads): Intro (date, theme tag,
+  title, summary, Start/Travel/Pace, rhythm note, overnight chip) → Timeline (time badge, priority
+  chip, "See location", links, meal slot options) → Hotel (dedicated section, labelled "Hotels" as a guide: status, check-in and
+  out windows, address with Maps, breakfast, kitchen, parking, facilities) → Getting around (drive
+  row linking the driving guide, parking row) → Bookings → To-dos → Notes & tips → Optional ideas
+  → Plan B → Walks & trails → Weather. Empty optional sections hidden.
 - **Travel shell, designed for the phone first:**
   - Opening Travel mode while the trip is in progress lands on **today's day** (`getToday`,
     trip time zone); otherwise on the Summary. Today is highlighted in the day list and Summary.
   - A floating frosted-glass bottom bar within thumb reach, five tabs at most (decided in WP7
     polish): **Summary**, **Days** (a sheet listing every day with date, title and overnight
-    town), **Guides** (a sheet: Summary, Itinerary, Stays, Driving, Restaurants & cafés, To-dos,
-    and Resources when the viewer can see it), **To-dos** and **More** (a sheet: Resources,
+    town), **Guides** (a sheet: Itinerary, Hotels, Driving, Restaurants & cafés; pages the bar
+    already reaches by a tab or More are left out), **To-dos** and **More** (a sheet: Resources,
     Settings in Plan, the other layout, the trip download). **Today** (slice 4; hidden outside
     the trip, with a short reason in the day list) and the Milestone 3 **Map** tab must each
     replace a tab rather than add a sixth; which one is decided when they are built.
-  - A sticky day header with previous/next day buttons; swipe between days as an enhancement only.
+  - A sticky day bar with section quick links and previous/next day buttons; swipe between days as
+    an enhancement only.
   - The must-see highlight toggle (per-browser preference).
   - On desktop the same content uses side rails instead of the bottom bar.
 - **Plan layout (read side):** the denser, overview-first arrangement used for planning: whole
@@ -577,9 +594,12 @@ Summary, the day list and later the map. Guide routes other than Summary arrive 
   to-dos in Plan and in Travel (full-row tap target, optimistic update via `useSetTodoStatus`).
   Viewers without it see the status as a read-only mark. Adding, editing, moving and deleting are
   Plan-layout edit controls (WP8).
-- The day view on a phone puts what you need in the moment first: overview, then logistics (drive,
-  stay with tap-to-navigate address, parking), then the timeline; longer sections (walks, Plan B,
-  bookings) are collapsible.
+- The day view on a phone puts what you need in the moment first: the intro, then the timeline
+  open; every other section folds to one line with a hint (stay name, travel time, counts) and
+  opens from the day bar's quick links.
+- Local development seeds a git-ignored `src/features/trips/server/dev-trip.local.json` (a real
+  trip with prices, booking references and personal details removed) when present, else the
+  synthetic fixture; `/api/dev/sign-in?reseed=1` replaces the dev workspace's trips.
 - **Verify**: RTL per section incl. empty states; view built from the rich fixture; landing on today
   vs Summary with a mocked clock; to-do tick in either layout updates both the day view and Trip
   To-dos and rolls back on failure; Travel renders no edit controls apart from to-do checkboxes; a

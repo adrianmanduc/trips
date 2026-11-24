@@ -19,6 +19,7 @@ import { describeTripDays } from "../../domain/trip-days";
 import { TripDaysNav, TripGuidesNav, TripMoreNav } from "./trip-nav";
 import { useTripPage } from "./use-trip-page";
 
+import type { TripGuide } from "./trip-guides";
 import type { TripLayout } from "./use-trip-page";
 import type { LucideIcon } from "lucide-react";
 
@@ -33,6 +34,9 @@ const ACTIVE = "bg-brand-subtle text-foreground [&>svg]:text-brand";
 
 /** Pages reached from the More sheet. */
 const MORE_PAGES = ["resources", "settings", "preview"];
+
+/** Guides the bar already reaches (their own tab, or More), so the Guides sheet leaves them out. */
+const TABBED_GUIDES: readonly TripGuide[] = ["summary", "todos", "resources"];
 
 function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) {
   return (
@@ -104,7 +108,9 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
           </SheetHeader>
           <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5">
             {sheet === "days" && <TripDaysNav days={days} layout={layout} tripId={tripId} onNavigate={close} />}
-            {sheet === "guides" && <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />}
+            {sheet === "guides" && (
+              <TripGuidesNav exclude={TABBED_GUIDES} layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />
+            )}
             {sheet === "more" && <TripMoreNav layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />}
           </div>
         </SheetContent>

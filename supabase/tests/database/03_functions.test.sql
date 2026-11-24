@@ -1,5 +1,5 @@
 -- Trip functions: tenancy, snapshots, create, change sets, to-do status, the
--- Highlights read path, delete and unlock throttling.
+-- Highlights read path, day weather places, delete and unlock throttling.
 --
 -- Workspace A holds trip A (dated, with public and private content) and trip
 -- B. Workspace B holds trip X. Nothing of trip B may be reachable through
@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(69);
 
 insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'owner@example.test');
 
@@ -470,6 +470,98 @@ select ok(
 select ok(
   public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000')::text ~ 'SENTINEL-PRICE',
   'the full snapshot still holds private values'
+);
+
+
+-- ---------------------------------------------------------------------------
+-- Day weather places (trip W in workspace A: 11 places, one undated day)
+-- ---------------------------------------------------------------------------
+
+select is(
+  public.trip_create_from_snapshot(
+    '0a000000-0000-4000-8000-000000000000',
+    jsonb_build_object(
+      'trip', '{"id": "c5000000-0000-4000-8000-000000000000", "slug": "weather", "title": "Weather"}'::jsonb,
+      'places', (
+        select jsonb_agg(jsonb_build_object('id', format('c5000000-0000-4000-8000-%s', lpad(n::text, 12, '0')), 'name', 'Town ' || n))
+        from generate_series(101, 111) as n
+      ),
+      'sections', '[{"id": "c5000000-0000-4000-8000-000000000005", "title": "Ideas", "sort_order": 1}]'::jsonb,
+      'section_weather_places', '[
+        {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "c5000000-0000-4000-8000-000000000102", "sort_order": 0},
+        {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "c5000000-0000-4000-8000-000000000101", "sort_order": 1}
+      ]'::jsonb
+    ),
+    'e0000000-0000-4000-8000-000000000003', 'import', null
+  ),
+  'c5000000-0000-4000-8000-000000000000'::uuid,
+  'a trip is created from a snapshot with its days'' weather places'
+);
+
+select is(
+  (select array_agg(x ->> 'place_id' order by i)
+   from jsonb_array_elements(public.trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000')
+     -> 'section_weather_places') with ordinality as w(x, i)),
+  array['c5000000-0000-4000-8000-000000000102', 'c5000000-0000-4000-8000-000000000101'],
+  'the snapshot returns a day''s weather places in their order, as they were created'
+);
+
+select is(
+  (select array_agg(x ->> 'place_id' order by i)
+   from jsonb_array_elements(public.highlights_trip_snapshot('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000')
+     -> 'section_weather_places') with ordinality as w(x, i)),
+  array['c5000000-0000-4000-8000-000000000102', 'c5000000-0000-4000-8000-000000000101'],
+  'Highlights shows a day''s weather places, in order'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000', null,
+    (select jsonb_agg(jsonb_build_object('op', 'insert', 'table', 'trip_section_weather_places', 'row', jsonb_build_object(
+       'section_id', 'c5000000-0000-4000-8000-000000000005',
+       'place_id', format('c5000000-0000-4000-8000-%s', lpad(n::text, 12, '0')), 'sort_order', n)))
+     from generate_series(103, 111) as n), null)$sql$,
+  'TR422', null, 'an 11th weather place for a day is rejected'
+);
+
+select lives_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000', null,
+    (select jsonb_agg(jsonb_build_object('op', 'insert', 'table', 'trip_section_weather_places', 'row', jsonb_build_object(
+       'section_id', 'c5000000-0000-4000-8000-000000000005',
+       'place_id', format('c5000000-0000-4000-8000-%s', lpad(n::text, 12, '0')), 'sort_order', n)))
+     from generate_series(103, 110) as n), null)$sql$,
+  'a day can have ten weather places'
+);
+
+select is(
+  (select count(*)::integer from public.trip_section_weather_places where section_id = 'c5000000-0000-4000-8000-000000000005'),
+  10,
+  'the rejected change set added nothing; the accepted one added its links'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000', null,
+    '[{"op": "delete", "table": "trip_section_weather_places", "row": {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "c5000000-0000-4000-8000-000000000101"}},
+      {"op": "insert", "table": "trip_section_weather_places", "row": {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "a0000000-0000-4000-8000-000000000001"}}]'::jsonb, null)$sql$,
+  '23503', null, 'a day cannot show the weather of a place of another trip'
+);
+
+select lives_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000', null,
+    '[{"op": "insert", "table": "trip_section_weather_places", "row": {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "c5000000-0000-4000-8000-000000000101", "sort_order": -1}}]'::jsonb, null)$sql$,
+  'linking an already linked weather place re-orders it'
+);
+
+select is(
+  (select place_id from public.trip_section_weather_places
+   where section_id = 'c5000000-0000-4000-8000-000000000005' order by sort_order limit 1),
+  'c5000000-0000-4000-8000-000000000101'::uuid,
+  'the re-ordered weather place comes first'
+);
+
+select throws_ok(
+  $sql$select public.trip_apply_changes('0a000000-0000-4000-8000-000000000000', 'c5000000-0000-4000-8000-000000000000', null,
+    '[{"op": "delete", "table": "trip_section_weather_places", "row": {"section_id": "c5000000-0000-4000-8000-000000000005", "place_id": "c5000000-0000-4000-8000-000000000111"}}]'::jsonb, null)$sql$,
+  'TR404', null, 'unlinking a weather place that is not linked fails'
 );
 
 

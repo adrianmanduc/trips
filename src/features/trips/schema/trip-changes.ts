@@ -142,7 +142,6 @@ export const TRIP_CHANGE_ENTITIES = {
       themeTag: optionalText(60),
       title: nonBlank(TEXT_LIMITS.title),
       travel: optionalText(TEXT_LIMITS.title),
-      weatherPlaceId: optionalId,
     },
     required: ["title", "sortOrder"],
   },
@@ -307,6 +306,15 @@ export const tripChangeSchema = z.union([
     sortOrder: sortOrder.optional(),
   }),
   z.strictObject({ entity: z.literal("itemPlace"), itemId: id, op: z.literal("unlink"), placeId: id }),
+  // A day's weather places: linking an already linked place re-orders it.
+  z.strictObject({
+    entity: z.literal("sectionWeatherPlace"),
+    op: z.literal("link"),
+    placeId: id,
+    sectionId: id,
+    sortOrder: sortOrder.optional(),
+  }),
+  z.strictObject({ entity: z.literal("sectionWeatherPlace"), op: z.literal("unlink"), placeId: id, sectionId: id }),
   z.strictObject({ entity: z.literal("privateDetail"), fields: privateDetailFields, id, op: z.literal("create") }),
   z.strictObject({
     entity: z.literal("privateDetail"),

@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(49);
 
 insert into public.workspaces (id, name) values ('0a000000-0000-4000-8000-000000000000', 'Workspace');
 
@@ -47,6 +47,9 @@ insert into public.itinerary_items (id, trip_id, section_id, type, title, sort_o
   ('b0000000-0000-4000-8000-000000000006', 'b0000000-0000-4000-8000-000000000000',
    'b0000000-0000-4000-8000-000000000005', 'activity', 'Museum', 1);
 
+insert into public.trip_section_weather_places (trip_id, section_id, place_id) values
+  ('a0000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000001');
+
 insert into public.trip_booking_items (id, trip_id, section_id, name, sort_order) values
   ('a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000000',
    'a0000000-0000-4000-8000-000000000005', 'Boat', 1),
@@ -77,7 +80,7 @@ insert into public.trip_share_links (id, trip_id, name, access_level, enabled, p
 
 
 -- ---------------------------------------------------------------------------
--- A record of trip A can never reference a record of trip B (25 links)
+-- A record of trip A can never reference a record of trip B (26 links)
 -- ---------------------------------------------------------------------------
 
 select throws_ok($$update public.trip_accommodations set place_id = 'b0000000-0000-4000-8000-000000000001'
@@ -94,8 +97,12 @@ select throws_ok($$update public.trip_sections set driving_plan_id = 'b0000000-0
   where id = 'a0000000-0000-4000-8000-000000000005'$$, '23503', null, 'day driving plan stays in its trip');
 select throws_ok($$update public.trip_sections set accommodation_id = 'b0000000-0000-4000-8000-000000000002'
   where id = 'a0000000-0000-4000-8000-000000000005'$$, '23503', null, 'day accommodation stays in its trip');
-select throws_ok($$update public.trip_sections set weather_place_id = 'b0000000-0000-4000-8000-000000000001'
-  where id = 'a0000000-0000-4000-8000-000000000005'$$, '23503', null, 'day weather place stays in its trip');
+select throws_ok($$insert into public.trip_section_weather_places (trip_id, section_id, place_id) values
+  ('a0000000-0000-4000-8000-000000000000', 'b0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000001')$$,
+  '23503', null, 'day-weather link day stays in its trip');
+select throws_ok($$insert into public.trip_section_weather_places (trip_id, section_id, place_id) values
+  ('a0000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000005', 'b0000000-0000-4000-8000-000000000001')$$,
+  '23503', null, 'day-weather link place stays in its trip');
 select throws_ok($$update public.trip_sections set parking_place_id = 'b0000000-0000-4000-8000-000000000001'
   where id = 'a0000000-0000-4000-8000-000000000005'$$, '23503', null, 'day parking place stays in its trip');
 select throws_ok($$update public.itinerary_items set section_id = 'b0000000-0000-4000-8000-000000000005'
@@ -189,6 +196,12 @@ select is(
   (select count(*)::integer from public.itinerary_items where trip_id = 'a0000000-0000-4000-8000-000000000000'),
   0,
   'deleting a day deletes its itinerary items'
+);
+
+select is(
+  (select count(*)::integer from public.trip_section_weather_places where trip_id = 'a0000000-0000-4000-8000-000000000000'),
+  0,
+  'deleting a day deletes its weather-place links, not the places'
 );
 
 delete from public.trips where id = 'a0000000-0000-4000-8000-000000000000';

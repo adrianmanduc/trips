@@ -25,6 +25,8 @@ export type TripDocumentIssueCode =
   // Meaning
   | "duplicate_id"
   | "unknown_reference"
+  /** The same record listed twice where each may appear once (a day's weather places). */
+  | "duplicate_reference"
   | "invalid_date"
   | "invalid_time_zone"
   | "invalid_currency"

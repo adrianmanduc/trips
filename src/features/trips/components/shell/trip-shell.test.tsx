@@ -81,6 +81,14 @@ describe("TripShell", () => {
     expect(screen.getByRole("link", { name: "All trips" }).getAttribute("href")).toBe("/");
   });
 
+  it("links back to the trip's summary from any other trip page", () => {
+    mocks.pathname = `/trips/${tripId}/plan/days/${ids.day2}`;
+    renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>);
+
+    expect(screen.queryByRole("link", { name: "All trips" })).toBeNull();
+    expect(screen.getByRole("link", { name: trip.title }).getAttribute("href")).toBe(`/trips/${tripId}/plan`);
+  });
+
   it("says when the trip does not exist", async () => {
     mocks.getTrip.mockRejectedValueOnce(notFoundError());
     renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>, { cached: false });
@@ -155,6 +163,16 @@ describe("TripBottomBar", () => {
     expect(within(dialog).getByRole("link", { name: /Settings/ }).getAttribute("aria-disabled")).toBe("true");
     expect(within(dialog).getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
     expect(within(dialog).getByRole("link", { name: "Download trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
+  });
+
+  it("lists only the guides the bar does not already reach", async () => {
+    renderWith(<TripBottomBar layout="travel" tripId={tripId} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guides" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(within(dialog).getAllByRole("link").map((link) => link.textContent))
+      .toEqual(["Itinerary", "Hotels", "Driving", "Restaurants & cafés"]);
   });
 
   it("marks Days as the current tab on a day page", () => {

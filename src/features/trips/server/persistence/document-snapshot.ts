@@ -175,6 +175,7 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
       url: resource.url,
       visibility: resource.visibility,
     })),
+    section_weather_places: [],
     sections: [],
     todo_categories: document.todoCategories.map((category, index) => ({
       id: category.id,
@@ -230,7 +231,10 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
       theme_tag: orNull(section.themeTag),
       title: section.title,
       travel_text: orNull(section.travel),
-      weather_place_id: orNull(section.weatherPlaceId),
+    });
+
+    section.weatherPlaceIds.forEach((placeId, placeIndex) => {
+      snapshot.section_weather_places.push({ place_id: placeId, section_id: section.id, sort_order: placeIndex });
     });
 
     section.items.forEach((item, itemIndex) => {
@@ -309,6 +313,7 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
   const { trip } = snapshot;
   const itemsBySection = groupBy(bySortOrder(snapshot.items), (row) => row.section_id);
   const placesByItem = groupBy(bySortOrder(snapshot.item_places), (row) => row.item_id);
+  const weatherPlacesBySection = groupBy(bySortOrder(snapshot.section_weather_places), (row) => row.section_id);
   const bookingsBySection = groupBy(bySortOrder(snapshot.booking_items), (row) => row.section_id);
   const notesBySection = groupBy(bySortOrder(snapshot.notes), (row) => row.section_id);
   const stopsByPlan = groupBy(bySortOrder(snapshot.driving_stops), (row) => row.plan_id);
@@ -434,7 +439,7 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
       themeTag: optional(row.theme_tag),
       title: row.title,
       travel: optional(row.travel_text),
-      weatherPlaceId: optional(row.weather_place_id),
+      weatherPlaceIds: (weatherPlacesBySection.get(row.id) ?? []).map((link) => link.place_id),
     })),
     sensitive: bySortOrder(snapshot.private_details).map(sensitiveFromRow),
     slug: trip.slug,

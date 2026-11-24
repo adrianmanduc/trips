@@ -114,7 +114,7 @@ export function remapTripIds(document: TripDocument, newId: () => string = defau
         itemId: toOptional(note.itemId, `sections[${s}].notes[${n}].itemId`),
       })),
       parkingPlaceId: toOptional(section.parkingPlaceId, `sections[${s}].parkingPlaceId`),
-      weatherPlaceId: toOptional(section.weatherPlaceId, `sections[${s}].weatherPlaceId`),
+      weatherPlaceIds: section.weatherPlaceIds.map((placeId, w) => to(placeId, `sections[${s}].weatherPlaceIds[${w}]`)),
     })),
     sensitive: document.sensitive.map((detail, d) => ({
       ...detail,

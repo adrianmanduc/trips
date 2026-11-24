@@ -21,6 +21,7 @@ export type TripSnapshot = {
   sections: SnapshotRow<"trip_sections">[],
   items: SnapshotRow<"itinerary_items">[],
   item_places: Omit<Tables<"itinerary_item_places">, "trip_id" | "created_at">[],
+  section_weather_places: Omit<Tables<"trip_section_weather_places">, "trip_id" | "created_at">[],
   booking_items: SnapshotRow<"trip_booking_items">[],
   todo_categories: SnapshotRow<"trip_todo_categories">[],
   todos: SnapshotRow<"trip_todos">[],
@@ -36,9 +37,13 @@ export type TripRecordTable =
   | "trip_todo_categories" | "trip_todos" | "trip_notes" | "trip_resources" | "trip_private_details";
 
 /** Tables a change set may touch (see `trip_mutable_columns` in the database). */
-export type TripChangeTable = TripRecordTable | "trips" | "itinerary_item_places";
+export type TripChangeTable = TripRecordTable | "trips" | TripLinkTable;
+
+/** Link tables: no id or version of their own, keyed by both ends. */
+export type TripLinkTable = "itinerary_item_places" | "trip_section_weather_places";
 
 export type ItemPlaceRow = { item_id: string, place_id: string, sort_order?: number };
+export type SectionWeatherPlaceRow = { section_id: string, place_id: string, sort_order?: number };
 
 /**
  * One operation of a change set, as `trip_apply_changes` expects it. Insert
@@ -53,7 +58,9 @@ export type TripChangeOperation =
   /** The trip row itself; it is only ever updated. */
   | { op: "update", table: "trips", row: Record<string, unknown> }
   /** Item–place links have no id of their own. */
-  | { op: "insert" | "delete", table: "itinerary_item_places", row: ItemPlaceRow };
+  | { op: "insert" | "delete", table: "itinerary_item_places", row: ItemPlaceRow }
+  /** Day–weather-place links likewise; insert links or re-orders, delete unlinks. */
+  | { op: "insert" | "delete", table: "trip_section_weather_places", row: SectionWeatherPlaceRow };
 
 /** Sensitive targets in the document and their private-detail columns. */
 export const SENSITIVE_TARGET_COLUMNS = {

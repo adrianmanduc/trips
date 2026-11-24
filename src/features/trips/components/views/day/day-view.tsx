@@ -1,0 +1,213 @@
+"use client";
+
+import {
+  BedDoubleIcon, CalendarX2Icon, CloudSunIcon, FootprintsIcon, LightbulbIcon, ListChecksIcon, ListOrderedIcon,
+  MessageSquareTextIcon, RouteIcon, TicketIcon, UmbrellaIcon
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { useText } from "@/hooks/use-text";
+
+import { describeDayDetail } from "../../../domain/day-detail";
+import { useTripContext } from "../../shell/trip-context";
+import { useTripPage } from "../../shell/use-trip-page";
+import { TodoList } from "../todo-list";
+
+import { DayBar } from "./day-bar";
+import {
+  DayBookings, DayIdeas, DayNotes, DayPlanB, DayWalks, DayWeather, hasWeather
+} from "./day-extras";
+import { DayGettingAround, hasGettingAround } from "./day-getting-around";
+import { DayIntro } from "./day-intro";
+import { DaySection } from "./day-parts";
+import { DayStay } from "./day-stay";
+import { DayTimeline } from "./day-timeline";
+
+import type { DayDetail } from "../../../domain/day-detail";
+import type { TripLayout } from "../../shell/use-trip-page";
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+type SectionId = "timeline" | "stay" | "getting-around" | "bookings" | "todos" | "notes" | "ideas" | "plan-b" | "walks" | "weather";
+
+type SectionSpec = { id: SectionId, icon: LucideIcon, title: string, aside?: string, body: ReactNode };
+
+/** Sections that start open in Travel, where the moment's plan comes first; Plan opens everything. */
+const TRAVEL_OPEN: readonly SectionId[] = ["timeline", "todos"];
+
+function initiallyOpen(layout: TripLayout, ids: SectionId[]): Set<string> {
+  return new Set(layout === "plan" ? ids : ids.filter((id) => TRAVEL_OPEN.includes(id)));
+}
+
+/** The day's sections in page order, leaving out any with nothing to show. */
+function useDaySections(detail: DayDetail): SectionSpec[] {
+  const t = useText("trips.trip.day");
+  const { details } = detail.section;
+  const bookingNote = "bookingNote" in detail.section ? detail.section.bookingNote : undefined;
+  const openTodos = detail.todos.filter((todo) => todo.status !== "done").length;
+  const sections: (SectionSpec | false | undefined | null)[] = [
+    {
+      body: <DayTimeline timeline={detail.timeline} />,
+      icon: ListOrderedIcon,
+      id: "timeline",
+      title: t("sections.timeline"),
+    },
+    detail.stay && {
+      aside: detail.stay.name, body: <DayStay stay={detail.stay} />, icon: BedDoubleIcon, id: "stay", title: t("sections.stay"),
+    },
+    hasGettingAround(detail) && {
+      aside: detail.drivingPlan?.estimatedTravel,
+      body: <DayGettingAround detail={detail} />,
+      icon: RouteIcon,
+      id: "getting-around",
+      title: t("sections.gettingAround"),
+    },
+    (detail.section.bookings.length > 0 || Boolean(bookingNote)) && {
+      aside: detail.section.bookings.length > 0 ? t("count", { count: detail.section.bookings.length }) : undefined,
+      body: <DayBookings section={detail.section} />,
+      icon: TicketIcon,
+      id: "bookings",
+      title: t("sections.bookings"),
+    },
+    detail.todos.length > 0 && {
+      aside: t("todosLeft", { count: openTodos }), body: <TodoList todos={detail.todos} />, icon: ListChecksIcon, id: "todos", title: t("sections.todos"),
+    },
+    detail.notes.length > 0 && {
+      body: <DayNotes notes={detail.notes} />, icon: MessageSquareTextIcon, id: "notes", title: t("sections.notes"),
+    },
+    details.optionalIdeas && details.optionalIdeas.length > 0 && {
+      body: <DayIdeas ideas={details.optionalIdeas} />, icon: LightbulbIcon, id: "ideas", title: t("sections.ideas"),
+    },
+    details.planB && {
+      aside: details.planB.trigger, body: <DayPlanB planB={details.planB} />, icon: UmbrellaIcon, id: "plan-b", title: t("sections.planB"),
+    },
+    details.walks && details.walks.length > 0 && {
+      aside: t("count", { count: details.walks.length }), body: <DayWalks walks={details.walks} />, icon: FootprintsIcon, id: "walks", title: t("sections.walks"),
+    },
+    hasWeather(details.weather, detail.weatherPlaces) && {
+      aside: detail.weatherPlaces.map((place) => place.name).join(", ") || undefined,
+      body: <DayWeather places={detail.weatherPlaces} weather={details.weather} />,
+      icon: CloudSunIcon,
+      id: "weather",
+      title: t("sections.weather"),
+    },
+  ];
+
+  return sections.filter((section): section is SectionSpec => Boolean(section));
+}
+
+function DayNotFound() {
+  const t = useText("trips.trip.day");
+  const { layout, tripId } = useTripContext();
+  const { href } = useTripPage(tripId, layout);
+
+  return (
+    <div className="mx-auto mt-8 max-w-lg rounded-3xl border border-border bg-card px-6 py-14 text-center shadow-xs" role="alert">
+      <span aria-hidden="true" className="mx-auto inline-flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+        <CalendarX2Icon className="size-6" strokeWidth={1.75} />
+      </span>
+      <h1 className="mt-8 text-2xl font-semibold tracking-tight text-balance">{t("notFoundTitle")}</h1>
+      <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-balance text-muted-foreground">{t("notFoundDescription")}</p>
+      <div className="mt-8 flex justify-center">
+        <Button href={href("")} size="lg">{t("backToSummary")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
+  const { days, layout } = useTripContext();
+  const sections = useDaySections(detail);
+  const [open, setOpen] = useState(() => initiallyOpen(layout, sections.map((section) => section.id)));
+  const day = days[index];
+
+  const setSectionOpen = (id: string, isOpen: boolean) => {
+    setOpen((current) => {
+      const next = new Set(current);
+
+      if (isOpen) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+
+      return next;
+    });
+  };
+
+  const jump = (id: string) => {
+    setSectionOpen(id, true);
+    // After the section has opened, so it scrolls to its final position.
+    requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      window.history.replaceState(null, "", `#${id}`);
+    });
+  };
+
+  // A link from elsewhere (e.g. Trip To-dos → `#todos`) opens that section. After the first
+  // paint, so the server-rendered and hydrated pages agree on which sections are open.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+
+    if (!sections.some((section) => section.id === id)) {
+      return undefined;
+    }
+
+    const frame = requestAnimationFrame(() => jump(id));
+
+    return () => cancelAnimationFrame(frame);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    // The bar is a direct child of the article so it stays pinned for the whole day.
+    <article className="flex flex-col gap-4">
+      <DayBar
+        day={day}
+        next={days[index + 1] ?? null}
+        previous={days[index - 1] ?? null}
+        sections={sections.map(({ id, title }) => ({ id, label: title }))}
+        onJump={jump}
+      />
+      <DayIntro day={day} detail={detail} />
+      {sections.map(({
+        aside, body, icon, id, title
+      }) => (
+        <DaySection
+          key={id}
+          aside={open.has(id) ? undefined : aside}
+          icon={icon}
+          id={id}
+          open={open.has(id)}
+          title={title}
+          onOpenChange={(isOpen) => setSectionOpen(id, isOpen)}
+        >
+          {body}
+        </DaySection>
+      ))}
+    </article>
+  );
+}
+
+/**
+ * One day, modelled on the trip guide's day card: a pinned bar with quick
+ * links to the day's sections, the day's introduction (date, theme, title,
+ * description, rhythm, overnight), then the timeline first, the stay,
+ * getting around, bookings, to-dos (`#todos`), notes and tips, optional
+ * ideas, Plan B, walks and weather. Empty sections are left out. Every
+ * section folds: Plan opens them all; Travel opens the timeline and to-dos.
+ */
+export function DayView({ sectionId }: { sectionId: string }) {
+  const { days, model } = useTripContext();
+  const detail = describeDayDetail(model.trip, sectionId);
+  const index = days.findIndex((day) => day.sectionId === sectionId);
+
+  if (!detail || index === -1) {
+    return <DayNotFound />;
+  }
+
+  return <DayContent detail={detail} index={index} />;
+}

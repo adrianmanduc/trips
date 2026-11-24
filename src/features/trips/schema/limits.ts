@@ -20,6 +20,8 @@ export const TRIP_DOCUMENT_LIMITS = {
   sensitive: 2000,
   links: 20,
   placesPerItem: 30,
+  /** Mirrored by `trip_validate` in the database. */
+  weatherPlacesPerSection: 10,
   optionalIdeas: 50,
   walks: 30,
   mealTypes: 10,

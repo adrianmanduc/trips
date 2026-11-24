@@ -16,6 +16,7 @@ import { useLayoutSwitch } from "./mode-switch";
 import { guidesFor } from "./trip-guides";
 import { useTripPage } from "./use-trip-page";
 
+import type { TripGuide } from "./trip-guides";
 import type { TripLayout } from "./use-trip-page";
 import type { TripDay, TripView } from "../../domain/trip-days";
 
@@ -33,14 +34,16 @@ const ITEM = `
 
 const CURRENT = "bg-brand-subtle font-medium text-foreground [&>svg]:text-brand";
 
-/** The trip's guide pages. */
-export function TripGuidesNav({ layout, onNavigate, trip, tripId }: NavProps & { trip: TripView }) {
+/** The trip's guide pages, without those listed in `exclude` (e.g. pages the phone bar reaches another way). */
+export function TripGuidesNav({
+  exclude = [], layout, onNavigate, trip, tripId,
+}: NavProps & { trip: TripView, exclude?: readonly TripGuide[] }) {
   const t = useText("trips.trip.nav");
   const { href, isCurrent } = useTripPage(tripId, layout);
 
   return (
     <ul className="flex flex-col gap-0.5">
-      {guidesFor(trip).map(({ icon: Icon, key, page }) => (
+      {guidesFor(trip).filter((guide) => !exclude.includes(guide.key)).map(({ icon: Icon, key, page }) => (
         <li key={key}>
           <Link
             aria-current={isCurrent(page) ? "page" : undefined}

@@ -64,6 +64,25 @@ describe("toDatabaseOperations", () => {
     ]);
   });
 
+  it("links, re-orders and unlinks a day's weather places by insert and delete", () => {
+    const { changes } = tripChangeSetSchema.parse({
+      changes: [
+        { entity: "sectionWeatherPlace", op: "link", placeId: id, sectionId },
+        {
+          entity: "sectionWeatherPlace", op: "link", placeId: id, sectionId, sortOrder: 2
+        },
+        { entity: "sectionWeatherPlace", op: "unlink", placeId: id, sectionId },
+      ],
+      expectedRevision: 4,
+    });
+
+    expect(toDatabaseOperations(changes)).toEqual([
+      { op: "insert", row: { place_id: id, section_id: sectionId, sort_order: 0 }, table: "trip_section_weather_places" },
+      { op: "insert", row: { place_id: id, section_id: sectionId, sort_order: 2 }, table: "trip_section_weather_places" },
+      { op: "delete", row: { place_id: id, section_id: sectionId }, table: "trip_section_weather_places" },
+    ]);
+  });
+
   it("sends every private-detail target so moving a detail clears the old one", () => {
     const change = tripChangeSchema.parse({
       entity: "privateDetail",
@@ -95,6 +114,8 @@ describe("changeSetColumns", () => {
     expect(columns.trip_todos).not.toContain("completed_by");
     // Written by the date-range flow only; editor change sets cannot set it.
     expect(columns.trips).toContain("start_date");
-    expect(Object.keys(columns)).toHaveLength(14);
+    expect(columns.trip_sections).not.toContain("weather_place_id");
+    expect(columns.trip_section_weather_places).toEqual(["section_id", "place_id", "sort_order"]);
+    expect(Object.keys(columns)).toHaveLength(15);
   });
 });

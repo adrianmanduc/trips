@@ -36,8 +36,11 @@ Requires Node.js 24 or newer and pnpm.
 10. Preview the component system at http://localhost:3090/dev/theme-playground (development only).
 11. To look at signed-in pages without Google, run `pnpm dev:local` (needs `pnpm db:start`) and open
     http://localhost:3091/api/dev/sign-in. It runs a second dev server against the **local** stack,
-    signs in as a test account (`dev-user@trips.test`, its own workspace) and seeds two synthetic
-    trips on first use. The route exists only in development and refuses any hosted Supabase project.
+    signs in as a test account (`dev-user@trips.test`, its own workspace) and seeds two trips on
+    first use: the synthetic test trip, or your own trip when a git-ignored
+    `src/features/trips/server/dev-trip.local.json` (canonical Trip JSON, private details removed)
+    exists, plus a copy of it in progress today. Add `?reseed=1` to replace them after changing that
+    file. The route exists only in development and refuses any hosted Supabase project.
 
 ## Access and workspaces
 

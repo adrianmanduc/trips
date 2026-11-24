@@ -6,17 +6,17 @@ Use strict, versioned Zod schemas as the authority and generate JSON Schema for 
 
 | Field | Contract |
 | --- | --- |
-| `schemaVersion` | The current version (`2`). Older versions are upgraded on import; newer, missing or malformed versions are reported explicitly (see Versioning below). Legacy normalisation was dropped (DECISIONS.md). |
+| `schemaVersion` | The current version (`3`). Older versions are upgraded on import; newer, missing or malformed versions are reported explicitly (see Versioning below). Legacy normalisation was dropped (DECISIONS.md). |
 | `id`, `slug`, `title` | Document UUID, portable slug, and nonempty title. Slugs are metadata. The share path uses the database trip UUID. |
 | `status`, `summary` | Draft, planned, or archived, plus an optional plain-text summary. |
 | `travelWindow` | Optional month with optional year, or an inclusive start and end date. Use local calendar dates. |
 | `planningNotes` | Structured trip-wide notes with ID, kind, text, and visibility. |
-| `sections` | Ordered days or undated sections with IDs, dates where known, titles, summaries, Start, Travel, Pace, driving and accommodation references, notes, ordered timeline items, and optional structured day details. |
+| `sections` | Ordered days or undated sections with IDs, dates where known, titles, summaries, Start, Travel, Pace, driving and accommodation references, up to 10 ordered weather places (`weatherPlaceIds`), notes, ordered timeline items, and optional structured day details. |
 | `places`, `accommodations`, `drivingPlans` | Reusable trip records with stable IDs. Add these collections as optional inputs for v1 compatibility. |
 | `todos` | Trip-wide and day-linked tasks, each with an ID, title, optional details, status, order, visibility, and optional section ID. An omitted section ID means trip-wide. |
 | `sensitive` | Optional prices, personal details, booking references, and private notes attached by target ID or scoped to the trip. |
 
-Items have stable IDs, type, title, and state (idea, tentative, or confirmed). Types include flight, drive, lodging, activity, venue, and note. Optional descriptions, location, local timestamps, and same-trip references to places, accommodations, and driving plans support the timeline and guides. Weather can reference a place. Import legacy inline lodging, drive, and venue details into compatible linked records while preserving item data and order. Preserve existing v1 fields and default older entries safely. Local timestamps use ISO dates, 24-hour time, and IANA time zones. Compare complete timestamps by instant and report ambiguous or nonexistent local times for correction. Allow lodging to span dates and flights to cross zones.
+Items have stable IDs, type, title, and state (idea, tentative, or confirmed). Types include flight, drive, lodging, activity, venue, and note. Optional descriptions, location, local timestamps, and same-trip references to places, accommodations, and driving plans support the timeline and guides. A day's weather can reference up to 10 places, in display order. Import legacy inline lodging, drive, and venue details into compatible linked records while preserving item data and order. Preserve existing v1 fields and default older entries safely. Local timestamps use ISO dates, 24-hour time, and IANA time zones. Compare complete timestamps by instant and report ambiguous or nonexistent local times for correction. Allow lodging to span dates and flights to cross zones.
 
 Normalized notes have a stable ID, text, and private or shareable visibility. If an earlier draft JSON marks a note with booking status, import a corresponding to-do with the same scope, status, and visibility while preserving the source note. Keep planning note kinds such as preference, open question, or idea. Normalize legacy day note text and note items to standalone private notes. Preserve their text and item placement, and remap any references to the resulting note. Where legacy note items contain additional fields, retain the original item and associate its note rather than dropping fields. Legacy resource fields and links are accepted for import compatibility. Preview that the resource list and item resource references will be omitted in v1, and require the admin to confirm the preview before that import.
 
@@ -56,4 +56,5 @@ wrongly. The rules live in `src/features/trips/domain/trip-document-versions.ts`
 | --- | --- | --- |
 | 1 | First release. | — |
 | 2 | `countries`: ISO 3166-1 alpha-2 codes of the countries the trip visits, in visiting order (at most 30, no repeats). | Adds `countries: []`. |
+| 3 | `sections[].weatherPlaceIds`: up to 10 ordered weather places per day (no repeats), replacing `weatherPlaceId`. | `weatherPlaceId: x` becomes `weatherPlaceIds: [x]`; a day without one gets `[]`. |
 

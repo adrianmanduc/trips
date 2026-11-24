@@ -139,7 +139,17 @@ export function validateTripDocument(document: TripDocument): TripDocumentIssue[
 
     expect(section.drivingPlanId, "drivingPlan", `${path}.drivingPlanId`);
     expect(section.accommodationId, "accommodation", `${path}.accommodationId`);
-    expect(section.weatherPlaceId, "place", `${path}.weatherPlaceId`);
+    const weatherPlaces = new Set<string>();
+
+    section.weatherPlaceIds.forEach((placeId, w) => {
+      if (weatherPlaces.has(placeId)) {
+        add("duplicate_reference", `${path}.weatherPlaceIds[${w}]`);
+      } else {
+        expect(placeId, "place", `${path}.weatherPlaceIds[${w}]`);
+      }
+
+      weatherPlaces.add(placeId);
+    });
     expect(section.parkingPlaceId, "place", `${path}.parkingPlaceId`);
     checkDate(section.details.weather?.forecastDate, `${path}.details.weather.forecastDate`);
 

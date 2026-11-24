@@ -6,9 +6,9 @@ import type { TripDocumentInput } from "../schema/trip-document";
  *
  * Covers: three days sharing one stay, a meal slot with three venue options,
  * a flight across time zones, a driving plan with stops, trip-wide and day
- * to-dos with categories, shareable and private notes, a resource, and
- * private details on several targets. Values containing SENTINEL must never
- * appear in a Highlights view.
+ * to-dos with categories, shareable and private notes, a resource, private
+ * details on several targets, and a day with two weather places. Values
+ * containing SENTINEL must never appear in a Highlights view.
  */
 
 export const RICH_TRIP_IDS = {
@@ -32,6 +32,7 @@ export const RICH_TRIP_IDS = {
   lookout: "10000000-0000-4000-8000-000000000043",
   carPark: "10000000-0000-4000-8000-000000000044",
   lakeTown: "10000000-0000-4000-8000-000000000045",
+  hillTown: "10000000-0000-4000-8000-000000000046",
   lodge: "10000000-0000-4000-8000-000000000050",
   coastDrive: "10000000-0000-4000-8000-000000000060",
   stop1: "10000000-0000-4000-8000-000000000061",
@@ -97,6 +98,7 @@ export const richTripDocument: TripDocumentInput = {
     },
     { id: ids.carPark, kind: "parking", name: "Lakefront car park" },
     { id: ids.lakeTown, kind: "weather", name: "Lake Town" },
+    { id: ids.hillTown, kind: "weather", name: "Hill Town" },
   ],
   planningNotes: [
     { id: ids.planningNote, kind: "preference", text: "Relaxed pace, short walks only", visibility: "shareable" },
@@ -105,7 +107,7 @@ export const richTripDocument: TripDocumentInput = {
     { id: ids.driveFolder, kind: "google_drive", title: "Trip folder", url: "https://drive.google.com/drive/folders/SENTINEL-DRIVE" },
   ],
   countries: ["NZ", "AU"],
-  schemaVersion: 2,
+  schemaVersion: 3,
   sections: [
     {
       id: ids.ideas,
@@ -157,7 +159,7 @@ export const richTripDocument: TripDocumentInput = {
       start: "07:30",
       title: "Arrival and drive",
       travel: "3–4h",
-      weatherPlaceId: ids.lakeTown,
+      weatherPlaceIds: [ids.lakeTown, ids.hillTown],
     },
     {
       accommodationId: ids.lodge, date: "2030-03-02", id: ids.day2, pace: "relaxed", title: "Lake day"

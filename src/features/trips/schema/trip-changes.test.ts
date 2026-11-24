@@ -34,6 +34,7 @@ describe("trip change schema", () => {
     ["to-do status, which has its own endpoint", { entity: "todo", fields: { status: "done" }, id, op: "update" }],
     ["a trip window, which goes through the date-range flow", { entity: "trip", fields: { startDate: "2030-01-01" }, op: "update" }],
     ["share links, which are not trip content", { entity: "shareLink", fields: { enabled: true }, id, op: "update" }],
+    ["a day weather place as a section field, now a link", { entity: "section", fields: { weatherPlaceId: id }, id, op: "update" }],
     ["an insecure resource link", { entity: "resource", fields: { sortOrder: 0, title: "Folder", url: "http://example.com" }, id, op: "create" }],
   ])("rejects %s", (_label, change) => {
     expect(tripChangeSchema.safeParse(change).success).toBe(false);
@@ -49,6 +50,19 @@ describe("trip change schema", () => {
       ],
       expectedRevision: 4,
     }).success).toBe(true);
+  });
+
+  it("links, re-orders and unlinks a day's weather places without ids", () => {
+    expect(tripChangeSetSchema.safeParse({
+      changes: [
+        {
+          entity: "sectionWeatherPlace", op: "link", placeId: id, sectionId, sortOrder: 1
+        },
+        { entity: "sectionWeatherPlace", op: "unlink", placeId: id, sectionId },
+      ],
+      expectedRevision: 4,
+    }).success).toBe(true);
+    expect(tripChangeSchema.safeParse({ entity: "sectionWeatherPlace", op: "link", placeId: id }).success).toBe(false);
   });
 
   it("checks private-detail fields per category and allows one target", () => {

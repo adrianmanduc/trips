@@ -60,3 +60,14 @@
   }
 }
 /* stylelint-enable nesting-selector-no-missing-scoping-root, no-invalid-position-declaration */
+
+/* A scrolling strip without a visible scrollbar (it still scrolls by touch, wheel and keyboard). */
+/* stylelint-disable nesting-selector-no-missing-scoping-root, no-invalid-position-declaration */
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* stylelint-enable nesting-selector-no-missing-scoping-root, no-invalid-position-declaration */

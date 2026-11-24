@@ -371,16 +371,49 @@ export type Database = {
           }
         ]
       },
-      trip_sections: {
+      trip_section_weather_places: {
         Row: {
-          accommodation_id: string | null, booking_note: string | null, created_at: string, date: string | null, details: NonNullable<Json>, driving_plan_id: string | null, id: string, overnight_kind: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label: string | null, pace: Database["public"]["Enums"]["section_pace"] | null, parking_place_id: string | null, rhythm_note: string | null, sort_order: number, start_text: string | null, summary: string | null, theme_tag: string | null, title: string, travel_text: string | null, trip_id: string, updated_at: string, version: number, weather_place_id: string | null
+          created_at: string, place_id: string, section_id: string, sort_order: number, trip_id: string
         },
         ComputedFields: never,
         Insert: {
-          accommodation_id?: string | null, booking_note?: string | null, created_at?: string, date?: string | null, details?: NonNullable<Json>, driving_plan_id?: string | null, id?: string, overnight_kind?: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label?: string | null, pace?: Database["public"]["Enums"]["section_pace"] | null, parking_place_id?: string | null, rhythm_note?: string | null, sort_order: number, start_text?: string | null, summary?: string | null, theme_tag?: string | null, title: string, travel_text?: string | null, trip_id: string, updated_at?: string, version?: number, weather_place_id?: string | null
+          created_at?: string, place_id: string, section_id: string, sort_order?: number, trip_id: string
         },
         Update: {
-          accommodation_id?: string | null, booking_note?: string | null, created_at?: string, date?: string | null, details?: NonNullable<Json>, driving_plan_id?: string | null, id?: string, overnight_kind?: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label?: string | null, pace?: Database["public"]["Enums"]["section_pace"] | null, parking_place_id?: string | null, rhythm_note?: string | null, sort_order?: number, start_text?: string | null, summary?: string | null, theme_tag?: string | null, title?: string, travel_text?: string | null, trip_id?: string, updated_at?: string, version?: number, weather_place_id?: string | null
+          created_at?: string, place_id?: string, section_id?: string, sort_order?: number, trip_id?: string
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_section_weather_places_place_fk",
+            columns: ["trip_id", "place_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_section_weather_places_section_fk",
+            columns: ["trip_id", "section_id"],
+            isOneToOne: false,
+            referencedRelation: "trip_sections",
+            referencedColumns: ["trip_id", "id"]
+          }, {
+            foreignKeyName: "trip_section_weather_places_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
+      trip_sections: {
+        Row: {
+          accommodation_id: string | null, booking_note: string | null, created_at: string, date: string | null, details: NonNullable<Json>, driving_plan_id: string | null, id: string, overnight_kind: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label: string | null, pace: Database["public"]["Enums"]["section_pace"] | null, parking_place_id: string | null, rhythm_note: string | null, sort_order: number, start_text: string | null, summary: string | null, theme_tag: string | null, title: string, travel_text: string | null, trip_id: string, updated_at: string, version: number
+        },
+        ComputedFields: never,
+        Insert: {
+          accommodation_id?: string | null, booking_note?: string | null, created_at?: string, date?: string | null, details?: NonNullable<Json>, driving_plan_id?: string | null, id?: string, overnight_kind?: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label?: string | null, pace?: Database["public"]["Enums"]["section_pace"] | null, parking_place_id?: string | null, rhythm_note?: string | null, sort_order: number, start_text?: string | null, summary?: string | null, theme_tag?: string | null, title: string, travel_text?: string | null, trip_id: string, updated_at?: string, version?: number
+        },
+        Update: {
+          accommodation_id?: string | null, booking_note?: string | null, created_at?: string, date?: string | null, details?: NonNullable<Json>, driving_plan_id?: string | null, id?: string, overnight_kind?: Database["public"]["Enums"]["overnight_kind"] | null, overnight_label?: string | null, pace?: Database["public"]["Enums"]["section_pace"] | null, parking_place_id?: string | null, rhythm_note?: string | null, sort_order?: number, start_text?: string | null, summary?: string | null, theme_tag?: string | null, title?: string, travel_text?: string | null, trip_id?: string, updated_at?: string, version?: number
         },
         Relationships: [
           {
@@ -407,12 +440,6 @@ export type Database = {
             isOneToOne: false,
             referencedRelation: "trips",
             referencedColumns: ["id"]
-          }, {
-            foreignKeyName: "trip_sections_weather_place_fk",
-            columns: ["trip_id", "weather_place_id"],
-            isOneToOne: false,
-            referencedRelation: "trip_places",
-            referencedColumns: ["trip_id", "id"]
           }
         ]
       },
