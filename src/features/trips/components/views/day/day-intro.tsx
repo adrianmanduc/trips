@@ -7,6 +7,7 @@ import { useText } from "@/hooks/use-text";
 
 import { useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
+import { PrivateDetails } from "../private-details";
 import { useDayLabel } from "../use-day-label";
 
 import { Chip } from "./day-parts";
@@ -112,6 +113,7 @@ export function DayIntro({ day, detail }: { day: TripDay, detail: DayDetail }) {
           )}
         </div>
       )}
+      <PrivateDetails className="mt-4 bg-card/60" target={{ id: section.id, type: "section" }} />
     </header>
   );
 }

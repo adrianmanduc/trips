@@ -20,6 +20,7 @@ import {
 } from "../day/day-parts";
 import { BOOKING_CHIP } from "../day/day-stay";
 import { DayBadge } from "../day-badge";
+import { PrivateDetails } from "../private-details";
 
 import {
   GuideAddButton, GuideEditButton, GuideEmpty, GuidePage, useScrollToHash
@@ -90,6 +91,7 @@ function RentalCard({ onEdit, rental }: { rental: Rental, onEdit?: () => void })
         <RentalEnd end={rental.dropOff} label={t("dropOff")} />
       </div>
       {notes && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">{notes}</p>}
+      <PrivateDetails target={{ id: rental.id, type: "carRental" }} />
       {(rental.links.length > 0 || reservationUrl) && (
         <div className="flex flex-wrap gap-x-4">
           {rental.links.map((link) => <ExternalLink key={link.url} href={link.url}>{link.label || tDay("link")}</ExternalLink>)}
@@ -158,6 +160,7 @@ function DriveBody({ plan }: { plan: Plan }) {
           <p className="max-w-prose text-sm leading-relaxed wrap-anywhere">{plan.notes}</p>
         </InsetPanel>
       )}
+      <PrivateDetails target={{ id: plan.id, type: "drivingPlan" }} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 pt-3">
         {directions && (
           <Button

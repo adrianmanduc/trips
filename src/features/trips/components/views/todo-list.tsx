@@ -16,6 +16,7 @@ import { useSetTodoStatus } from "../../api/mutations";
 import { canTickTodos, useTripContext } from "../shell/trip-context";
 import { useTripPage } from "../shell/use-trip-page";
 
+import { GuideEditButton } from "./guides/guide-page";
 import { useDayLabel } from "./use-day-label";
 
 import type { TripView } from "../../domain/trip-days";
@@ -106,10 +107,12 @@ function ReadOnlyTodo({ todo }: { todo: Todo }) {
  * v1), else with a read-only mark. A tick updates the cached trip, so the
  * day view and Trip To-dos agree at once in either layout. With `showDay`
  * (Trip To-dos), a task that belongs to a day links to that day's to-dos;
- * the link sits beside the row, not inside its tap target.
+ * the link sits beside the row, not inside its tap target. With `onEdit`
+ * (Plan editors) each task gets an edit button beside its tap target.
  */
-export function TodoList({ showDay = false, todos }: { todos: Todo[], showDay?: boolean }) {
+export function TodoList({ onEdit, showDay = false, todos }: { todos: Todo[], showDay?: boolean, onEdit?: (todoId: string) => void }) {
   const t = useText("trips.trip.day.todo");
+  const tEdit = useText("trips.edit.todo");
   const { days, layout, model, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
   const labelOf = useDayLabel();
@@ -122,7 +125,10 @@ export function TodoList({ showDay = false, todos }: { todos: Todo[], showDay?: 
 
         return (
           <li key={todo.id}>
-            {tickable ? <TickableTodo todo={todo} /> : <ReadOnlyTodo todo={todo} />}
+            <div className="flex items-start gap-1">
+              <div className="min-w-0 flex-1">{tickable ? <TickableTodo todo={todo} /> : <ReadOnlyTodo todo={todo} />}</div>
+              {onEdit && <GuideEditButton className="-me-2 mt-0.5" label={tEdit("edit", { title: todo.title })} onClick={() => onEdit(todo.id)} />}
+            </div>
             {day && (
               <Link
                 className={`

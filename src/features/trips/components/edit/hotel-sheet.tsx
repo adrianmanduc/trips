@@ -61,6 +61,7 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
       <RecordSheet
         draftKey={`${tripId}.hotel.${hotel ? id : "new"}`}
         initial={initial}
+        privateTarget={{ id: id, type: "accommodation" }}
         title={hotel ? t("editTitle") : t("addTitle")}
         toChanges={(values) => hotelChanges({
           hotel,

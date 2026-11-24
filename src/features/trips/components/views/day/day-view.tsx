@@ -16,13 +16,16 @@ import { describeDayDetail } from "../../../domain/day-detail";
 import { DeleteDayButton } from "../../edit/day-actions";
 import { DaySheet } from "../../edit/day-sheets";
 import { ItemSheet } from "../../edit/item-sheet";
+import {
+  BookingNoteSheet, BookingSheet, NoteSheet, TodoSheet
+} from "../../edit/planning-sheets";
 import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { TodoList } from "../todo-list";
 
 import { DayBar } from "./day-bar";
 import {
-  DayBookings, DayIdeas, DayNotes, DayPlanB, DayWalks, DayWeather, hasWeather
+  AddRowButton, DayBookings, DayIdeas, DayNotes, DayPlanB, DayWalks, DayWeather, hasWeather
 } from "./day-extras";
 import { DayGettingAround, hasGettingAround } from "./day-getting-around";
 import { DayIntro } from "./day-intro";
@@ -47,15 +50,22 @@ function initiallyOpen(layout: TripLayout, ids: SectionId[]): Set<string> {
   return new Set(layout === "plan" ? ids : ids.filter((id) => TRAVEL_OPEN.includes(id)));
 }
 
-/** The day's sections in page order, leaving out any with nothing to show. */
-function useDaySections(detail: DayDetail, onEditItem?: (itemId: string | null) => void): SectionSpec[] {
+/** A record of the day being added (id null) or edited in its sheet. */
+type RecordEditing = { kind: "item" | "booking" | "todo" | "note", id: string | null } | { kind: "booking-note" };
+
+type EditRecord = (kind: "item" | "booking" | "todo" | "note", id: string | null) => void;
+
+/** The day's sections in page order, leaving out any with nothing to show. With `edit` (Plan editors) records get edit and add buttons. */
+function useDaySections(detail: DayDetail, edit?: EditRecord): SectionSpec[] {
   const t = useText("trips.trip.day");
+  const tTodo = useText("trips.edit.todo");
+  const editAs = (kind: Parameters<EditRecord>[0]) => (edit ? (id: string | null) => edit(kind, id) : undefined);
   const { details } = detail.section;
   const bookingNote = "bookingNote" in detail.section ? detail.section.bookingNote : undefined;
   const openTodos = detail.todos.filter((todo) => todo.status !== "done").length;
   const sections: (SectionSpec | false | undefined | null)[] = [
     {
-      body: <DayTimelineSection detail={detail} onEditItem={onEditItem} />,
+      body: <DayTimelineSection detail={detail} onEditItem={editAs("item")} onEditNote={editAs("note")} />,
       icon: ListOrderedIcon,
       id: "timeline",
       title: t("sections.timeline"),
@@ -72,16 +82,25 @@ function useDaySections(detail: DayDetail, onEditItem?: (itemId: string | null) 
     },
     (detail.section.bookings.length > 0 || Boolean(bookingNote)) && {
       aside: detail.section.bookings.length > 0 ? t("count", { count: detail.section.bookings.length }) : undefined,
-      body: <DayBookings section={detail.section} />,
+      body: <DayBookings section={detail.section} onEdit={editAs("booking")} />,
       icon: TicketIcon,
       id: "bookings",
       title: t("sections.bookings"),
     },
     detail.todos.length > 0 && {
-      aside: t("todosLeft", { count: openTodos }), body: <TodoList todos={detail.todos} />, icon: ListChecksIcon, id: "todos", title: t("sections.todos"),
+      aside: t("todosLeft", { count: openTodos }),
+      body: (
+        <div className="flex flex-col gap-2">
+          <TodoList todos={detail.todos} onEdit={edit ? (id) => edit("todo", id) : undefined} />
+          {edit && <AddRowButton onClick={() => edit("todo", null)}>{tTodo("add")}</AddRowButton>}
+        </div>
+      ),
+      icon: ListChecksIcon,
+      id: "todos",
+      title: t("sections.todos"),
     },
     detail.notes.length > 0 && {
-      body: <DayNotes notes={detail.notes} />, icon: MessageSquareTextIcon, id: "notes", title: t("sections.notes"),
+      body: <DayNotes notes={detail.notes} onEdit={editAs("note")} />, icon: MessageSquareTextIcon, id: "notes", title: t("sections.notes"),
     },
     details.optionalIdeas && details.optionalIdeas.length > 0 && {
       body: <DayIdeas ideas={details.optionalIdeas} />, icon: LightbulbIcon, id: "ideas", title: t("sections.ideas"),
@@ -116,17 +135,18 @@ const SECTION_SHEETS: Partial<Record<SectionId, DaySheetKind>> = {
 /** Sections an editor can add to a day that doesn't have them yet. */
 const ADDABLE: readonly DaySheetKind[] = ["getting-around", "ideas", "plan-b", "walks", "weather"];
 
-/** Plan editors: edit the day's overview, or add a section it doesn't have yet. */
+/** Plan editors: edit the day's overview, add a record to the day, or a section it doesn't have yet. */
 function DayEditBar({
-  missing, onAddItem, onEdit, sectionId, undated,
+  missing, onAdd, onEdit, sectionId, undated,
 }: {
   missing: readonly DaySheetKind[],
   onEdit: (kind: DaySheetKind) => void,
-  onAddItem: () => void,
+  onAdd: (kind: "item" | "booking" | "todo" | "note") => void,
   sectionId: string,
   undated: boolean
 }) {
   const tItem = useText("trips.edit.item");
+  const tRecords = useText("trips.edit.dayRecords");
   const t = useText("trips.edit.day");
   const tSections = useText("trips.trip.day.sections");
   const label: Record<DaySheetKind, string> = {
@@ -152,7 +172,10 @@ function DayEditBar({
           {t("addToDay")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={onAddItem}>{tItem("timelineEntry")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAdd("item")}>{tItem("timelineEntry")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAdd("todo")}>{tRecords("todo")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAdd("note")}>{tRecords("note")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAdd("booking")}>{tRecords("booking")}</DropdownMenuItem>
           {missing.map((kind) => <DropdownMenuItem key={kind} onClick={() => onEdit(kind)}>{label[kind]}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -181,10 +204,11 @@ function DayNotFound() {
 
 function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
   const tEdit = useText("trips.edit.day");
+  const tBooking = useText("trips.edit.booking");
   const { days, layout, model } = useTripContext();
   const canEdit = useCanEdit();
-  const [itemEditing, setItemEditing] = useState<{ itemId: string | null } | null>(null);
-  const sections = useDaySections(detail, canEdit ? (itemId) => setItemEditing({ itemId }) : undefined);
+  const [recordEditing, setRecordEditing] = useState<RecordEditing | null>(null);
+  const sections = useDaySections(detail, canEdit ? (kind, id) => setRecordEditing({ id, kind }) : undefined);
   const [editing, setEditing] = useState<DaySheetKind | null>(null);
   const missing = ADDABLE.filter((kind) => !sections.some((section) => section.id === kind)
     && (kind !== "getting-around" || model.trip.rentsCar));
@@ -247,7 +271,7 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
           missing={missing}
           sectionId={detail.section.id}
           undated={!detail.section.date}
-          onAddItem={() => setItemEditing({ itemId: null })}
+          onAdd={(kind) => setRecordEditing({ id: null, kind })}
           onEdit={setEditing}
         />
       )}
@@ -260,12 +284,14 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
           <DaySection
             key={id}
             aside={open.has(id) ? undefined : aside}
-            editLabel={tEdit("editSection", { section: title })}
+            editLabel={id === "bookings" ? tBooking("editNote") : tEdit("editSection", { section: title })}
             icon={icon}
             id={id}
             open={open.has(id)}
             title={title}
-            onEdit={canEdit && sheet ? () => setEditing(sheet) : undefined}
+            onEdit={canEdit && sheet
+              ? () => setEditing(sheet)
+              : canEdit && id === "bookings" ? () => setRecordEditing({ kind: "booking-note" }) : undefined}
             onOpenChange={(isOpen) => setSectionOpen(id, isOpen)}
           >
             {body}
@@ -274,9 +300,30 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
       })}
       {/* Mounted only while open, so each sheet starts from the latest trip. */}
       {editing && <DaySheet kind={editing} sectionId={detail.section.id} onClose={() => setEditing(null)} />}
-      {itemEditing && <ItemSheet itemId={itemEditing.itemId} sectionId={detail.section.id} onClose={() => setItemEditing(null)} />}
+      {recordEditing && <RecordEditor editing={recordEditing} sectionId={detail.section.id} onClose={() => setRecordEditing(null)} />}
     </article>
   );
+}
+
+/** The open sheet for one of the day's records. */
+function RecordEditor({ editing, onClose, sectionId }: { editing: RecordEditing, sectionId: string, onClose: () => void }) {
+  switch (editing.kind) {
+    case "item": {
+      return <ItemSheet itemId={editing.id} sectionId={sectionId} onClose={onClose} />;
+    }
+    case "booking": {
+      return <BookingSheet bookingId={editing.id} sectionId={sectionId} onClose={onClose} />;
+    }
+    case "booking-note": {
+      return <BookingNoteSheet sectionId={sectionId} onClose={onClose} />;
+    }
+    case "todo": {
+      return <TodoSheet defaults={{ sectionId }} todoId={editing.id} onClose={onClose} />;
+    }
+    default: {
+      return <NoteSheet noteId={editing.id} sectionId={sectionId} onClose={onClose} />;
+    }
+  }
 }
 
 /**

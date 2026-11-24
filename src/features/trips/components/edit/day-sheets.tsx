@@ -120,6 +120,7 @@ function OverviewSheet({ onClose, section }: SheetProps) {
     <RecordSheet
       draftKey={`${tripId}.day.${section.id}.overview`}
       initial={initial}
+      privateTarget={{ id: section.id, type: "section" }}
       title={t("overviewTitle")}
       toChanges={({ newHotel, ...values }) => [
         ...(newHotel

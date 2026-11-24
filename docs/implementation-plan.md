@@ -656,6 +656,22 @@ parking and weather spots can be edited too. A new Maps link pins the place (coo
 the Google place id when none is given). Builders live in `domain/edit/guide-changes.ts` on
 the shared `recordChange` (`record-changes.ts`). Deleting a record clears references to it
 (database `on delete set null`); a deleted place leaves meal options and day weather.
+**Slice 4 (done):** the planning records, builders in `domain/edit/planning-changes.ts` and
+`private-details.ts`, sheets in `components/edit/planning-sheets.tsx`. On a day (Plan editors):
+the Add menu adds a to-do, note or booking; bookings, to-dos and notes get an edit button each
+and an Add button in their section; the Bookings heading edits the day's private booking note;
+a note on a timeline entry is edited from the entry, and a day note can be moved under an entry
+("About"). Trip To-dos adds to-dos (from a category, into it) and categories, edits both, and
+moves categories up and down; planners also see empty categories. A to-do is one record on
+both surfaces. Resources: add and edit (https only; a Google Drive link picks the Drive kind).
+The Summary gains a Planning notes card (shareable notes for share-link viewers; add and edit
+in Plan) with the trip-wide private details. Private details (decided in the slice 4 review):
+`RecordSheet` takes a `privateTarget` and adds a "Private details" list (booking reference,
+price, personal detail, private note) to the sheets of days, entries, bookings, hotels,
+rentals, drives and places, saved in the same change set; a read-only "Private" block shows
+them on those cards in both layouts to viewers whose trip carries them (members and Full trip
+viewers). Adding bookings, categories or resources renumbers that list at the trip's revision,
+since their order is unique in the database.
 - The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
   link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking

@@ -1,12 +1,19 @@
 "use client";
 
-import { CloudSunIcon, ExternalLinkIcon, FootprintsIcon } from "lucide-react";
+import {
+  CloudSunIcon, ExternalLinkIcon, FootprintsIcon, PlusIcon
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
 import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
 import { weatherLinkFor } from "../../../domain/weather-url";
+
+import { GuideEditButton } from "../guides/guide-page";
+import { PrivateDetails } from "../private-details";
 
 import { Chip, ExternalLink, Facts, InsetPanel } from "./day-parts";
 import { BOOKING_CHIP } from "./day-stay";
@@ -16,9 +23,24 @@ import type { TripNote } from "../../../schema/trip-document";
 
 type Section = DayDetail["section"];
 
-/** Bookings for the day: name and status for everyone; detail lines, links and the booking note only in the complete trip. */
-export function DayBookings({ section }: { section: Section }) {
+/** A section's "Add …" button for Plan editors. */
+export function AddRowButton({ children, onClick }: { children: React.ReactNode, onClick: () => void }) {
+  return (
+    <Button className="self-start" color="secondary" size="sm" variant="outline" onClick={onClick}>
+      <PlusIcon aria-hidden="true" />
+      {children}
+    </Button>
+  );
+}
+
+/**
+ * Bookings for the day: name and status for everyone; detail lines, links
+ * and the booking note only in the complete trip. With `onEdit` (Plan
+ * editors) each booking gets an edit button and the list an "Add booking".
+ */
+export function DayBookings({ onEdit, section }: { section: Section, onEdit?: (bookingId: string | null) => void }) {
   const t = useText("trips.trip.day");
+  const tEdit = useText("trips.edit.booking");
   const bookingNote = "bookingNote" in section ? section.bookingNote : undefined;
 
   return (
@@ -35,14 +57,19 @@ export function DayBookings({ section }: { section: Section }) {
             <li key={booking.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="font-medium wrap-anywhere">{booking.name}</span>
-                <Chip className={BOOKING_CHIP[booking.status]}>{t(`bookingStatus.${booking.status}`)}</Chip>
+                <span className="flex items-center gap-1">
+                  <Chip className={BOOKING_CHIP[booking.status]}>{t(`bookingStatus.${booking.status}`)}</Chip>
+                  {onEdit && <GuideEditButton className="-my-2 -me-2" label={tEdit("edit", { name: booking.name })} onClick={() => onEdit(booking.id)} />}
+                </span>
               </div>
               {"detail" in booking && booking.detail && <p className="text-sm wrap-anywhere text-muted-foreground">{booking.detail}</p>}
               {"link" in booking && booking.link && <ExternalLink className="self-start" href={booking.link}>{t("reservation")}</ExternalLink>}
+              <PrivateDetails className="mt-1" target={{ id: booking.id, type: "bookingItem" }} />
             </li>
           ))}
         </ul>
       )}
+      {onEdit && <AddRowButton onClick={() => onEdit(null)}>{tEdit("add")}</AddRowButton>}
     </div>
   );
 }
@@ -57,21 +84,32 @@ const NOTE_STYLE: Record<TripNote["kind"], string> = {
   warning: "border-callout-alert-border bg-callout-alert",
 };
 
-/** Day notes, styled by kind (tips and notes warm, warnings and decisions amber, questions and ideas cool). */
-export function DayNotes({ notes }: { notes: DayDetail["notes"] }) {
+/**
+ * Notes, styled by kind (tips and notes warm, warnings and decisions amber,
+ * questions and ideas cool). With `onEdit` (Plan editors) each note gets an
+ * edit button and the list an "Add note".
+ */
+export function DayNotes({ notes, onEdit }: { notes: Pick<TripNote, "id" | "kind" | "text">[], onEdit?: (noteId: string | null) => void }) {
   const t = useText("trips.trip.day");
+  const tEdit = useText("trips.edit.note");
 
   return (
-    <ul className="flex flex-col gap-2">
-      {notes.map((note) => (
-        <li key={note.id}>
-          <InsetPanel className={NOTE_STYLE[note.kind]}>
-            {note.kind !== "note" && <p className="text-xs font-semibold text-foreground/80">{t(`noteKind.${note.kind}`)}</p>}
-            <p className="max-w-prose text-sm leading-relaxed wrap-anywhere">{note.text}</p>
-          </InsetPanel>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      {notes.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {notes.map((note) => (
+            <li key={note.id}>
+              <InsetPanel className={cn(NOTE_STYLE[note.kind], onEdit && "relative pe-12")}>
+                {note.kind !== "note" && <p className="text-xs font-semibold text-foreground/80">{t(`noteKind.${note.kind}`)}</p>}
+                <p className="max-w-prose text-sm leading-relaxed wrap-anywhere">{note.text}</p>
+                {onEdit && <GuideEditButton className="absolute inset-e-1 top-1" label={tEdit("edit")} onClick={() => onEdit(note.id)} />}
+              </InsetPanel>
+            </li>
+          ))}
+        </ul>
+      )}
+      {onEdit && <AddRowButton onClick={() => onEdit(null)}>{tEdit("add")}</AddRowButton>}
+    </div>
   );
 }
 

@@ -286,7 +286,10 @@
     },
     "summary": {
       "daysTitle": "Day by day",
-      "noDays": "No days yet. Days appear here once the trip has dates or sections."
+      "noDays": "No days yet. Days appear here once the trip has dates or sections.",
+      "planningNotes": "Planning notes",
+      "planningNotesEmpty": "Preferences, decisions and open questions for the whole trip go here.",
+      "privateDetails": "Private details"
     },
     "notFound": {
       "title": "This trip isn't here",
@@ -361,6 +364,13 @@
       "editing": "editing is on, and changes save for everyone on the trip",
       "viewing": "the planning view of this trip",
       "toTravel": "Switch to Travel"
+    },
+    "private": {
+      "title": "Private",
+      "price": "Price",
+      "reference": "Booking reference",
+      "referenceAt": "{provider} reference",
+      "note": "Note"
     }
   },
   "edit": {
@@ -711,6 +721,142 @@
       "deleteTitle": "Delete this place?",
       "deleteDescription": "It's removed from timeline entries, meal options and day weather. Hotels, drives and rentals that use it keep their own text. This can't be undone.",
       "deleteConfirm": "Delete place"
+    },
+    "dayRecords": {
+      "todo": "To-do",
+      "note": "Note",
+      "booking": "Booking"
+    },
+    "private": {
+      "title": "Private details",
+      "hint": "Only people who plan this trip see these. They're never shared.",
+      "add": "Add a private detail",
+      "categories": {
+        "booking_reference": "Booking reference",
+        "price": "Price",
+        "personal": "Personal detail",
+        "private_note": "Private note"
+      },
+      "amount": "Amount",
+      "currency": "Currency",
+      "label": "Label",
+      "priceLabelHint": "Optional, e.g. \"Deposit paid\".",
+      "note": "Note",
+      "reference": "Reference",
+      "provider": "With",
+      "providerHint": "Optional, e.g. \"Booking.com\".",
+      "personalLabelHint": "e.g. \"Passport\" or \"Driver's licence\".",
+      "value": "Value",
+      "text": "Note",
+      "amountInvalid": "Use a number, e.g. 249.50.",
+      "currencyInvalid": "Use a three-letter currency code, e.g. NZD.",
+      "referenceRequired": "Add the reference.",
+      "labelRequired": "Say what it is.",
+      "valueRequired": "Add the value.",
+      "textRequired": "Write the note."
+    },
+    "booking": {
+      "addTitle": "Add booking",
+      "editTitle": "Edit booking",
+      "edit": "Edit {name}",
+      "add": "Add booking",
+      "name": "What",
+      "nameHint": "e.g. \"Milford Sound cruise\"",
+      "nameRequired": "Say what the booking is for.",
+      "status": "Status",
+      "detail": "Details",
+      "detailHint": "Only people who plan this trip see this, e.g. times or who booked.",
+      "link": "Reservation link",
+      "linkInvalid": "Use a link that starts with http:// or https://.",
+      "editNote": "Edit booking note",
+      "noteTitle": "Booking note",
+      "note": "Note",
+      "noteHint": "Shown above the day's bookings. Only people who plan this trip see it.",
+      "deleteTitle": "Delete this booking?",
+      "deleteDescription": "It's removed from the day, with its private details. This can't be undone.",
+      "deleteConfirm": "Delete booking"
+    },
+    "note": {
+      "addTitle": "Add note",
+      "editTitle": "Edit note",
+      "edit": "Edit note",
+      "add": "Add note",
+      "text": "Note",
+      "textRequired": "Write the note.",
+      "kind": "Kind",
+      "about": "About",
+      "aboutHint": "Pick an entry to show the note under it on the timeline.",
+      "theDay": "The whole day",
+      "shareable": "Show on share links",
+      "shareableHint": "Off keeps it for the people who plan this trip.",
+      "deleteTitle": "Delete this note?",
+      "deleteDescription": "This can't be undone.",
+      "deleteConfirm": "Delete note"
+    },
+    "todo": {
+      "addTitle": "Add to-do",
+      "editTitle": "Edit to-do",
+      "edit": "Edit {title}",
+      "add": "Add to-do",
+      "title": "To-do",
+      "titleRequired": "Say what needs doing.",
+      "details": "Details",
+      "dueDate": "Due",
+      "day": "Day",
+      "dayHint": "Shows it on that day too.",
+      "tripWide": "No day (whole trip)",
+      "category": "Category",
+      "noCategory": "No category",
+      "shareable": "Show on share links",
+      "shareableHint": "Off keeps it for the people who plan this trip.",
+      "deleteTitle": "Delete this to-do?",
+      "deleteDescription": "It's removed from its day and from Trip To-dos. This can't be undone.",
+      "deleteConfirm": "Delete to-do"
+    },
+    "category": {
+      "addTitle": "Add category",
+      "editTitle": "Edit category",
+      "edit": "Edit {name}",
+      "add": "Add category",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "moveFailed": "Couldn't save the new order. Try again.",
+      "title": "Name",
+      "titleHint": "e.g. \"Before we leave\"",
+      "titleRequired": "Give the category a name.",
+      "subtitle": "Subtitle",
+      "urgent": "Urgent",
+      "urgentHint": "Marks the category so it stands out.",
+      "deleteTitle": "Delete this category?",
+      "deleteDescription": "Its to-dos stay, without a category. This can't be undone.",
+      "deleteConfirm": "Delete category"
+    },
+    "resource": {
+      "addTitle": "Add resource",
+      "editTitle": "Edit resource",
+      "edit": "Edit {name}",
+      "add": "Add resource",
+      "title": "Name",
+      "titleRequired": "Give it a name.",
+      "url": "Link",
+      "urlHint": "A document, folder or page. Must start with https://.",
+      "urlInvalid": "Use a link that starts with https://.",
+      "kind": "Kind",
+      "kinds": {
+        "link": "Link",
+        "google_drive": "Google Drive"
+      },
+      "description": "Description",
+      "shareable": "Show on share links",
+      "shareableHint": "Off keeps it for the people who plan this trip.",
+      "deleteTitle": "Delete this resource?",
+      "deleteDescription": "Only the link here is removed; the document itself isn't touched.",
+      "deleteConfirm": "Delete resource"
+    },
+    "planning": {
+      "addNote": "Add planning note",
+      "addPrivate": "Edit private details",
+      "privateTitle": "Trip-wide private details"
     }
   }
 }

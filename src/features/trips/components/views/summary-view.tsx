@@ -1,15 +1,20 @@
 "use client";
 
-import { BedDoubleIcon } from "lucide-react";
+import { BedDoubleIcon, LockIcon, MessageSquareTextIcon } from "lucide-react";
+import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
-import { useTripContext } from "../shell/trip-context";
+import { NoteSheet, TripPrivateSheet } from "../edit/planning-sheets";
+import { useCanEdit, useTripContext } from "../shell/trip-context";
 import { useTripPage } from "../shell/use-trip-page";
 
+import { DayNotes } from "./day/day-extras";
 import { DayBadge } from "./day-badge";
+import { PrivateDetails } from "./private-details";
 import { TripHeader } from "./trip-header";
 import { useDayLabel } from "./use-day-label";
 
@@ -59,6 +64,44 @@ function DayRow({ day, href, route }: { day: TripDay, href: string, route: strin
 }
 
 /**
+ * Trip-wide planning notes (preferences, decisions, open questions) and the
+ * trip-wide private details. Share-link viewers see shareable notes only;
+ * Plan editors add and edit both here.
+ */
+function PlanningNotes() {
+  const t = useText("trips.trip.summary");
+  const tEdit = useText("trips.edit.planning");
+  const { model } = useTripContext();
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState<{ kind: "note", id: string | null } | { kind: "private" } | null>(null);
+  const notes = model.trip.planningNotes;
+
+  if (notes.length === 0 && !canEdit) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="summary-notes" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+      <h2 className="flex items-center gap-2 text-lg font-semibold" id="summary-notes">
+        <MessageSquareTextIcon aria-hidden="true" className="size-4.5 text-muted-foreground" />
+        {t("planningNotes")}
+      </h2>
+      {notes.length === 0 && <p className="text-sm text-muted-foreground">{t("planningNotesEmpty")}</p>}
+      <DayNotes notes={notes} onEdit={canEdit ? (id) => setEditing({ id, kind: "note" }) : undefined} />
+      <PrivateDetails target={null} />
+      {canEdit && (
+        <Button className="self-start" color="secondary" size="sm" variant="ghost" onClick={() => setEditing({ kind: "private" })}>
+          <LockIcon aria-hidden="true" />
+          {tEdit("addPrivate")}
+        </Button>
+      )}
+      {editing?.kind === "note" && <NoteSheet noteId={editing.id} sectionId={null} onClose={() => setEditing(null)} />}
+      {editing?.kind === "private" && <TripPrivateSheet onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+/**
  * The Summary: the trip at a glance, then every day as a row (colour and
  * number, date, title, route, where the night is spent). Rows open the day.
  * Same content in both layouts.
@@ -72,6 +115,7 @@ export function SummaryView() {
   return (
     <div className="flex flex-col gap-8">
       <TripHeader trip={model.trip} />
+      <PlanningNotes />
       <section aria-labelledby="summary-days">
         <h2 className="mb-3 text-lg font-semibold" id="summary-days">{t("daysTitle")}</h2>
         {days.length === 0

@@ -40,6 +40,7 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
       <RecordSheet
         draftKey={`${tripId}.place.${place ? id : "new"}`}
         initial={placeValuesOf(place)}
+        privateTarget={{ id: id, type: "place" }}
         title={place ? t("editTitle") : t("addTitle")}
         toChanges={(values) => placeChanges({
           id, place, sortOrder: places.length, values, version: versionOf(id),

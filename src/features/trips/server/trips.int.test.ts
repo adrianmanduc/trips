@@ -7,6 +7,10 @@ import {
   driveChanges, driveValuesOf, hotelChanges, hotelValuesOf, newStop
 } from "../domain/edit/guide-changes";
 import { itemChanges, itemValuesOf, reorderChanges } from "../domain/edit/item-changes";
+import {
+  bookingChanges, bookingValuesOf, noteChanges, noteValuesOf, todoChanges, todoValuesOf
+} from "../domain/edit/planning-changes";
+import { newPrivateDetail, privateDetailChanges } from "../domain/edit/private-details";
 import { deleteChange } from "../domain/edit/record-changes";
 import { remapTripIds } from "../domain/remap-ids";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
@@ -438,6 +442,72 @@ describe("trip service against the database", () => {
     expect(after.accommodations.some((hotel) => hotel.id === hotelId)).toBe(false);
     expect(after.sections.find((section) => section.id === night1.id)?.title).toBe(night1.title);
     expect(after.sections.some((section) => section.accommodationId === hotelId)).toBe(false);
+  });
+
+  it("edits bookings, to-dos, notes, categories and private details as the editors do", async () => {
+    const tripId = await importRichTrip();
+    const before = await exportOf(tripId);
+    const day = before.sections.find((section) => section.bookings.length > 0);
+    const todo = before.todos.find((candidate) => candidate.sectionId);
+
+    if (!day || !todo) {
+      throw new Error("The rich fixture has a day with a booking and a day to-do");
+    }
+
+    // Delete the day's booking (a gap), then add two: the day is renumbered each time.
+    await service.applyChanges(member, tripId, { changes: [deleteChange("bookingItem", day.bookings[0].id, undefined)], expectedRevision: null });
+    const [first, second] = [globalThis.crypto.randomUUID(), globalThis.crypto.randomUUID()];
+
+    for (const [id, name, existing] of [[first, "Cruise", []], [second, "Caves", [first]]] as const) {
+      await service.applyChanges(member, tripId, {
+        changes: bookingChanges({
+          booking: null, dayBookingIds: [...existing], id, sectionId: day.id, values: { ...bookingValuesOf(null), name },
+        }),
+        expectedRevision: null,
+      });
+    }
+
+    // A to-do edited "from Trip To-dos": made trip-wide in another category. The day no longer lists it.
+    const category = before.todoCategories.find((candidate) => candidate.id !== todo.categoryId) ?? before.todoCategories[0];
+
+    await service.applyChanges(member, tripId, {
+      changes: todoChanges({
+        id: todo.id, sortOrder: 0, todo, values: { ...todoValuesOf(todo), categoryId: category.id, sectionId: "" },
+      }),
+      expectedRevision: null,
+    });
+
+    // A trip-wide planning note, and a private reference on the new booking.
+    const noteId = globalThis.crypto.randomUUID();
+    const reference = { ...newPrivateDetail("booking_reference"), reference: "XYZ789" };
+
+    await service.applyChanges(member, tripId, {
+      changes: [
+        ...noteChanges({
+          id: noteId, note: null, sectionId: null, sortOrder: before.planningNotes.length, values: { ...noteValuesOf(null), text: "No red-eyes" },
+        }),
+        ...privateDetailChanges({
+          after: [reference], before: [], target: { id: second, type: "bookingItem" }, versionOf: () => undefined,
+        }),
+      ],
+      expectedRevision: null,
+    });
+
+    const after = await exportOf(tripId);
+    const editedDay = after.sections.find((section) => section.id === day.id);
+
+    expect(editedDay?.bookings.map((booking) => booking.name)).toEqual(["Cruise", "Caves"]);
+    expect(after.todos.find((candidate) => candidate.id === todo.id)).toMatchObject({ categoryId: category.id });
+    expect(after.todos.find((candidate) => candidate.id === todo.id)?.sectionId).toBeUndefined();
+    expect(after.planningNotes.at(-1)).toMatchObject({ id: noteId, text: "No red-eyes", visibility: "private" });
+    expect(after.sensitive.find((detail) => detail.id === reference.id)).toMatchObject({
+      category: "booking_reference", fields: { reference: "XYZ789" }, target: { id: second, type: "bookingItem" },
+    });
+
+    // Deleting the booking takes its private details with it.
+    await service.applyChanges(member, tripId, { changes: [deleteChange("bookingItem", second, undefined)], expectedRevision: null });
+
+    expect((await exportOf(tripId)).sensitive.some((detail) => detail.id === reference.id)).toBe(false);
   });
 
   it("refuses a change set the database would refuse, before writing", async () => {

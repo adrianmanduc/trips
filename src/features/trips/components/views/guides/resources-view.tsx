@@ -3,12 +3,16 @@
 import {
   ExternalLinkIcon, FolderOpenIcon, HardDriveIcon, LinkIcon
 } from "lucide-react";
+import { useState } from "react";
 
 import { useText } from "@/hooks/use-text";
 
-import { useTripContext } from "../../shell/trip-context";
+import { ResourceSheet } from "../../edit/planning-sheets";
+import { useCanEdit, useTripContext } from "../../shell/trip-context";
 
-import { GuideEmpty, GuidePage } from "./guide-page";
+import {
+  GuideAddButton, GuideEditButton, GuideEmpty, GuidePage
+} from "./guide-page";
 
 import type { TripResource } from "../../../schema/trip-document";
 
@@ -21,11 +25,20 @@ const KIND_ICON = { google_drive: HardDriveIcon, link: LinkIcon } as const;
  */
 export function ResourcesView() {
   const t = useText("trips.trip.guides.resources");
+  const tEdit = useText("trips.edit.resource");
   const { model } = useTripContext();
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState<{ resourceId: string | null } | null>(null);
   const resources: TripResource[] = "resources" in model.trip ? model.trip.resources : [];
 
   return (
-    <GuidePage description={t("description")} icon={FolderOpenIcon} title={t("title")}>
+    <GuidePage
+      actions={canEdit && <GuideAddButton onClick={() => setEditing({ resourceId: null })}>{tEdit("add")}</GuideAddButton>}
+      description={t("description")}
+      icon={FolderOpenIcon}
+      title={t("title")}
+    >
+      {editing && <ResourceSheet resourceId={editing.resourceId} onClose={() => setEditing(null)} />}
       {resources.length === 0
         ? <GuideEmpty>{t("empty")}</GuideEmpty>
         : (
@@ -34,9 +47,12 @@ export function ResourcesView() {
               const Icon = KIND_ICON[resource.kind];
 
               return (
-                <li key={resource.id}>
+                <li key={resource.id} className="flex items-center">
                   <a
-                    className="flex items-start gap-3 px-4 py-3.5 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5"
+                    className={`
+                      flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 outline-none hover:bg-muted/50 focus-visible:ring-2
+                      focus-visible:ring-ring focus-visible:ring-inset sm:px-5
+                    `}
                     href={resource.url}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -48,6 +64,13 @@ export function ResourcesView() {
                     </span>
                     <ExternalLinkIcon aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
                   </a>
+                  {canEdit && (
+                    <GuideEditButton
+                      className="me-2 shrink-0"
+                      label={tEdit("edit", { name: resource.title })}
+                      onClick={() => setEditing({ resourceId: resource.id })}
+                    />
+                  )}
                 </li>
               );
             })}

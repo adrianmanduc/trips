@@ -13,6 +13,7 @@ import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { ExternalLink } from "../day/day-parts";
 import { DayBadge } from "../day-badge";
+import { PrivateDetails } from "../private-details";
 import { useDayLabel } from "../use-day-label";
 
 import {
@@ -42,6 +43,7 @@ function PlaceRow({ onEdit, place }: { place: Place, onEdit?: () => void }) {
         </div>
         {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
         {place.notes && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-foreground/80">{place.notes}</p>}
+        <PrivateDetails className="my-1" target={{ id: place.id, type: "place" }} />
         <div className="flex flex-wrap gap-x-4">
           {place.links.map((link) => <ExternalLink key={link.url} href={link.url}>{link.label || t("website")}</ExternalLink>)}
           <ExternalLink

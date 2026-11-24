@@ -77,6 +77,7 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
       <RecordSheet
         draftKey={`${tripId}.item.${item ? id : `new.${sectionId}`}`}
         initial={initial}
+        privateTarget={{ id: id, type: "item" }}
         title={item ? t("editTitle") : t("addTitle")}
         toChanges={toChanges}
         validate={itemProblem}

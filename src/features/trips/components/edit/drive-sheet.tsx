@@ -121,6 +121,7 @@ export function DriveSheet({ onClose, planId, sectionId }: { planId: string | nu
       <RecordSheet
         draftKey={`${tripId}.drive.${plan ? id : "new"}`}
         initial={driveValuesOf(plan, sectionId)}
+        privateTarget={{ id: id, type: "drivingPlan" }}
         title={plan ? t("editTitle") : t("addTitle")}
         toChanges={(values) => driveChanges({
           id, plan, sortOrder: plans.length, values, version: versionOf(id), versionOf,

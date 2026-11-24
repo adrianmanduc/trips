@@ -9,6 +9,9 @@ import { cn } from "@/utils/styles";
 
 import { mapsLinkFor } from "../../../domain/maps-url";
 
+import { GuideEditButton } from "../guides/guide-page";
+import { PrivateDetails } from "../private-details";
+
 import { Chip, ExternalLink } from "./day-parts";
 
 import type { CarEvent, DayTimelineEntry, DayTimelineRow } from "../../../domain/day-detail";
@@ -53,8 +56,11 @@ function dotClass(item: DayTimelineEntry["item"]): string {
   return item.priority === "optional" ? "border-2 border-timeline-spine bg-card" : "bg-timeline-dot";
 }
 
-function TimelineEntry({ controls, dim = false, entry }: { entry: DayTimelineEntry, dim?: boolean, controls?: ReactNode }) {
+function TimelineEntry({
+  controls, dim = false, entry, onEditNote,
+}: { entry: DayTimelineEntry, dim?: boolean, controls?: ReactNode, onEditNote?: (noteId: string) => void }) {
   const t = useText("trips.trip.day");
+  const tNote = useText("trips.edit.note");
   const { item, notes, places } = entry;
   const Icon = TYPE_ICONS[item.type];
   const time = timeOf(item);
@@ -95,7 +101,8 @@ function TimelineEntry({ controls, dim = false, entry }: { entry: DayTimelineEnt
       {notes.map((note) => (
         <p key={note.id} className="mt-2 flex max-w-prose items-start gap-1.5 text-sm wrap-anywhere text-muted-foreground">
           <InfoIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          {note.text}
+          <span className="min-w-0 flex-1">{note.text}</span>
+          {onEditNote && <GuideEditButton className="-my-2" label={tNote("edit")} onClick={() => onEditNote(note.id)} />}
         </p>
       ))}
       {(item.location || item.googlePlaceId || item.links.length > 0) && (
@@ -108,6 +115,7 @@ function TimelineEntry({ controls, dim = false, entry }: { entry: DayTimelineEnt
           {item.links.map((link) => <ExternalLink key={link.url} href={link.url}>{link.label || t("link")}</ExternalLink>)}
         </div>
       )}
+      <PrivateDetails className="mt-2 max-w-prose" target={{ id: item.id, type: "item" }} />
     </li>
   );
 }
@@ -158,12 +166,14 @@ export function hasFadeableEntries(rows: DayTimelineRow[]): boolean {
  * bookings and fixed steps stand out.
  */
 export function DayTimeline({
-  controlsFor, highlightMustSees = false, rows,
+  controlsFor, highlightMustSees = false, onEditNote, rows,
 }: {
   rows: DayTimelineRow[],
   highlightMustSees?: boolean,
   /** Plan editors: buttons for an entry (edit, move), by its position among the day's entries. */
-  controlsFor?: (itemId: string, index: number, count: number) => ReactNode
+  controlsFor?: (itemId: string, index: number, count: number) => ReactNode,
+  /** Plan editors: opens a note on an entry. */
+  onEditNote?: (noteId: string) => void
 }) {
   const itemIds = rows.flatMap((row) => (row.row === "item" ? [row.item.id] : []));
 
@@ -182,6 +192,7 @@ export function DayTimeline({
             controls={controlsFor?.(row.item.id, itemIds.indexOf(row.item.id), itemIds.length)}
             dim={highlightMustSees && Boolean(row.item.priority && FADED_PRIORITIES.has(row.item.priority))}
             entry={row}
+            onEditNote={onEditNote}
           />
         )
         : <CarEntry key={`${row.rental.id}-${row.kind}`} event={row} />))}

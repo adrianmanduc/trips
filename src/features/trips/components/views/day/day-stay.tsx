@@ -11,6 +11,7 @@ import { useText } from "@/hooks/use-text";
 import { mapsLinkFor } from "../../../domain/maps-url";
 import { useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
+import { PrivateDetails } from "../private-details";
 
 import { Chip, ExternalLink } from "./day-parts";
 
@@ -120,6 +121,7 @@ export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelL
         </div>
       )}
       {note && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">{note}</p>}
+      <PrivateDetails target={{ id: stay.id, type: "accommodation" }} />
       {hasLinks && (
         <div className="flex flex-wrap gap-x-4 border-t border-border/70 pt-3">
           {stay.links.map((link) => <ExternalLink key={link.url} href={link.url}>{link.label || t("directions")}</ExternalLink>)}

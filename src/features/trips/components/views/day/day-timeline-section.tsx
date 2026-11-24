@@ -21,7 +21,9 @@ import type { DayDetail } from "../../../domain/day-detail";
 type DayTimelineSectionProps = {
   detail: DayDetail,
   /** Plan editors: opens an entry's sheet (null adds a new entry). Without it the timeline is read-only. */
-  onEditItem?: (itemId: string | null) => void
+  onEditItem?: (itemId: string | null) => void,
+  /** Plan editors: opens a note on an entry. */
+  onEditNote?: (noteId: string) => void
 };
 
 /**
@@ -30,7 +32,7 @@ type DayTimelineSectionProps = {
  * Plan editors each entry gets Edit, Earlier and Later, and an "Add entry"
  * button ends the list; a move saves the day's new order at once.
  */
-export function DayTimelineSection({ detail, onEditItem }: DayTimelineSectionProps) {
+export function DayTimelineSection({ detail, onEditItem, onEditNote }: DayTimelineSectionProps) {
   const t = useText("trips.trip.day");
   const rows = timelineRows(detail);
   const [highlight, setHighlight] = useMustSeeHighlight();
@@ -49,7 +51,7 @@ export function DayTimelineSection({ detail, onEditItem }: DayTimelineSectionPro
         />
       )}
       {onEditItem
-        ? <EditableTimeline detail={detail} highlightMustSees={fadeable && highlight} onEditItem={onEditItem} />
+        ? <EditableTimeline detail={detail} highlightMustSees={fadeable && highlight} onEditItem={onEditItem} onEditNote={onEditNote} />
         : <DayTimeline highlightMustSees={fadeable && highlight} rows={rows} />}
     </div>
   );
@@ -57,8 +59,8 @@ export function DayTimelineSection({ detail, onEditItem }: DayTimelineSectionPro
 
 /** The timeline with Edit, Earlier and Later on each entry and "Add entry" at the end (Plan editors). */
 function EditableTimeline({
-  detail, highlightMustSees, onEditItem,
-}: { detail: DayDetail, highlightMustSees: boolean, onEditItem: (itemId: string | null) => void }) {
+  detail, highlightMustSees, onEditItem, onEditNote,
+}: { detail: DayDetail, highlightMustSees: boolean, onEditItem: (itemId: string | null) => void, onEditNote?: (noteId: string) => void }) {
   const tItem = useText("trips.edit.item");
   const rows = timelineRows(detail);
   const saver = useSaveTripChanges();
@@ -104,7 +106,7 @@ function EditableTimeline({
           {saver.error.kind === "conflict" ? tItem("moveConflict") : tItem("moveFailed")}
         </p>
       )}
-      <DayTimeline controlsFor={controlsFor} highlightMustSees={highlightMustSees} rows={rows} />
+      <DayTimeline controlsFor={controlsFor} highlightMustSees={highlightMustSees} rows={rows} onEditNote={onEditNote} />
       <Button className="self-start" color="secondary" size="sm" variant="outline" onClick={() => onEditItem(null)}>
         <PlusIcon aria-hidden="true" />
         {tItem("add")}

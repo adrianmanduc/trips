@@ -371,3 +371,94 @@ describe("DayView timeline editing", () => {
     expect(mocks.applyTripChanges).not.toHaveBeenCalled();
   });
 });
+
+describe("DayView bookings, to-dos, notes and private details", () => {
+  const editable: TripReadModel = { ...memberModel, versions: { [ids.boatReference]: 2, [ids.dayTodo]: 5 } };
+  const settle = () => mocks.getTrip.mockResolvedValue(editable);
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it("shows a record's private details to members, in Travel too", () => {
+    // The day's own details sit in its introduction, which Travel always shows.
+    expect(renderDay(ids.day1, { model: editable }).getByText("SENTINEL-TRIP-NOTE")).not.toBeNull();
+    cleanup();
+    // A booking's details sit with the booking (open in Plan).
+    expect(renderDay(ids.day1, { layout: "plan", model: editable }).getByText("SENTINEL-REF-123")).not.toBeNull();
+  });
+
+  it("edits a to-do from its day, as the same record Trip To-dos shows", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Confirm the boat time" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("To-do"), { target: { value: "Confirm the 10:00 boat" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [{
+        entity: "todo", expectedVersion: 5, fields: { title: "Confirm the 10:00 boat" }, id: ids.dayTodo, op: "update",
+      }],
+      expectedRevision: null,
+    }));
+  });
+
+  it("changes a booking's private reference from the booking's sheet", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Boat cruise" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("Reference"), { target: { value: "XYZ789" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [{
+        entity: "privateDetail",
+        expectedVersion: 2,
+        fields: {
+          bookingItemId: ids.boatBooking, category: "booking_reference", fields: { reference: "XYZ789" }, sortOrder: 0,
+        },
+        id: ids.boatReference,
+        op: "update",
+      }],
+      expectedRevision: null,
+    }));
+  });
+
+  it("adds a booking from the Add menu after the day's others, at the trip's revision", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Add booking" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("What"), { target: { value: "Glowworm caves" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalled());
+    const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: Record<string, unknown>[], expectedRevision: number | null }];
+
+    expect(changeSet.expectedRevision).toBe(1);
+    expect(changeSet.changes[0]).toEqual({
+      entity: "bookingItem", fields: { sortOrder: 0 }, id: ids.boatBooking, op: "update",
+    });
+    expect(changeSet.changes[1]).toMatchObject({
+      entity: "bookingItem", fields: { name: "Glowworm caves", sectionId: ids.day1, sortOrder: 1 }, op: "create",
+    });
+  });
+
+  it("opens a timeline entry's note for editing", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    const entry = day.getByText("Blue Door closes at 15:00").closest("li") as HTMLElement;
+
+    fireEvent.click(within(entry).getByRole("button", { name: "Edit note" }));
+    const sheet = within(await screen.findByRole("dialog"));
+
+    expect((sheet.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("Blue Door closes at 15:00");
+  });
+});

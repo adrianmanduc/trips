@@ -16,6 +16,7 @@ import { RICH_TRIP_IDS as ids, richTripDocument } from "../../../fixtures/rich-t
 import { tripDocumentSchema } from "../../../schema/trip-document";
 import { SettingsView } from "../../edit/settings-view";
 import { TripShell } from "../../shell/trip-shell";
+import { SummaryView } from "../summary-view";
 
 import { DrivingView } from "./driving-view";
 import { HotelsView } from "./hotels-view";
@@ -66,7 +67,14 @@ function renderGuide(ui: ReactNode, { layout = "plan", model = memberModel, page
     </QueryClientProvider>,
   );
 
-  return within(screen.getByRole("article"));
+  return within(screen.queryByRole("article") ?? document.body);
+}
+
+/** The Summary, which isn't a guide article. */
+function renderSummary(model: TripReadModel) {
+  renderGuide(<SummaryView />, { model, page: "" });
+
+  return within(document.body);
 }
 
 afterEach(() => {
@@ -285,6 +293,78 @@ describe("guide editing (Plan)", () => {
 
     expect(places.queryByRole("button", { name: /Add place|Edit Blue Door Cafe/ })).toBeNull();
     expect(places.queryByText("Lakefront car park")).toBeNull();
+  });
+});
+
+describe("planning editing (Plan)", () => {
+  it("moves a to-do category up by renumbering every category at the trip's revision", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const guide = renderGuide(<TodosView />, { page: "todos" });
+    mocks.getTrip.mockResolvedValue(memberModel);
+    const [first, second] = trip.todoCategories;
+
+    fireEvent.click(guide.getByRole("button", { name: `Move ${second.title} up` }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [
+        { entity: "todoCategory", fields: { sortOrder: 0 }, id: second.id, op: "update" },
+        { entity: "todoCategory", fields: { sortOrder: 1 }, id: first.id, op: "update" },
+      ],
+      expectedRevision: 1,
+    }));
+  });
+
+  it("adds a to-do to a category from that category", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const guide = renderGuide(<TodosView />, { page: "todos" });
+    mocks.getTrip.mockResolvedValue(memberModel);
+    const category = trip.todoCategories[0];
+    const group = within(guide.getByRole("region", { name: category.title }));
+
+    fireEvent.click(group.getByRole("button", { name: "Add to-do" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("To-do"), { target: { value: "Print the tickets" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [expect.objectContaining({
+        entity: "todo",
+        fields: {
+          categoryId: category.id, sortOrder: trip.todos.length, title: "Print the tickets", visibility: "private",
+        },
+        op: "create",
+      })],
+      expectedRevision: null,
+    }));
+  });
+
+  it("adds a resource with an https link only", async () => {
+    const guide = renderGuide(<ResourcesView />, { page: "resources" });
+
+    fireEvent.click(guide.getByRole("button", { name: "Add resource" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Tickets" } });
+    fireEvent.change(sheet.getByLabelText("Link"), { target: { value: "http://example.test" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(sheet.getByText("Use a link that starts with https://.")).not.toBeNull();
+    expect(mocks.applyTripChanges).not.toHaveBeenCalled();
+  });
+
+  it("shows planning notes on the Summary, with trip-wide private details for members only", () => {
+    const summary = renderSummary(memberModel);
+
+    expect(summary.getByRole("heading", { name: "Planning notes" })).not.toBeNull();
+    expect(summary.getByText("Relaxed pace, short walks only")).not.toBeNull();
+    expect(summary.getByText("SENTINEL-PASSPORT")).not.toBeNull();
+    expect(summary.getByRole("button", { name: "Add note" })).not.toBeNull();
+    cleanup();
+
+    const shared = renderSummary(shareableModel);
+
+    expect(shared.getByText("Relaxed pace, short walks only")).not.toBeNull();
+    expect(shared.queryByText("SENTINEL-PASSPORT")).toBeNull();
+    expect(shared.queryByRole("button", { name: "Add note" })).toBeNull();
   });
 });
 

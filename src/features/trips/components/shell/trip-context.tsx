@@ -42,6 +42,11 @@ export function useCanEdit(): boolean {
   return layout === "plan" && canEdit(model);
 }
 
+/** The open trip, or null outside `TripShell` (for parts also shown on their own, e.g. a timeline). */
+export function useOptionalTripContext(): TripContextValue | null {
+  return use(TripContext);
+}
+
 /** The open trip, for pages inside `TripShell` (which renders them only once the trip has loaded). */
 export function useTripContext(): TripContextValue {
   const value = use(TripContext);
