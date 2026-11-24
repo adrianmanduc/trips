@@ -289,7 +289,11 @@
       "noDays": "No days yet. Days appear here once the trip has dates or sections.",
       "planningNotes": "Planning notes",
       "planningNotesEmpty": "Preferences, decisions and open questions for the whole trip go here.",
-      "privateDetails": "Private details"
+      "privateDetails": "Private details",
+      "rhythmLine": {
+        "travel": "Travel {value}",
+        "start": "Starts {value}"
+      }
     },
     "notFound": {
       "title": "This trip isn't here",

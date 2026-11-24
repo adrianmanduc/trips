@@ -105,7 +105,8 @@ export function RestaurantsView() {
       title={t("title")}
     >
       {editing && <PlaceSheet placeId={editing.placeId} onClose={() => setEditing(null)} />}
-      {slots.length === 0 && others.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
+      {/* Planners may still see the trip's other places below; "empty" is about eating places only when nothing is listed. */}
+      {slots.length === 0 && others.length === 0 && rest.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
       {slots.map(({ day, entry }) => (
         <Group
           key={entry.item.id}

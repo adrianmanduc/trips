@@ -99,11 +99,12 @@ function TimelineEntry({
         </div>
       )}
       {notes.map((note) => (
-        <p key={note.id} className="mt-2 flex max-w-prose items-start gap-1.5 text-sm wrap-anywhere text-muted-foreground">
+        // The note's edit button lines up with the entry's own buttons, at the row's end.
+        <div key={note.id} className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
           <InfoIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">{note.text}</span>
-          {onEditNote && <GuideEditButton className="-my-2" label={tNote("edit")} onClick={() => onEditNote(note.id)} />}
-        </p>
+          <p className="max-w-prose min-w-0 flex-1 wrap-anywhere">{note.text}</p>
+          {onEditNote && <GuideEditButton className="-my-2 ms-auto -me-2" label={tNote("edit")} onClick={() => onEditNote(note.id)} />}
+        </div>
       ))}
       {(item.location || item.googlePlaceId || item.links.length > 0) && (
         <div className="mt-1 flex flex-wrap gap-x-4">

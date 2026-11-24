@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  BedDoubleIcon, LockIcon, MessageSquareTextIcon, PlusIcon
+  BedDoubleIcon, ClockIcon, LockIcon, MessageSquareTextIcon, PlusIcon, RouteIcon
 } from "lucide-react";
 import { useState } from "react";
 
@@ -24,8 +24,12 @@ import { useDayLabel } from "./use-day-label";
 
 import type { TripDay } from "../../domain/trip-days";
 
-function DayRow({ day, href, route }: { day: TripDay, href: string, route: string | null }) {
+/** A day's rhythm in a word: its travel time, or else when it starts, labelled. */
+type DayRhythm = { kind: "travel" | "start", value: string } | null;
+
+function DayRow({ day, href, rhythm }: { day: TripDay, href: string, rhythm: DayRhythm }) {
   const t = useText("trips.trip.day");
+  const tSummary = useText("trips.trip.summary");
   const label = useDayLabel()(day);
 
   return (
@@ -51,7 +55,14 @@ function DayRow({ day, href, route }: { day: TripDay, href: string, route: strin
             </span>
           )}
           <span className="text-base font-medium wrap-anywhere">{label.title}</span>
-          {route && <span className="text-sm wrap-anywhere text-muted-foreground">{route}</span>}
+          {rhythm && (
+            <span className="flex items-center gap-1.5 text-sm wrap-anywhere text-muted-foreground">
+              {rhythm.kind === "travel"
+                ? <RouteIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                : <ClockIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+              {tSummary(`rhythmLine.${rhythm.kind}`, { value: rhythm.value })}
+            </span>
+          )}
         </span>
         {day.overnight && (
           <span className="mt-0.5 hidden max-w-48 shrink-0 flex-col items-end gap-1 text-end text-sm text-muted-foreground min-[480px]:flex">
@@ -146,8 +157,9 @@ function TripPrivateDetails() {
 
 /**
  * The Summary: the trip at a glance, then every day as a row (colour and
- * number, date, title, route, where the night is spent). Rows open the day.
- * Same content in both layouts.
+ * number, date, title, travel time, where the night is spent; rows open the
+ * day), then the trip-wide planning notes and private details. Same content
+ * in both layouts.
  */
 export function SummaryView() {
   const t = useText("trips.trip.summary");
@@ -158,8 +170,6 @@ export function SummaryView() {
   return (
     <div className="flex flex-col gap-8">
       <TripHeader trip={model.trip} />
-      <PlanningNotes />
-      <TripPrivateDetails />
       <section aria-labelledby="summary-days">
         <h2 className="mb-3 text-lg font-semibold" id="summary-days">{t("daysTitle")}</h2>
         {days.length === 0
@@ -174,13 +184,17 @@ export function SummaryView() {
                     key={day.sectionId}
                     day={day}
                     href={href(`days/${day.sectionId}`)}
-                    route={section?.travel ?? section?.start ?? null}
+                    rhythm={section?.travel
+                      ? { kind: "travel", value: section.travel }
+                      : section?.start ? { kind: "start", value: section.start } : null}
                   />
                 );
               })}
             </ol>
           )}
       </section>
+      <PlanningNotes />
+      <TripPrivateDetails />
     </div>
   );
 }

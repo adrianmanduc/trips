@@ -54,8 +54,11 @@ export function DaySection({
           `}
           >
             {leading ?? (Icon && <Icon aria-hidden="true" className="size-4.5 shrink-0 text-brand-text" />)}
-            <span className="min-w-0 truncate text-base font-semibold tracking-tight" id={headingId}>{title}</span>
-            {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
+            {/* Long titles (drives, days) wrap to a second line before they're cut; on phones the aside sits under the title. */}
+            <span className="flex min-w-0 flex-col py-2 sm:flex-row sm:items-center sm:gap-3">
+              <span className="line-clamp-2 min-w-0 text-base leading-snug font-semibold tracking-tight wrap-anywhere" id={headingId}>{title}</span>
+              {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
+            </span>
             {/* Room for the edit button, which sits over this gap, before the fold arrow. */}
             {onEdit && <span aria-hidden="true" className="ms-auto w-9 shrink-0" />}
             {/* Hover lights up only the fold control, not the whole heading row. */}

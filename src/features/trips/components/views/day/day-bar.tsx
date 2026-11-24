@@ -62,6 +62,49 @@ function useActiveSection(ids: string[]): string | null {
   return active;
 }
 
+/** Which ends of a horizontal strip have links scrolled out of view. */
+function useOverflowEdges(strip: React.RefObject<HTMLElement | null>, key: string) {
+  const [edges, setEdges] = useState({ end: false, start: false });
+
+  useEffect(() => {
+    const element = strip.current;
+
+    if (!element) {
+      return undefined;
+    }
+
+    const update = () => {
+      const start = element.scrollLeft > 1;
+      const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+
+      setEdges((current) => (current.start === start && current.end === end ? current : { end, start }));
+    };
+
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resize?.observe(element);
+
+    return () => {
+      element.removeEventListener("scroll", update);
+      resize?.disconnect();
+    };
+  }, [strip, key]);
+
+  return edges;
+}
+
+/** Fades the strip's edges where more links sit out of view, so it reads as scrollable. */
+function edgeMask({ end, start }: { start: boolean, end: boolean }): React.CSSProperties | undefined {
+  if (!start && !end) {
+    return undefined;
+  }
+
+  const mask = `linear-gradient(to right, ${start ? "transparent, black 2rem" : "black"}, ${end ? "black calc(100% - 2rem), transparent" : "black"})`;
+
+  return { maskImage: mask, WebkitMaskImage: mask };
+}
+
 type DayBarProps = {
   day: TripDay,
   previous: TripDay | null,
@@ -85,6 +128,7 @@ export function DayBar({
   const { href } = useTripPage(tripId, layout);
   const active = useActiveSection(sections.map((section) => section.id));
   const strip = useRef<HTMLUListElement>(null);
+  const edges = useOverflowEdges(strip, sections.map((section) => section.id).join(" "));
 
   // Keeps the marked link visible in the strip as the reader moves down the day.
   useEffect(() => {
@@ -161,7 +205,7 @@ export function DayBar({
         </div>
       </div>
       <nav aria-label={t("sectionsLabel")} className="-mx-1 min-w-0">
-        <ul ref={strip} className="relative no-scrollbar flex gap-1 overflow-x-auto overscroll-x-contain p-1">
+        <ul ref={strip} className="relative no-scrollbar flex gap-1 overflow-x-auto overscroll-x-contain p-1" style={edgeMask(edges)}>
           {sections.map((section) => (
             <li key={section.id} className="shrink-0">
               <a
