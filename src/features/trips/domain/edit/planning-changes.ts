@@ -178,15 +178,13 @@ export type ResourceValues = {
   title: string,
   url: string,
   kind: TripResource["kind"],
-  description: string,
-  shareable: boolean
+  description: string
 };
 
 export function resourceValuesOf(resource: TripResource | null): ResourceValues {
   return {
     description: resource?.description ?? "",
     kind: resource?.kind ?? "link",
-    shareable: resource ? resource.visibility === "shareable" : false,
     title: resource?.title ?? "",
     url: resource?.url ?? "",
   };
@@ -200,16 +198,16 @@ export function resourceProblem(values: ResourceValues): "titleRequired" | "urlI
   return /^https:\/\/\S+$/.test(values.url.trim()) ? null : "urlInvalid";
 }
 
-function resourceFields({ shareable, ...rest }: ResourceValues) {
-  return { ...rest, visibility: shareable ? "shareable" : "private" };
-}
-
 /** A Google Drive address is a Drive resource; anything else a plain link. */
 export function resourceKindFor(url: string): TripResource["kind"] {
   return /^https:\/\/(drive|docs)\.google\.com\//.test(url.trim()) ? "google_drive" : "link";
 }
 
-/** Creates a resource at the end (renumbering the others), or updates one. */
+/**
+ * Creates a resource at the end (renumbering the others), or updates one.
+ * Resources are private in v1 (no share link shows them), so the editor
+ * creates them private and never changes their visibility.
+ */
 export function resourceChanges({
   id, resource, resourceIds, values, version,
 }: { resource: TripResource | null, id: string, resourceIds: string[], values: ResourceValues, version?: number }): TripChange[] {
@@ -217,12 +215,12 @@ export function resourceChanges({
     return [
       ...renumberChanges("resource", resourceIds),
       ...recordChange({
-        after: resourceFields(values), before: null, entity: "resource", id, sortOrder: resourceIds.length,
+        after: { ...values, visibility: "private" }, before: null, entity: "resource", id, sortOrder: resourceIds.length,
       }),
     ];
   }
 
   return recordChange({
-    after: resourceFields(values), before: resourceFields(resourceValuesOf(resource)), entity: "resource", id, version,
+    after: values, before: resourceValuesOf(resource), entity: "resource", id, version,
   });
 }

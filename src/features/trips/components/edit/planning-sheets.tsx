@@ -380,7 +380,7 @@ export function TripPrivateSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Adds or edits a resource: a document or link (https), its kind, and whether share links show it. */
+/** Adds or edits a resource: a document or link (https) and its kind. Resources are private in v1. */
 export function ResourceSheet({ onClose, resourceId }: { resourceId: string | null, onClose: () => void }) {
   const t = useText("trips.edit.resource");
   const { model, tripId } = useTripContext();
@@ -441,7 +441,6 @@ export function ResourceSheet({ onClose, resourceId }: { resourceId: string | nu
                 onChange={(value) => set("kind", value as ResourceValues["kind"])}
               />
               <TextField multiline label={t("description")} rows={2} value={values.description} onChange={(value) => set("description", value)} />
-              <SwitchRow checked={values.shareable} description={t("shareableHint")} label={t("shareable")} onChange={(checked) => set("shareable", checked)} />
             </>
           );
         }}

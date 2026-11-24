@@ -75,6 +75,16 @@ describe("TripShell", () => {
     expect(screen.getByText("Page body")).not.toBeNull();
   });
 
+  it("offers the trip download in the sidebar, in both layouts", () => {
+    for (const layout of ["plan", "travel"] as const) {
+      renderWith(<TripShell layout={layout} tripId={tripId}><p>Page body</p></TripShell>);
+      const nav = screen.getByRole("navigation", { name: "Trip" });
+
+      expect(within(nav).getByRole("link", { name: "Download trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
+      cleanup();
+    }
+  });
+
   it("lists the Driving guide only for a trip with a rental car", () => {
     renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>);
     expect(within(screen.getByRole("navigation", { name: "Trip" })).getByRole("link", { name: "Driving" })).not.toBeNull();
@@ -168,6 +178,19 @@ describe("TripBottomBar", () => {
     fireEvent.click(within(dialog).getByRole("link", { name: /Hills/ }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers Add an undated day in the Days sheet to Plan editors only", async () => {
+    renderWith(<TripBottomBar layout="plan" tripId={tripId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Days" }));
+
+    expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Add an undated day" })).not.toBeNull();
+    cleanup();
+
+    renderWith(<TripBottomBar layout="travel" tripId={tripId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Days" }));
+
+    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Add an undated day" })).toBeNull();
   });
 
   it("keeps Resources, Settings, the other layout and the download under More", async () => {

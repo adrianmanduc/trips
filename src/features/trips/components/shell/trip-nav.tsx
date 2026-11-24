@@ -116,6 +116,19 @@ export function TripSettingsLink({ layout, onNavigate, tripId }: NavProps) {
   );
 }
 
+/** Downloads the whole trip as Trip JSON: the desktop sidebar and the phone's More sheet. */
+export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNavigate?: () => void }) {
+  const t = useText("trips.trip.nav");
+
+  return (
+    // A plain link: the export route answers with a file download.
+    <a download className={cn(ITEM, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={onNavigate}>
+      <DownloadIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {t("download")}
+    </a>
+  );
+}
+
 /**
  * The phone bar's More sheet: Resources, Settings (Plan only), the other
  * layout and the trip download.
@@ -155,11 +168,7 @@ export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { t
         </Link>
       </li>
       <li>
-        {/* A plain link: the export route answers with a file download. */}
-        <a download className={cn(ITEM, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={onNavigate}>
-          <DownloadIcon aria-hidden="true" className={icon} />
-          {t("download")}
-        </a>
+        <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />
       </li>
     </ul>
   );

@@ -17,6 +17,9 @@ import { cn } from "@/utils/styles";
 import { tripQueries } from "../../api/queries";
 import { describeTripDays } from "../../domain/trip-days";
 
+import { AddUndatedDayButton } from "../edit/day-actions";
+
+import { TripProvider, canEdit } from "./trip-context";
 import { TripDaysNav, TripGuidesNav, TripMoreNav } from "./trip-nav";
 import { useTripPage } from "./use-trip-page";
 
@@ -52,7 +55,8 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
 }
 
 /**
- * The trip's navigation on phones, within thumb reach: Summary, Days and
+ * The trip's navigation on phones and tablets (below `lg`, where the
+ * sidebar is hidden), within thumb reach: Summary, Days and
  * Guides (both as sheets), To-dos and More (Resources, Settings, the other
  * layout, download). In Travel while the trip is in progress, Today takes
  * Summary's place (Summary moves into the Guides sheet). Five tabs is the
@@ -83,8 +87,8 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
     <>
       {/* Floats above the page, clear of the home indicator; `data-mobile-action-bar` reserves room for it. */}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
-        data-mobile-action-bar=""
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
+        data-mobile-action-bar="until-lg"
       >
         <nav aria-label={t("label")} className="pointer-events-auto flex w-full max-w-md gap-1 rounded-full p-1.5 glass">
           {showToday
@@ -134,6 +138,18 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
                   </p>
                 )}
                 <TripDaysNav days={days} layout={layout} tripId={tripId} onNavigate={close} />
+                {/* Outside the trip shell, so the button gets the trip it adds a day to. */}
+                {layout === "plan" && canEdit(model) && (
+                  <TripProvider
+                    value={{
+                      days, layout, model, tripId,
+                    }}
+                  >
+                    <div className="mt-1 flex flex-col">
+                      <AddUndatedDayButton onDone={close} />
+                    </div>
+                  </TripProvider>
+                )}
               </>
             )}
             {sheet === "guides" && (

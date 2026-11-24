@@ -15,7 +15,9 @@ import { describeTripDays } from "../../domain/trip-days";
 import { AddUndatedDayButton } from "../edit/day-actions";
 
 import { TripProvider, canEdit } from "./trip-context";
-import { TripDaysNav, TripGuidesNav, TripSettingsLink } from "./trip-nav";
+import {
+  TripDaysNav, TripDownloadLink, TripGuidesNav, TripSettingsLink
+} from "./trip-nav";
 import { TripLoadFailed, TripNotFound, TripShellSkeleton } from "./trip-shell-states";
 import { useTripPage } from "./use-trip-page";
 
@@ -64,6 +66,7 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
           <div className="flex flex-col gap-0.5">
             <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />
             {layout === "plan" && canEdit(model) && <TripSettingsLink layout={layout} tripId={tripId} />}
+            <TripDownloadLink tripId={tripId} />
           </div>
           <section aria-labelledby="trip-nav-days">
             <h2 className="mb-1.5 px-2.5 text-sm font-semibold text-muted-foreground" id="trip-nav-days">{t("days")}</h2>

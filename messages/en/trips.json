@@ -858,8 +858,6 @@
         "google_drive": "Google Drive"
       },
       "description": "Description",
-      "shareable": "Show on share links",
-      "shareableHint": "Off keeps it for the people who plan this trip.",
       "deleteTitle": "Delete this resource?",
       "deleteDescription": "Only the link here is removed; the document itself isn't touched.",
       "deleteConfirm": "Delete resource"

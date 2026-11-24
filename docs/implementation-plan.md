@@ -622,7 +622,7 @@ entries.
   viewer without `todo.setStatus` gets no checkbox in either layout; the mode switch keeps the page;
   manual check at 375px in both themes.
 
-### WP8 — Plan-mode editor (after WP6, WP7)
+### WP8 — Plan-mode editor (after WP6, WP7) — ✅ done
 Delivered in four slices (day-first). **Slice 1 (done):** the editing foundation in
 `components/edit/`: edit controls only in Plan for viewers who may edit (`useCanEdit`); one
 `EditSheet` per record (side sheet on desktop, full-height bottom sheet on phones, explicit
@@ -671,7 +671,21 @@ price, personal detail, private note) to the sheets of days, entries, bookings, 
 rentals, drives and places, saved in the same change set; a read-only "Private" block shows
 them on those cards in both layouts to viewers whose trip carries them (members and Full trip
 viewers). Adding bookings, categories or resources renumbers that list at the trip's revision,
-since their order is unique in the database.
+since their order is unique in the database. **Review follow-ups (done):** a code and spec
+review after slice 4. Fixes: drafts keep the values the sheet opened with and saves are rebased
+onto the latest record (`domain/edit/rebase.ts`), so a save after a conflict, or from a restored
+draft, sends only that person's edits; a record deleted elsewhere shows "deleted elsewhere" and
+its draft is dropped; failed deletes and day adds toast (a conflict says so); end dates need a
+start date; walk links are checked; unused inline places aren't created; flights across zones
+get two zone pickers; trip settings save at the trip's revision. Trip-wide private details moved
+to their own Summary card, the Plan strip above the site header, the bottom bar now shows below
+`lg` (tablets had no trip navigation), Download is in the desktop sidebar, "Add an undated day"
+is in the phone's Days sheet, and resources lost their visibility switch (private in v1). The
+editing decisions (who edits, drafts and conflicts, ordering, delete semantics, private details,
+planning notes, places, navigation) and what v1 leaves uneditable are recorded in
+[DECISIONS.md](product/DECISIONS.md). The bullets below are the original WP8 brief; where they
+differ (the `Form` kit, reorder and move for every list, a visibility switch on resources) the
+slice notes and DECISIONS win.
 - The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
   link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking
