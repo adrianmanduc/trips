@@ -61,7 +61,7 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         <nav
           aria-label={t("label")}
-          className="sticky top-24 hidden max-h-[calc(100svh-7rem)] flex-col gap-6 self-start overflow-y-auto overscroll-contain pb-6 lg:flex"
+          className="sticky top-24 hidden max-h-[calc(100svh-7rem)] scrollbar-subtle flex-col gap-6 self-start overflow-y-auto overscroll-contain pb-6 lg:flex"
         >
           <div className="flex flex-col gap-0.5">
             <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />

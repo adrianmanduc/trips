@@ -70,4 +70,18 @@
     display: none;
   }
 }
+
+/*
+ * A thin, quiet scrollbar for side panels: its thumb is faint at rest and
+ * clearer while the pointer or focus is inside, on a transparent track.
+ */
+@utility scrollbar-subtle {
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 25%, transparent) transparent;
+  scrollbar-width: thin;
+
+  &:hover,
+  &:focus-within {
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 50%, transparent) transparent;
+  }
+}
 /* stylelint-enable nesting-selector-no-missing-scoping-root, no-invalid-position-declaration */
