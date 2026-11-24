@@ -12,6 +12,7 @@ import { diffFields } from "../../domain/edit/diff-fields";
 import {
   newHotelChanges, newHotelDraft, newHotelProblem, nightsOfStay
 } from "../../domain/edit/new-hotel";
+import { isHttpUrl } from "../../domain/edit/record-changes";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { useTripContext } from "../shell/trip-context";
 
@@ -129,7 +130,9 @@ function OverviewSheet({ onClose, section }: SheetProps) {
             otherNights: otherNightsOf(newHotel).map((day) => ({ id: day.id, version: versionOf(day.id) })),
           })
           : []),
-        ...update(diffFields(base, values)),
+        ...update(diffFields(base, {
+          ...values, overnightKind: values.overnightKind || (values.overnightLabel.trim() ? "place" : ""),
+        })),
       ]}
       validate={(values) => (values.title.trim() ? (values.newHotel && newHotelProblem(values.newHotel)) || null : "required")}
       onClose={onClose}
@@ -268,8 +271,13 @@ function GettingAroundSheet({ onClose, section }: SheetProps) {
 }
 
 function DetailsSheet<K extends keyof DayDetails>({
-  children, detail, onClose, section, title,
-}: SheetProps & { detail: K, title: string, children: (value: DayDetails[K], set: (value: DayDetails[K]) => void) => React.ReactNode }) {
+  children, detail, onClose, section, title, validate,
+}: SheetProps & {
+  detail: K,
+  title: string,
+  validate?: (value: DayDetails[K]) => string | null,
+  children: (value: DayDetails[K], set: (value: DayDetails[K]) => void, showErrors: boolean) => React.ReactNode
+}) {
   const { tripId } = useTripContext();
   const update = useDaySave(section);
   const initial = { value: section.details[detail] };
@@ -284,9 +292,10 @@ function DetailsSheet<K extends keyof DayDetails>({
 
         return JSON.stringify(details) === JSON.stringify(detailsWith(section.details, {})) ? [] : update({ details });
       }}
+      validate={validate ? (values) => validate(values.value) : undefined}
       onClose={onClose}
     >
-      {({ set, values }) => children(values.value, (value) => set("value", value))}
+      {({ set, showErrors, values }) => children(values.value, (value) => set("value", value), showErrors)}
     </RecordSheet>
   );
 }
@@ -294,7 +303,12 @@ function DetailsSheet<K extends keyof DayDetails>({
 type Walk = NonNullable<DayDetails["walks"]>[number];
 
 /** Each walk as a small card of fields, reorderable. */
-function WalksEditor({ onChange, walks }: { walks: Walk[], onChange: (walks: Walk[]) => void }) {
+/** A walk whose link isn't an http(s) address blocks the save. */
+function walksProblem(walks: Walk[] | undefined): "linkInvalid" | null {
+  return (walks ?? []).some((walk) => walk.link?.trim() && !isHttpUrl(walk.link)) ? "linkInvalid" : null;
+}
+
+function WalksEditor({ onChange, showErrors, walks }: { walks: Walk[], onChange: (walks: Walk[]) => void, showErrors: boolean }) {
   const t = useText("trips.edit.day");
   const tWalk = useText("trips.trip.day.walk");
   const setWalk = (index: number, patch: Partial<Walk>) => onChange(walks.map((walk, at) => (at === index ? { ...walk, ...patch } : walk)));
@@ -321,7 +335,14 @@ function WalksEditor({ onChange, walks }: { walks: Walk[], onChange: (walks: Wal
             <TextField label={tWalk("terrain")} value={walk.terrain ?? ""} onChange={(value) => setWalk(index, { terrain: value })} />
           </div>
           <TextField multiline label={t("walkNotes")} rows={2} value={walk.notes ?? ""} onChange={(value) => setWalk(index, { notes: value })} />
-          <TextField inputMode="url" label={t("walkLink")} value={walk.link ?? ""} onChange={(value) => setWalk(index, { link: value })} />
+          <TextField
+            error={showErrors && walk.link?.trim() && !isHttpUrl(walk.link) ? t("walkLinkInvalid") : undefined}
+            inputMode="url"
+            label={t("walkLink")}
+            placeholder="https://"
+            value={walk.link ?? ""}
+            onChange={(value) => setWalk(index, { link: value })}
+          />
         </div>
       ))}
       <Button className="self-start" color="secondary" type="button" variant="outline" onClick={() => onChange([...walks, { name: "" }])}>
@@ -426,8 +447,8 @@ export function DaySheet({ kind, onClose, sectionId }: { kind: DaySheetKind, sec
       );
     case "walks":
       return (
-        <DetailsSheet detail="walks" section={section} title={t("walksTitle")} onClose={onClose}>
-          {(walks, set) => <WalksEditor walks={walks ?? []} onChange={set} />}
+        <DetailsSheet detail="walks" section={section} title={t("walksTitle")} validate={walksProblem} onClose={onClose}>
+          {(walks, set, showErrors) => <WalksEditor showErrors={showErrors} walks={walks ?? []} onChange={set} />}
         </DetailsSheet>
       );
     default:

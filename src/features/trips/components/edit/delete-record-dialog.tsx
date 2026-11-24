@@ -1,7 +1,6 @@
 "use client";
 
 import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
-import { toastManager } from "@/components/ui/toast";
 import { useText } from "@/hooks/use-text";
 
 import { deleteChange } from "../../domain/edit/record-changes";
@@ -31,10 +30,8 @@ export function DeleteRecordDialog({
   const saver = useSaveTripChanges();
 
   const remove = async () => {
-    if (await saver.save([deleteChange(entity, id, versionOf(id))])) {
+    if (await saver.save([deleteChange(entity, id, versionOf(id))], { toastOnError: "delete" })) {
       onDeleted();
-    } else {
-      toastManager.add({ title: t("deleteFailed"), type: "error" });
     }
   };
 

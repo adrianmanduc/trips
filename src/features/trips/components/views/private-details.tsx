@@ -48,7 +48,7 @@ function useDetailLine() {
  * private note) for viewers who hold them: workspace members and Full trip
  * viewers. Nothing renders for anyone else, or when there are none.
  */
-export function PrivateDetails({ className, target }: { target: PrivateTarget, className?: string }) {
+export function PrivateDetails({ bare = false, className, target }: { target: PrivateTarget, className?: string, bare?: boolean }) {
   const t = useText("trips.trip.private");
   const trip = useOptionalTripContext()?.model.trip;
   const lineOf = useDetailLine();
@@ -58,27 +58,34 @@ export function PrivateDetails({ className, target }: { target: PrivateTarget, c
     return null;
   }
 
-  return (
-    <section aria-label={t("title")} className={cn("rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5", className)}>
-      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-        <LockIcon aria-hidden="true" className="size-3.5" />
-        {t("title")}
-      </p>
-      <dl className="flex flex-col gap-1.5">
-        {details.map((detail) => {
-          const { label, note, value } = lineOf(detail);
+  const list = (
+    <dl className={cn("flex flex-col gap-1.5", bare && className)}>
+      {details.map((detail) => {
+        const { label, note, value } = lineOf(detail);
 
-          return (
-            <div key={detail.id} className="flex min-w-0 flex-col gap-0.5 text-sm sm:flex-row sm:gap-3">
-              <dt className="shrink-0 text-muted-foreground sm:w-40 sm:truncate">{label}</dt>
-              <dd className="min-w-0 wrap-anywhere">
-                <span className={cn(detail.category !== "private_note" && "font-medium tabular-nums select-all")}>{value}</span>
-                {note && <span className="block text-muted-foreground">{note}</span>}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </section>
+        return (
+          <div key={detail.id} className="flex min-w-0 flex-col gap-0.5 text-sm sm:flex-row sm:gap-3">
+            <dt className="shrink-0 text-muted-foreground sm:w-40 sm:truncate">{label}</dt>
+            <dd className="min-w-0 wrap-anywhere">
+              <span className={cn(detail.category !== "private_note" && "font-medium tabular-nums select-all")}>{value}</span>
+              {note && <span className="block text-muted-foreground">{note}</span>}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
+
+  // Bare: just the list, for a card that already says it's private (the Summary's).
+  return bare
+    ? list
+    : (
+      <section aria-label={t("title")} className={cn("rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5", className)}>
+        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+          <LockIcon aria-hidden="true" className="size-3.5" />
+          {t("title")}
+        </p>
+        {list}
+      </section>
+    );
 }

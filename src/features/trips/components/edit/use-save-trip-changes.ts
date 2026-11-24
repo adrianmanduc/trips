@@ -19,7 +19,13 @@ type SaveOptions = {
    * Multi-record edits (reorders, moves that renumber a list) check the whole
    * trip's revision; single-record edits check that record's version instead.
    */
-  wholeTrip?: boolean
+  wholeTrip?: boolean,
+  /**
+   * For actions outside a sheet (deletes, adding a day), which have nowhere to
+   * show the error: a toast says whether the trip changed elsewhere or the
+   * save failed.
+   */
+  toastOnError?: "save" | "delete"
 };
 
 /**
@@ -36,7 +42,7 @@ export function useSaveTripChanges() {
   const queryClient = useQueryClient();
   const [error, setError] = useState<SaveError | null>(null);
 
-  const save = async (changes: TripChange[], { wholeTrip = false }: SaveOptions = {}): Promise<boolean> => {
+  const save = async (changes: TripChange[], { toastOnError, wholeTrip = false }: SaveOptions = {}): Promise<boolean> => {
     if (changes.length === 0) {
       return true;
     }
@@ -52,7 +58,15 @@ export function useSaveTripChanges() {
 
       return true;
     } catch (caught) {
-      setError(toSaveError(caught));
+      const saveError = toSaveError(caught);
+      setError(saveError);
+
+      if (toastOnError) {
+        toastManager.add({
+          title: saveError.kind === "conflict" ? t("conflictToast") : t(toastOnError === "delete" ? "deleteFailed" : "failed"),
+          type: "error",
+        });
+      }
 
       return false;
     }

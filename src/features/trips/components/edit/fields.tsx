@@ -141,7 +141,23 @@ export function LinksField({
 
 const NONE = "__none__";
 
-export type SelectOption = { value: string, label: string };
+export type SelectOption = {
+  value: string,
+  label: string,
+  /** Shown before the label, in the list and on the field (e.g. a colour dot). */
+  leading?: ReactNode
+};
+
+function OptionLabel({ option }: { option: SelectOption }) {
+  return option.leading
+    ? (
+      <span className="flex min-w-0 items-center gap-2">
+        {option.leading}
+        <span className="truncate">{option.label}</span>
+      </span>
+    )
+    : option.label;
+}
 
 /** A labelled select; with `noneLabel`, an extra first option clears the value (`""`). */
 export function SelectField({
@@ -163,11 +179,21 @@ export function SelectField({
           onValueChange={(next) => onChange(!next || next === NONE ? "" : String(next))}
         >
           <SelectTrigger {...control} className="text-base sm:text-sm">
-            <SelectValue />
+            {items.some((item) => "leading" in item && item.leading)
+              ? (
+                <SelectValue>
+                  {(selected: string | null) => {
+                    const item = items.find((candidate) => candidate.value === selected) as SelectOption | undefined;
+
+                    return item && <OptionLabel option={item} />;
+                  }}
+                </SelectValue>
+              )
+              : <SelectValue />}
           </SelectTrigger>
           {/* Opens under the field and scrolls past ~8 options, so a long list (e.g. 40 places) never covers the sheet. */}
           <SelectContent alignItemWithTrigger={false} className="max-h-[min(20rem,var(--available-height))]">
-            {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+            {items.map((item) => <SelectItem key={item.value} value={item.value}><OptionLabel option={item} /></SelectItem>)}
           </SelectContent>
         </Select>
       )}

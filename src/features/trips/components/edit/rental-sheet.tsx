@@ -47,7 +47,8 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
       <RecordSheet
         draftKey={`${tripId}.rental.${rental ? id : "new"}`}
         initial={initial}
-        privateTarget={{ id: id, type: "carRental" }}
+        missing={rentalId !== null && !rental}
+        privateTarget={{ id, type: "carRental" }}
         title={rental ? t("editTitle") : t("addTitle")}
         toChanges={(values) => rentalChanges({
           id, rental, sortOrder: rentals.length, values, version: versionOf(id),

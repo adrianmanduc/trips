@@ -15,6 +15,7 @@ import { tripQueries } from "../../../api/queries";
 import { projectShareable } from "../../../domain/project-trip";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../../../fixtures/rich-trip";
 import { tripDocumentSchema } from "../../../schema/trip-document";
+import { PlanModeStrip } from "../../shell/plan-mode-strip";
 import { TripShell } from "../../shell/trip-shell";
 
 import { DayView } from "./day-view";
@@ -56,6 +57,8 @@ function renderDay(sectionId: string, { layout = "travel", model = memberModel }
         messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }}
         timeZone="UTC"
       >
+        {/* As the trip layout renders them: the Plan strip above the header, then the shell. */}
+        {layout === "plan" && <PlanModeStrip tripId={tripId} />}
         <TripShell layout={layout} tripId={tripId}><DayView sectionId={sectionId} /></TripShell>
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -260,6 +263,43 @@ describe("DayView editing", () => {
     expect((sheet.getByLabelText("When") as HTMLInputElement).value).toBe("If the pass is closed");
   });
 
+  it("after a conflict, saves only this person's edit on top of the other person's change", async () => {
+    mocks.applyTripChanges
+      .mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
+        config: { headers: new AxiosHeaders() }, data: { details: { code: "stale_version" } }, headers: {}, status: 409, statusText: "Conflict",
+      }))
+      .mockResolvedValueOnce({ revision: 3 });
+    // Meanwhile someone else rewrote the day's description (version 4).
+    const changedElsewhere: TripReadModel = {
+      ...editable,
+      trip: {
+        ...trip,
+        sections: trip.sections.map((section) => (section.id === ids.day1 ? { ...section, summary: "Rewritten by the other planner" } : section)),
+      },
+      versions: { [ids.day1]: 4 },
+    };
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    mocks.getTrip.mockResolvedValue(changedElsewhere);
+
+    fireEvent.click(day.getByRole("button", { name: "Edit day" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("Title"), { target: { value: "Arrival day" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(await sheet.findByText(/changed elsewhere/)).not.toBeNull();
+
+    // The form now shows their description, and keeps this person's title.
+    await waitFor(() => expect((sheet.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Rewritten by the other planner"));
+    expect((sheet.getByLabelText("Title") as HTMLInputElement).value).toBe("Arrival day");
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenLastCalledWith(tripId, {
+      changes: [{
+        entity: "section", expectedVersion: 4, fields: { title: "Arrival day" }, id: ids.day1, op: "update",
+      }],
+      expectedRevision: null,
+    }));
+  });
+
   it("closes an untouched sheet without asking to discard anything", async () => {
     const day = renderDay(ids.day1, { layout: "plan", model: editable });
 
@@ -358,6 +398,26 @@ describe("DayView timeline editing", () => {
 
     expect(changeSet.expectedRevision).toBe(1);
     expect(create).toMatchObject({ entity: "item", fields: { sectionId: ids.day1, sortOrder: 3, title: "Sunset walk", type: "activity" } });
+  });
+
+  it("doesn't create a place made in the sheet once it's no longer used", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Lunch" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "New place" }));
+    fireEvent.change(sheet.getByLabelText("Place name"), { target: { value: "Fish shack" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Add place" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Remove Fish shack" }));
+    fireEvent.change(sheet.getByLabelText("When"), { target: { value: "13:00" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalled());
+    const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { entity: string }[] }];
+
+    expect(changeSet.changes.map((change) => change.entity)).toEqual(["item"]);
   });
 
   it("asks for a title before adding", async () => {

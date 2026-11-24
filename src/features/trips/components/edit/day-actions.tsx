@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
+import { deleteChange } from "../../domain/edit/record-changes";
 import { useTripContext } from "../shell/trip-context";
 
 import { useRecordVersion, useSaveTripChanges } from "./use-save-trip-changes";
@@ -31,7 +32,7 @@ export function AddUndatedDayButton({ onDone }: { onDone?: () => void }) {
       { entity: "section", fields: { sortOrder: sections.length, title: t("undatedTitle") }, id, op: "create" } as TripChange,
     ];
 
-    if (await saver.save(changes, { wholeTrip: true })) {
+    if (await saver.save(changes, { toastOnError: "save", wholeTrip: true })) {
       onDone?.();
       router.push(routes.tripPage(tripId, layout, `days/${id}`));
     }
@@ -65,10 +66,7 @@ export function DeleteDayButton({ sectionId }: { sectionId: string }) {
   const [confirming, setConfirming] = useState(false);
 
   const remove = async () => {
-    const version = versionOf(sectionId);
-    const change = { entity: "section", id: sectionId, op: "delete", ...(version === undefined ? {} : { expectedVersion: version }) } as TripChange;
-
-    if (await saver.save([change])) {
+    if (await saver.save([deleteChange("section", sectionId, versionOf(sectionId))], { toastOnError: "delete" })) {
       router.push(routes.tripPage(tripId, layout));
     }
   };

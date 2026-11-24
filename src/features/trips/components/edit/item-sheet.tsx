@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
 import { TimeZonePicker } from "@/components/common/time-zone-picker";
 import { useText } from "@/hooks/use-text";
 
@@ -15,12 +14,13 @@ import { FormField } from "../list/form-field";
 import { useTripContext } from "../shell/trip-context";
 import { useDayLabel } from "../views/use-day-label";
 
+import { DeleteRecordDialog } from "./delete-record-dialog";
 import {
   DateInputField, FieldGroup, LinksField, SelectField, TextField, TimeInputField
 } from "./fields";
 import { PlaceListField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
-import { useRecordVersion, useSaveTripChanges } from "./use-save-trip-changes";
+import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { ItemValues } from "../../domain/edit/item-changes";
 import type { TripChange } from "../../schema/trip-changes";
@@ -47,7 +47,6 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
   const { days, model, tripId } = useTripContext();
   const labelOf = useDayLabel();
   const versionOf = useRecordVersion();
-  const deleter = useSaveTripChanges();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newId] = useState(() => crypto.randomUUID());
   const sections = model.trip.sections as TripSection[];
@@ -63,21 +62,13 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
     id, item, originalSectionId: sectionId, targetItemIds: otherIdsOn(values.sectionId), values, version: versionOf(id),
   });
 
-  const remove = async () => {
-    const version = versionOf(id);
-    const change = { entity: "item", id, op: "delete", ...(version === undefined ? {} : { expectedVersion: version }) } as TripChange;
-
-    if (await deleter.save([change])) {
-      onClose();
-    }
-  };
-
   return (
     <>
       <RecordSheet
         draftKey={`${tripId}.item.${item ? id : `new.${sectionId}`}`}
         initial={initial}
-        privateTarget={{ id: id, type: "item" }}
+        missing={itemId !== null && !item}
+        privateTarget={{ id, type: "item" }}
         title={item ? t("editTitle") : t("addTitle")}
         toChanges={toChanges}
         validate={itemProblem}
@@ -149,20 +140,32 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
                     onChange={setTime("endTime")}
                   />
                 </div>
-                {(values.startTime || values.endTime) && (
-                  <FormField hint={t("timeZoneHint")} label={t("timeZone")}>
-                    {(control) => (
-                      <TimeZonePicker
-                        {...control}
-                        value={values.startTimeZone || model.trip.timeZone}
-                        onChange={(zone) => {
-                          set("startTimeZone", zone);
-                          set("endTimeZone", zone);
-                        }}
-                      />
-                    )}
-                  </FormField>
-                )}
+                {(values.startTime || values.endTime) && (values.endTimeZone && values.endTimeZone !== values.startTimeZone
+                  ? (
+                    // A flight across zones: start and end each keep their own zone.
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <FormField label={t("startTimeZone")}>
+                        {(control) => <TimeZonePicker {...control} value={values.startTimeZone || model.trip.timeZone} onChange={setTime("startTimeZone")} />}
+                      </FormField>
+                      <FormField label={t("endTimeZone")}>
+                        {(control) => <TimeZonePicker {...control} value={values.endTimeZone} onChange={setTime("endTimeZone")} />}
+                      </FormField>
+                    </div>
+                  )
+                  : (
+                    <FormField hint={t("timeZoneHint")} label={t("timeZone")}>
+                      {(control) => (
+                        <TimeZonePicker
+                          {...control}
+                          value={values.startTimeZone || model.trip.timeZone}
+                          onChange={(zone) => {
+                            set("startTimeZone", zone);
+                            set("endTimeZone", zone);
+                          }}
+                        />
+                      )}
+                    </FormField>
+                  ))}
               </FieldGroup>
               <FieldGroup title={t("connections")}>
                 <SelectField
@@ -196,13 +199,14 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
           );
         }}
       </RecordSheet>
-      <ConfirmationDialog
-        cancelLabel={t("keep")}
+      <DeleteRecordDialog
         confirmLabel={t("deleteConfirm")}
         description={t("deleteDescription")}
+        entity="item"
+        id={id}
         open={confirmDelete}
         title={t("deleteTitle")}
-        onConfirm={() => void remove()}
+        onDeleted={onClose}
         onOpenChange={setConfirmDelete}
       />
     </>

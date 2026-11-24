@@ -482,7 +482,7 @@
       "undatedTitle": "Flexible day",
       "deleteDay": "Delete this day",
       "deleteTitle": "Delete this day?",
-      "deleteDescription": "Everything planned on it is deleted too: its timeline, bookings, notes and to-dos. This can't be undone.",
+      "deleteDescription": "Everything planned on it is deleted too: its timeline, bookings and notes. Its to-dos stay, for the whole trip. This can't be undone.",
       "deleteConfirm": "Delete day",
       "deleteDated": "Days from the trip's dates are removed by changing the dates.",
       "keep": "Keep it",
@@ -497,7 +497,8 @@
       "checkOutBeforeCheckIn": "Check-out has to be after check-in.",
       "coverStay": "{count, plural, one {Also use it for the other night of the stay} other {Also use it for the other # nights of the stay}}",
       "newHotelLater": "Add the address, check-in times and what's included on the Hotels page.",
-      "titleRequired": "Give the day a title."
+      "titleRequired": "Give the day a title.",
+      "walkLinkInvalid": "Use a link that starts with http:// or https://."
     },
     "checkFields": "Check the highlighted fields.",
     "linkLabel": "Label",
@@ -560,7 +561,9 @@
       "edit": "Edit {title}",
       "timelineEntry": "Timeline entry",
       "moveConflict": "The day changed elsewhere, so the order wasn’t saved. It now shows the latest; try again.",
-      "moveFailed": "Couldn’t save the new order. Try again."
+      "moveFailed": "Couldn’t save the new order. Try again.",
+      "startTimeZone": "Start time zone",
+      "endTimeZone": "End time zone"
     },
     "keep": "Keep it",
     "deleteFailed": "Couldn't delete it. Check your connection and try again.",
@@ -729,7 +732,7 @@
     },
     "private": {
       "title": "Private details",
-      "hint": "Only people who plan this trip see these. They're never shared.",
+      "hint": "Only people who plan this trip see these, and anyone you give a full-trip link. Highlights links never show them.",
       "add": "Add a private detail",
       "categories": {
         "booking_reference": "Booking reference",
@@ -753,7 +756,15 @@
       "referenceRequired": "Add the reference.",
       "labelRequired": "Say what it is.",
       "valueRequired": "Add the value.",
-      "textRequired": "Write the note."
+      "textRequired": "Write the note.",
+      "currencyPlaceholder": "NZD",
+      "emptyTripWide": "Keep what's private and belongs to the whole trip here. Details for one booking, hotel or day go on that record instead.",
+      "examples": {
+        "booking_reference": "A confirmation number, e.g. for flights",
+        "price": "What something costs or what's paid",
+        "personal": "Passport or licence numbers, insurance",
+        "private_note": "Anything just for the planners"
+      }
     },
     "booking": {
       "addTitle": "Add booking",
@@ -856,7 +867,10 @@
     "planning": {
       "addNote": "Add planning note",
       "addPrivate": "Edit private details",
-      "privateTitle": "Trip-wide private details"
-    }
+      "privateTitle": "Trip-wide private details",
+      "editPrivate": "Edit private details"
+    },
+    "gone": "This was deleted elsewhere, so there's nothing left to save. Close the sheet to see the latest.",
+    "conflictToast": "This trip changed elsewhere, so nothing was saved. It now shows the latest; try again."
   }
 }

@@ -51,7 +51,9 @@ type EditSheetProps = {
   formError?: string | null,
   /** Offers Delete in the footer (the caller confirms). */
   onDelete?: () => void,
-  saveLabel?: string
+  saveLabel?: string,
+  /** The record no longer exists (deleted elsewhere): says so instead of the form, and nothing can be saved. */
+  goneMessage?: string | null
 };
 
 /**
@@ -62,7 +64,7 @@ type EditSheetProps = {
  * offers to reload the latest trip.
  */
 export function EditSheet({
-  children, description, error, formError, isDirty, isSaving, onClose, onDelete, onDiscard, onReload, onSave, open, restored = false,
+  children, description, error, formError, goneMessage, isDirty, isSaving, onClose, onDelete, onDiscard, onReload, onSave, open, restored = false,
   saveLabel, title,
 }: EditSheetProps) {
   const t = useText("trips.edit");
@@ -122,10 +124,12 @@ export function EditSheet({
                   {formError ?? t("failed")}
                 </p>
               )}
-              {children}
+              {goneMessage
+                ? <p className="rounded-xl border border-callout-alert-border bg-callout-alert px-3 py-2.5 text-sm" role="alert">{goneMessage}</p>
+                : children}
             </div>
             <SheetFooter className="flex-row items-center gap-2 border-t border-border bg-background px-5 py-3">
-              {onDelete && (
+              {onDelete && !goneMessage && (
                 <Button color="destructive" disabled={isSaving} type="button" variant="ghost" onClick={onDelete}>
                   <Trash2Icon aria-hidden="true" />
                   {t("delete")}
@@ -133,7 +137,7 @@ export function EditSheet({
               )}
               <div className="ms-auto flex gap-2">
                 <Button color="secondary" disabled={isSaving} type="button" variant="outline" onClick={requestClose}>{t("cancel")}</Button>
-                <Button loading={isSaving} type="submit">{saveLabel ?? t("save")}</Button>
+                <Button disabled={Boolean(goneMessage)} loading={isSaving} type="submit">{saveLabel ?? t("save")}</Button>
               </div>
             </SheetFooter>
           </form>

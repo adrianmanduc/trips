@@ -74,7 +74,8 @@ export function DayBookings({ onEdit, section }: { section: Section, onEdit?: (b
   );
 }
 
-const NOTE_STYLE: Record<TripNote["kind"], string> = {
+/** Each note kind's colours: the callout it shows in, and the dot that previews it in the kind picker. */
+export const NOTE_STYLE: Record<TripNote["kind"], string> = {
   decision: "border-callout-alert-border bg-callout-alert",
   idea: "border-callout-idea-border bg-callout-idea",
   note: "border-callout-tip-border bg-callout-tip",

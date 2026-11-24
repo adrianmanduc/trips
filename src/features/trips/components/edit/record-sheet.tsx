@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useText } from "@/hooks/use-text";
 
@@ -8,6 +8,7 @@ import { newPlaceChanges } from "../../domain/edit/new-place";
 import {
   privateDetailChanges, privateDetailValuesOf, privateDetailsFor, privateDetailsProblem
 } from "../../domain/edit/private-details";
+import { rebaseValue, rebaseValues } from "../../domain/edit/rebase";
 import { useTripContext } from "../shell/trip-context";
 
 import { EditSheet } from "./edit-sheet";
@@ -51,7 +52,20 @@ type RecordSheetProps<T> = {
    * the trip-wide details.
    */
   privateTarget?: PrivateTarget,
+  /** The sheet edits only private details (the trip-wide ones): they fill it, with no group heading. */
+  privateOnly?: boolean,
+  /** The record was asked for but is gone (deleted elsewhere): the sheet says so and saves nothing. */
+  missing?: boolean,
   children: (form: FormApi<T>) => ReactNode
+};
+
+/** What the sheet keeps across locking and reloads: the input, and what it opened with (so a save sends only the edits). */
+type Draft<T> = {
+  values: T,
+  base?: T,
+  newPlaces: NewPlace[],
+  privateDetails?: PrivateDetailValues[],
+  basePrivate?: PrivateDetailValues[]
 };
 
 /** The last currency used for a price, so a new one starts with it. */
@@ -69,7 +83,7 @@ function lastCurrency(details: readonly TripSensitive[]): string {
  * only while open, so it always starts from the latest trip.
  */
 export function RecordSheet<T>({
-  children, description, draftKey, initial, onClose, onDelete, privateTarget, title, toChanges, validate, wholeTrip = false,
+  children, description, draftKey, initial, missing = false, onClose, onDelete, privateOnly = false, privateTarget, title, toChanges, validate, wholeTrip = false,
 }: RecordSheetProps<T>) {
   const tEdit = useText("trips.edit");
   const { model } = useTripContext();
@@ -77,12 +91,28 @@ export function RecordSheet<T>({
   const sensitive: readonly TripSensitive[] = "sensitive" in model.trip ? model.trip.sensitive : [];
   const withPrivate = privateTarget !== undefined;
   const initialPrivate = withPrivate ? privateDetailsFor(sensitive, privateTarget).map(privateDetailValuesOf) : [];
-  const draft = useEditDraft(draftKey, { newPlaces: [] as NewPlace[], privateDetails: initialPrivate as PrivateDetailValues[], values: initial });
+  const draft = useEditDraft<Draft<T>>(draftKey, {
+    base: initial, basePrivate: initialPrivate, newPlaces: [], privateDetails: initialPrivate, values: initial,
+  });
   const saver = useSaveTripChanges();
   const [tried, setTried] = useState(false);
-  const { newPlaces, values } = draft.value;
-  // Drafts saved before private details existed carry none.
-  const privateDetails = draft.value.privateDetails ?? initialPrivate;
+
+  // A deleted record's draft (it may hold private details) is dropped, not kept for later.
+  useEffect(() => {
+    if (missing) {
+      draft.clear();
+    }
+    // `draft.clear` is stable in effect: it only removes this key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing]);
+  // The input on top of the latest record: fields this person changed keep their input; the
+  // rest follow the trip as it is now (after a conflict, or a draft restored later). Drafts
+  // from before bases were kept treat the latest record as their base.
+  const values = rebaseValues(draft.value.base ?? initial, draft.value.values, initial);
+  const privateDetails = rebaseValue(draft.value.basePrivate ?? initialPrivate, draft.value.privateDetails ?? initialPrivate, initialPrivate);
+  // Places created here are saved only while something in the form still uses them.
+  const usedValues = JSON.stringify(values);
+  const newPlaces = draft.value.newPlaces.filter((place) => usedValues.includes(place.id));
   const changes = [
     ...newPlaceChanges(newPlaces, model.trip.places.length),
     ...toChanges(values),
@@ -92,11 +122,17 @@ export function RecordSheet<T>({
     }) : []),
   ];
   const invalid = validate?.(values) ?? privateDetailsProblem(privateDetails);
+  // The fields show their own problems; the top of the sheet says to look at them.
+  const formError = tried && invalid ? tEdit("checkFields") : saver.error?.kind === "invalid" ? tEdit("invalid") : null;
+  // Dirty means the input differs from the record as it is now (or places were added),
+  // not that tidying the record up would produce changes.
+  const isDirty = !missing && (newPlaces.length > 0 || usedValues !== JSON.stringify(initial)
+    || JSON.stringify(privateDetails) !== JSON.stringify(initialPrivate));
 
   const save = async () => {
     setTried(true);
 
-    if (invalid) {
+    if (invalid || missing) {
       return;
     }
 
@@ -111,12 +147,9 @@ export function RecordSheet<T>({
       open
       description={description}
       error={saver.error}
-      // The fields show their own problems; the top of the sheet says to look at them.
-      formError={tried && invalid ? tEdit("checkFields") : saver.error?.kind === "invalid" ? tEdit("invalid") : null}
-      // Dirty means the input differs from what the sheet opened with (or places were added),
-      // not that tidying the record up would produce changes.
-      isDirty={newPlaces.length > 0 || JSON.stringify(values) !== JSON.stringify(initial)
-        || JSON.stringify(privateDetails) !== JSON.stringify(initialPrivate)}
+      formError={formError}
+      goneMessage={missing ? tEdit("gone") : null}
+      isDirty={isDirty}
       isSaving={saver.isSaving}
       restored={draft.restored}
       title={title}
@@ -128,7 +161,7 @@ export function RecordSheet<T>({
     >
       {children({
         addPlace: (place) => draft.set((current) => ({ ...current, newPlaces: [...current.newPlaces, place] })),
-        newPlaces,
+        newPlaces: draft.value.newPlaces,
         showErrors: tried,
         set: (key, value) => draft.set((current) => ({ ...current, values: { ...current.values, [key]: value } })),
         values,
@@ -137,6 +170,7 @@ export function RecordSheet<T>({
         <PrivateDetailsField
           defaultCurrency={lastCurrency(sensitive)}
           showErrors={tried}
+          standalone={privateOnly}
           values={privateDetails}
           onChange={(next) => draft.set((current) => ({ ...current, privateDetails: next }))}
         />

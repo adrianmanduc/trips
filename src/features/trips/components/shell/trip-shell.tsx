@@ -14,7 +14,6 @@ import { describeTripDays } from "../../domain/trip-days";
 
 import { AddUndatedDayButton } from "../edit/day-actions";
 
-import { PlanModeStrip } from "./plan-mode-strip";
 import { TripProvider, canEdit } from "./trip-context";
 import { TripDaysNav, TripGuidesNav, TripSettingsLink } from "./trip-nav";
 import { TripLoadFailed, TripNotFound, TripShellSkeleton } from "./trip-shell-states";
@@ -74,7 +73,6 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
         </nav>
         {/* The content column; a map panel can sit beside it later (Milestone 3). */}
         <div className="min-w-0">
-          {layout === "plan" && <PlanModeStrip canEdit={canEdit(model)} tripId={tripId} />}
           <Link
             className={`
               touch-target relative -ms-1 mb-5 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground

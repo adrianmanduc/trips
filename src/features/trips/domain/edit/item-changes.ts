@@ -62,7 +62,12 @@ export function itemProblem(values: ItemValues): "titleRequired" | "linkInvalid"
     return "linkInvalid";
   }
 
-  return (values.endDate || values.endTime) && !values.startDate && !values.startTime ? "endWithoutStart" : null;
+  // As the database: an end date needs a start date; an end time needs some start.
+  if (values.endDate && !values.startDate) {
+    return "endWithoutStart";
+  }
+
+  return values.endTime && !values.startDate && !values.startTime ? "endWithoutStart" : null;
 }
 
 /** The item columns from form values; lists and places are handled separately. */

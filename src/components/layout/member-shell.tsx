@@ -19,7 +19,9 @@ type MemberShellProps = {
    * A `MobileActionBar` with the page's main actions on phones (it may render
    * nothing). Pages show the same actions inline from `sm`.
    */
-  mobileActions?: ReactNode
+  mobileActions?: ReactNode,
+  /** A full-width strip above the header, e.g. "Plan mode" on a trip. It scrolls away; the header then sticks. */
+  banner?: ReactNode
 };
 
 /**
@@ -28,11 +30,12 @@ type MemberShellProps = {
  * have checked access; the shell renders no data of its own.
  */
 export function MemberShell({
-  accountActions, actions, children, mobileActions,
+  accountActions, actions, banner, children, mobileActions,
 }: MemberShellProps) {
   return (
     // Room for a bottom bar when one is shown, so it never covers the footer.
     <div className="flex min-h-svh flex-col bg-background max-sm:has-data-mobile-action-bar:pb-24">
+      {banner}
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-backdrop-filter:bg-background/80">
         <div className="container mx-auto flex h-16 items-center gap-3 px-4 sm:px-5">
           <Logo className="sm:hidden" href={routes.home} size="sm" variant="icon" />

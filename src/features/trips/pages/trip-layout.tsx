@@ -13,6 +13,7 @@ import { routes } from "@/utils/routes";
 
 import { tripQueries } from "../api/queries";
 import { ModeSwitch } from "../components/shell/mode-switch";
+import { PlanModeStrip } from "../components/shell/plan-mode-strip";
 import { TripBottomBar } from "../components/shell/trip-bottom-bar";
 import { TripShell } from "../components/shell/trip-shell";
 import { TripShellSkeleton } from "../components/shell/trip-shell-states";
@@ -58,6 +59,7 @@ export async function TripLayout({ children, layout, tripId }: TripLayoutProps) 
     <MemberShell
       accountActions={<AccountMenu email={access.email} />}
       actions={<ModeSwitch layout={layout} tripId={tripId} />}
+      banner={layout === "plan" ? <PlanModeStrip tripId={tripId} /> : undefined}
       mobileActions={<TripBottomBar layout={layout} tripId={tripId} />}
     >
       {appConfig.dataLoading.trip === "server"

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useText } from "@/hooks/use-text";
+import { cn } from "@/utils/styles";
 
 import { sectionUpdate } from "../../domain/edit/day-changes";
 import { diffFields } from "../../domain/edit/diff-fields";
@@ -12,6 +13,7 @@ import {
 } from "../../domain/edit/planning-changes";
 import { noteKindSchema } from "../../schema/trip-document";
 import { useTripContext } from "../shell/trip-context";
+import { NOTE_STYLE } from "../views/day/day-extras";
 import { useDayLabel } from "../views/use-day-label";
 
 import { DeleteRecordDialog } from "./delete-record-dialog";
@@ -86,6 +88,7 @@ export function BookingSheet({ bookingId, onClose, sectionId }: { sectionId: str
       <RecordSheet
         draftKey={`${tripId}.booking.${booking ? id : `new.${sectionId}`}`}
         initial={bookingValuesOf(booking)}
+        missing={bookingId !== null && !booking}
         privateTarget={{ id, type: "bookingItem" }}
         title={booking ? t("editTitle") : t("addTitle")}
         toChanges={(values) => bookingChanges({
@@ -194,6 +197,7 @@ export function NoteSheet({
       <RecordSheet
         draftKey={`${tripId}.note.${note ? id : `new.${sectionId ?? "trip"}.${itemId ?? ""}`}`}
         initial={noteValuesOf(note, itemId)}
+        missing={noteId !== null && !note}
         title={note ? t("editTitle") : t("addTitle")}
         toChanges={(values) => noteChanges({
           id, note, sectionId, sortOrder: notes.length, values, version: versionOf(id),
@@ -214,7 +218,12 @@ export function NoteSheet({
             />
             <SelectField
               label={t("kind")}
-              options={noteKindSchema.options.map((kind) => ({ label: tDay(`noteKind.${kind}`), value: kind }))}
+              options={noteKindSchema.options.map((kind) => ({
+                label: tDay(`noteKind.${kind}`),
+                // The note's own colours, so the choice previews how it will look.
+                leading: <span aria-hidden="true" className={cn("h-3.5 w-5 shrink-0 rounded-[5px] border-2", NOTE_STYLE[kind])} />,
+                value: kind,
+              }))}
               value={values.kind}
               onChange={(value) => set("kind", value as NoteValues["kind"])}
             />
@@ -268,6 +277,7 @@ export function TodoSheet({ defaults, onClose, todoId }: TodoSheetProps) {
       <RecordSheet
         draftKey={`${tripId}.todo.${todo ? id : `new.${defaults?.sectionId ?? defaults?.categoryId ?? "trip"}`}`}
         initial={todoValuesOf(todo, defaults)}
+        missing={todoId !== null && !todo}
         title={todo ? t("editTitle") : t("addTitle")}
         toChanges={(values) => todoChanges({
           id, sortOrder: todos.length, todo, values, version: versionOf(id),
@@ -319,6 +329,7 @@ export function CategorySheet({ categoryId, onClose }: { categoryId: string | nu
       <RecordSheet
         draftKey={`${tripId}.category.${category ? id : "new"}`}
         initial={categoryValuesOf(category)}
+        missing={categoryId !== null && !category}
         title={category ? t("editTitle") : t("addTitle")}
         toChanges={(values) => categoryChanges({
           category, categoryIds: categories.map((candidate) => candidate.id), id, values, version: versionOf(id),
@@ -350,10 +361,13 @@ export function CategorySheet({ categoryId, onClose }: { categoryId: string | nu
 /** The trip-wide private details (not tied to a day or record), e.g. travellers' documents. */
 export function TripPrivateSheet({ onClose }: { onClose: () => void }) {
   const t = useText("trips.edit.planning");
+  const tPrivate = useText("trips.edit.private");
   const { tripId } = useTripContext();
 
   return (
     <RecordSheet
+      privateOnly
+      description={tPrivate("hint")}
       draftKey={`${tripId}.private.trip`}
       initial={{}}
       privateTarget={null}
@@ -384,6 +398,7 @@ export function ResourceSheet({ onClose, resourceId }: { resourceId: string | nu
       <RecordSheet
         draftKey={`${tripId}.resource.${resource ? id : "new"}`}
         initial={resourceValuesOf(resource)}
+        missing={resourceId !== null && !resource}
         title={resource ? t("editTitle") : t("addTitle")}
         toChanges={(values) => resourceChanges({
           id, resource, resourceIds: resources.map((candidate) => candidate.id), values, version: versionOf(id),

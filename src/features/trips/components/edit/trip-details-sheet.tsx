@@ -47,7 +47,8 @@ export function TripDetailsSheet({ onClose, open }: { open: boolean, onClose: ()
     const fields = { ...changed, ...("countries" in changed ? { countries: values.countries } : {}) };
     const changes: TripChange[] = Object.keys(fields).length > 0 ? [{ entity: "trip", fields, op: "update" } as TripChange] : [];
 
-    if (await saver.save(changes)) {
+    // Trip fields carry no version of their own, so the save checks the trip's revision.
+    if (await saver.save(changes, { wholeTrip: true })) {
       draft.clear();
       onClose();
     }

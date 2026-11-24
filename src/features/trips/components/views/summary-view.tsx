@@ -1,6 +1,8 @@
 "use client";
 
-import { BedDoubleIcon, LockIcon, MessageSquareTextIcon } from "lucide-react";
+import {
+  BedDoubleIcon, LockIcon, MessageSquareTextIcon, PlusIcon
+} from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -8,12 +10,14 @@ import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
+import { privateDetailsFor } from "../../domain/edit/private-details";
 import { NoteSheet, TripPrivateSheet } from "../edit/planning-sheets";
 import { useCanEdit, useTripContext } from "../shell/trip-context";
 import { useTripPage } from "../shell/use-trip-page";
 
 import { DayNotes } from "./day/day-extras";
 import { DayBadge } from "./day-badge";
+import { GuideEditButton } from "./guides/guide-page";
 import { PrivateDetails } from "./private-details";
 import { TripHeader } from "./trip-header";
 import { useDayLabel } from "./use-day-label";
@@ -64,16 +68,16 @@ function DayRow({ day, href, route }: { day: TripDay, href: string, route: strin
 }
 
 /**
- * Trip-wide planning notes (preferences, decisions, open questions) and the
- * trip-wide private details. Share-link viewers see shareable notes only;
- * Plan editors add and edit both here.
+ * Trip-wide planning notes (preferences, decisions, open questions).
+ * Share-link viewers see shareable notes only; Plan editors add and edit
+ * them here.
  */
 function PlanningNotes() {
   const t = useText("trips.trip.summary");
-  const tEdit = useText("trips.edit.planning");
   const { model } = useTripContext();
   const canEdit = useCanEdit();
-  const [editing, setEditing] = useState<{ kind: "note", id: string | null } | { kind: "private" } | null>(null);
+  // The note being edited: its id, null for a new one, undefined when none is open.
+  const [editing, setEditing] = useState<string | null | undefined>(undefined);
   const notes = model.trip.planningNotes;
 
   if (notes.length === 0 && !canEdit) {
@@ -87,16 +91,55 @@ function PlanningNotes() {
         {t("planningNotes")}
       </h2>
       {notes.length === 0 && <p className="text-sm text-muted-foreground">{t("planningNotesEmpty")}</p>}
-      <DayNotes notes={notes} onEdit={canEdit ? (id) => setEditing({ id, kind: "note" }) : undefined} />
-      <PrivateDetails target={null} />
-      {canEdit && (
-        <Button className="self-start" color="secondary" size="sm" variant="ghost" onClick={() => setEditing({ kind: "private" })}>
-          <LockIcon aria-hidden="true" />
-          {tEdit("addPrivate")}
-        </Button>
-      )}
-      {editing?.kind === "note" && <NoteSheet noteId={editing.id} sectionId={null} onClose={() => setEditing(null)} />}
-      {editing?.kind === "private" && <TripPrivateSheet onClose={() => setEditing(null)} />}
+      <DayNotes notes={notes} onEdit={canEdit ? (id) => setEditing(id) : undefined} />
+      {editing !== undefined && <NoteSheet noteId={editing} sectionId={null} onClose={() => setEditing(undefined)} />}
+    </section>
+  );
+}
+
+/**
+ * The trip-wide private details (travellers' documents, booking references,
+ * prices, private notes), for viewers whose trip carries them: members and
+ * Full trip viewers. Plan editors open them in their own sheet.
+ */
+function TripPrivateDetails() {
+  const t = useText("trips.trip.summary");
+  const tEdit = useText("trips.edit.planning");
+  const tPrivate = useText("trips.edit.private");
+  const { model } = useTripContext();
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState(false);
+  const trip = model.trip;
+
+  if (!("sensitive" in trip)) {
+    return null;
+  }
+
+  const count = privateDetailsFor(trip.sensitive, null).length;
+
+  if (count === 0 && !canEdit) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="summary-private" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+      <div className="flex items-center gap-2">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-lg font-semibold" id="summary-private">
+          <LockIcon aria-hidden="true" className="size-4.5 text-muted-foreground" />
+          {t("privateDetails")}
+        </h2>
+        {canEdit && count > 0 && <GuideEditButton className="-my-2 -me-2" label={tEdit("editPrivate")} onClick={() => setEditing(true)} />}
+      </div>
+      <p className="-mt-1 text-sm text-muted-foreground">{tPrivate("hint")}</p>
+      {count > 0
+        ? <PrivateDetails bare target={null} />
+        : (
+          <Button className="self-start" color="secondary" size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <PlusIcon aria-hidden="true" />
+            {tPrivate("add")}
+          </Button>
+        )}
+      {editing && <TripPrivateSheet onClose={() => setEditing(false)} />}
     </section>
   );
 }
@@ -116,6 +159,7 @@ export function SummaryView() {
     <div className="flex flex-col gap-8">
       <TripHeader trip={model.trip} />
       <PlanningNotes />
+      <TripPrivateDetails />
       <section aria-labelledby="summary-days">
         <h2 className="mb-3 text-lg font-semibold" id="summary-days">{t("daysTitle")}</h2>
         {days.length === 0

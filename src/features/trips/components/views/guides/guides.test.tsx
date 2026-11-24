@@ -368,8 +368,19 @@ describe("planning editing (Plan)", () => {
   });
 });
 
+describe("Summary private details", () => {
+  it("shows trip-wide private details in their own card, in Travel too, even with no planning notes", () => {
+    renderGuide(<SummaryView />, { layout: "travel", model: { ...memberModel, trip: { ...trip, planningNotes: [] } }, page: "" });
+    const card = within(screen.getByRole("region", { name: "Private details" }));
+
+    expect(card.getByText("SENTINEL-PASSPORT")).not.toBeNull();
+    expect(card.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Planning notes" })).toBeNull();
+  });
+});
+
 describe("SettingsView", () => {
-  it("edits the trip's details, saving only what changed", async () => {
+  it("edits the trip's details, saving only what changed at the trip's revision", async () => {
     mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
     const guide = renderGuide(<SettingsView />, { page: "settings" });
     mocks.getTrip.mockResolvedValue(memberModel);
@@ -382,7 +393,8 @@ describe("SettingsView", () => {
 
     await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
       changes: [{ entity: "trip", fields: { rentsCar: false }, op: "update" }],
-      expectedRevision: null,
+      // Trip fields have no version of their own: the save checks the trip's revision.
+      expectedRevision: 1,
     }));
   });
 

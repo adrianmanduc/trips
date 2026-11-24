@@ -45,7 +45,7 @@ export function DaySection({
       render={<section aria-labelledby={headingId} className={cn("scroll-mt-52 rounded-2xl border border-border bg-card shadow-xs", className)} id={id} />}
       onOpenChange={onOpenChange}
     >
-      <div className="flex min-w-0 items-center">
+      <div className="relative flex min-w-0 items-center">
         <h2 className="flex min-w-0 flex-1">
           <Collapsible.Trigger
             className={`
@@ -56,23 +56,29 @@ export function DaySection({
             {leading ?? (Icon && <Icon aria-hidden="true" className="size-4.5 shrink-0 text-brand-text" />)}
             <span className="min-w-0 truncate text-base font-semibold tracking-tight" id={headingId}>{title}</span>
             {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
+            {/* Room for the edit button, which sits over this gap, before the fold arrow. */}
+            {onEdit && <span aria-hidden="true" className="ms-auto w-9 shrink-0" />}
             {/* Hover lights up only the fold control, not the whole heading row. */}
             <span
               aria-hidden="true"
-              className={`
-              ms-auto inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors
-              group-hover:bg-muted group-hover:text-foreground motion-reduce:transition-none
-            `}
+              className={cn(
+                `
+                  inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors
+                  group-hover:bg-muted group-hover:text-foreground motion-reduce:transition-none
+                `,
+                !onEdit && "ms-auto",
+              )}
             >
               <ChevronDownIcon className="size-4 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none" />
             </span>
           </Collapsible.Trigger>
         </h2>
+        {/* Edit, then the fold arrow: a separate button over the heading's gap, so it never folds the section. */}
         {onEdit && (
           <Button
             iconOnly
             aria-label={editLabel ?? title}
-            className="me-2 shrink-0 sm:me-3"
+            className="absolute inset-e-15 top-1/2 -translate-y-1/2 sm:inset-e-16"
             color="secondary"
             variant="ghost"
             onClick={onEdit}
