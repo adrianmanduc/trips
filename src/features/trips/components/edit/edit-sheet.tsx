@@ -88,7 +88,8 @@ export function EditSheet({
         <SheetContent
           className={isDesktop
             ? "data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
-            : "h-[94svh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]"}
+            // Same variant as the sheet's own `h-auto`, so the fixed height wins and long forms scroll inside.
+            : "rounded-t-3xl pb-[env(safe-area-inset-bottom)] data-[side=bottom]:h-[94svh]"}
           side={isDesktop ? "right" : "bottom"}
         >
           <form

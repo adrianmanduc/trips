@@ -167,7 +167,7 @@ describe("DrivingView", () => {
     expect(rental.getByText("Coast Airport, rental desk")).not.toBeNull();
     expect(rental.getByText("Lake Town depot")).not.toBeNull();
 
-    const drive = guide.getByRole("button", { name: /Airport to Lake Town/ });
+    const drive = guide.getByRole("button", { expanded: false, name: /Airport to Lake Town/ });
 
     expect(drive.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(drive);
@@ -187,6 +187,104 @@ describe("DrivingView", () => {
 
     expect(guide.getByText(/doesn't use a rental car/)).not.toBeNull();
     expect(guide.queryByRole("region", { name: "Lakes Car Hire" })).toBeNull();
+  });
+});
+
+describe("guide editing (Plan)", () => {
+  it("edits a hotel from its card, saving only what changed with its version", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const guide = renderGuide(<HotelsView />, { model: { ...memberModel, versions: { [ids.lodge]: 4 } }, page: "accommodations" });
+    mocks.getTrip.mockResolvedValue(memberModel);
+
+    fireEvent.click(guide.getByRole("button", { name: "Edit Lakeside Lodge" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("Breakfast"), { target: { value: "Continental, 7–10" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [{
+        entity: "accommodation", expectedVersion: 4, fields: { breakfast: "Continental, 7–10" }, id: ids.lodge, op: "update",
+      }],
+      expectedRevision: null,
+    }));
+  });
+
+  it("adds a hotel, asking for a name first", async () => {
+    const guide = renderGuide(<HotelsView />, { page: "accommodations" });
+
+    fireEvent.click(guide.getByRole("button", { name: "Add hotel" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(sheet.getByText("Give the hotel a name.")).not.toBeNull();
+    expect(mocks.applyTripChanges).not.toHaveBeenCalled();
+  });
+
+  it("adds a stop to a drive, renumbering the stops at the trip's revision", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const guide = renderGuide(<DrivingView />, { page: "driving" });
+    mocks.getTrip.mockResolvedValue(memberModel);
+
+    fireEvent.click(guide.getByRole("button", { name: "Edit Airport to Lake Town" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "Add a stop" }));
+    const labels = sheet.getAllByLabelText("Stop");
+    fireEvent.change(labels.at(-1) as HTMLElement, { target: { value: "Fruit stall" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalled());
+    const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { expectedRevision: number | null, changes: Record<string, unknown>[] }];
+
+    expect(changeSet.expectedRevision).toBe(1);
+    expect(changeSet.changes).toContainEqual({
+      entity: "drivingStop", fields: { sortOrder: 0 }, id: ids.stop1, op: "update",
+    });
+    expect(changeSet.changes).toContainEqual(expect.objectContaining({
+      entity: "drivingStop",
+      fields: {
+        label: "Fruit stall", optional: false, planId: ids.coastDrive, sortOrder: 2,
+      },
+      op: "create",
+    }));
+  });
+
+  it("adds a place from the Restaurants page", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const guide = renderGuide(<RestaurantsView />, { page: "restaurants" });
+    mocks.getTrip.mockResolvedValue(memberModel);
+
+    // Planners also reach the trip's other places here.
+    expect(guide.getByText("Lakefront car park")).not.toBeNull();
+    fireEvent.click(guide.getByRole("button", { name: "Add place" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Fish shack" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [expect.objectContaining({
+        entity: "place",
+        fields: {
+          kind: "restaurant", links: [], mealTypes: [], name: "Fish shack", sortOrder: trip.places.length,
+        },
+        op: "create",
+      })],
+      expectedRevision: null,
+    }));
+  });
+
+  it("shows no edit controls in Travel", () => {
+    const hotels = renderGuide(<HotelsView />, { layout: "travel", page: "accommodations" });
+
+    expect(hotels.queryByRole("button", { name: /Add hotel|Edit Lakeside Lodge/ })).toBeNull();
+    cleanup();
+    const driving = renderGuide(<DrivingView />, { layout: "travel", page: "driving" });
+
+    expect(driving.queryByRole("button", { name: /Add drive|Add rental car|Edit Lakes Car Hire/ })).toBeNull();
+    cleanup();
+    const places = renderGuide(<RestaurantsView />, { layout: "travel", page: "restaurants" });
+
+    expect(places.queryByRole("button", { name: /Add place|Edit Blue Door Cafe/ })).toBeNull();
+    expect(places.queryByText("Lakefront car park")).toBeNull();
   });
 });
 

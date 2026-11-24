@@ -1,19 +1,23 @@
 "use client";
 
-import { CoffeeIcon, UtensilsIcon } from "lucide-react";
+import { CoffeeIcon, MapPinIcon, UtensilsIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
 
 import { describeDayDetail } from "../../../domain/day-detail";
 import { mapsLinkFor } from "../../../domain/maps-url";
-import { useTripContext } from "../../shell/trip-context";
+import { PlaceSheet } from "../../edit/place-sheet";
+import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { ExternalLink } from "../day/day-parts";
 import { DayBadge } from "../day-badge";
 import { useDayLabel } from "../use-day-label";
 
-import { GuideEmpty, GuidePage } from "./guide-page";
+import {
+  GuideAddButton, GuideEditButton, GuideEmpty, GuidePage
+} from "./guide-page";
 
 import type { TripView } from "../../../domain/trip-days";
 
@@ -22,16 +26,20 @@ type Place = TripView["places"][number];
 const EATING_KINDS = new Set<Place["kind"]>(["restaurant", "cafe"]);
 
 /** One venue: name and kind, where it is and which meals it suits, the planner's note, and its links. */
-function PlaceRow({ place }: { place: Place }) {
+function PlaceRow({ onEdit, place }: { place: Place, onEdit?: () => void }) {
   const t = useText("trips.trip.guides.restaurants");
-  const Icon = place.kind === "cafe" ? CoffeeIcon : UtensilsIcon;
+  const tEdit = useText("trips.edit.guides");
+  const Icon = place.kind === "cafe" ? CoffeeIcon : EATING_KINDS.has(place.kind) ? UtensilsIcon : MapPinIcon;
   const meta = [place.locality, place.mealTypes.join(", ")].filter(Boolean).join(" · ");
 
   return (
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
       <Icon aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="font-medium wrap-anywhere">{place.name}</p>
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 font-medium wrap-anywhere">{place.name}</p>
+          {onEdit && <GuideEditButton className="-my-2 -me-2" label={tEdit("editPlace", { name: place.name })} onClick={onEdit} />}
+        </div>
         {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
         {place.notes && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-foreground/80">{place.notes}</p>}
         <div className="flex flex-wrap gap-x-4">
@@ -47,10 +55,11 @@ function PlaceRow({ place }: { place: Place }) {
   );
 }
 
-function Group({ children, heading }: { heading: React.ReactNode, children: React.ReactNode }) {
+function Group({ children, heading, hint }: { heading: React.ReactNode, hint?: string, children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:px-5">
       <h2 className="mb-3 flex min-w-0 items-center gap-2.5 font-semibold">{heading}</h2>
+      {hint && <p className="-mt-2 mb-3 text-sm text-muted-foreground">{hint}</p>}
       <ul className="divide-y divide-border/70">{children}</ul>
     </section>
   );
@@ -62,6 +71,10 @@ function Group({ children, heading }: { heading: React.ReactNode, children: Reac
  */
 export function RestaurantsView() {
   const t = useText("trips.trip.guides.restaurants");
+  const tEdit = useText("trips.edit.guides");
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState<{ placeId: string | null } | null>(null);
+  const editPlace = (placeId: string) => (canEdit ? () => setEditing({ placeId }) : undefined);
   const labelOf = useDayLabel();
   const { days, layout, model, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
@@ -79,9 +92,17 @@ export function RestaurantsView() {
       });
   });
   const others = model.trip.places.filter((place) => EATING_KINDS.has(place.kind) && !used.has(place.id));
+  // Plan editors also reach the trip's other places (sights, parking, weather spots) here.
+  const rest = canEdit ? model.trip.places.filter((place) => !EATING_KINDS.has(place.kind) && !used.has(place.id)) : [];
 
   return (
-    <GuidePage description={t("description")} icon={UtensilsIcon} title={t("title")}>
+    <GuidePage
+      actions={canEdit && <GuideAddButton onClick={() => setEditing({ placeId: null })}>{tEdit("addPlace")}</GuideAddButton>}
+      description={t("description")}
+      icon={UtensilsIcon}
+      title={t("title")}
+    >
+      {editing && <PlaceSheet placeId={editing.placeId} onClose={() => setEditing(null)} />}
       {slots.length === 0 && others.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
       {slots.map(({ day, entry }) => (
         <Group
@@ -100,12 +121,17 @@ export function RestaurantsView() {
             </>
           )}
         >
-          {entry.places.map((place) => <PlaceRow key={place.id} place={place} />)}
+          {entry.places.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
         </Group>
       ))}
       {others.length > 0 && (
         <Group heading={t("otherPlaces")}>
-          {others.map((place) => <PlaceRow key={place.id} place={place} />)}
+          {others.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
+        </Group>
+      )}
+      {rest.length > 0 && (
+        <Group heading={tEdit("allPlaces")} hint={tEdit("allPlacesHint")}>
+          {rest.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
         </Group>
       )}
     </GuidePage>

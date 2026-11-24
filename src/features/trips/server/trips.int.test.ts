@@ -3,7 +3,11 @@ import {
   afterAll, beforeAll, describe, expect, it, vi
 } from "vitest";
 
+import {
+  driveChanges, driveValuesOf, hotelChanges, hotelValuesOf, newStop
+} from "../domain/edit/guide-changes";
 import { itemChanges, itemValuesOf, reorderChanges } from "../domain/edit/item-changes";
+import { deleteChange } from "../domain/edit/record-changes";
 import { remapTripIds } from "../domain/remap-ids";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
 
@@ -383,6 +387,57 @@ describe("trip service against the database", () => {
     await service.applyChanges(member, tripId, { changes: reorderChanges(reordered), expectedRevision: null });
 
     expect((await exportOf(tripId)).sections.find((section) => section.id === movedDay1.id)?.items.map((item) => item.id)).toEqual(reordered);
+  });
+
+  it("edits a drive's stops and a hotel's nights as the guide editors do", async () => {
+    const tripId = await importRichTrip();
+    const before = await exportOf(tripId);
+    const plan = before.drivingPlans.find((candidate) => candidate.stops.length >= 2);
+
+    if (!plan) {
+      throw new Error("The rich fixture has a drive with two stops");
+    }
+
+    // Drop the first stop (a gap), add one, then put the new one first: every stop is renumbered.
+    const added = { ...newStop(), label: "Fruit stall" };
+    const remaining = driveValuesOf(plan).stops.slice(1);
+    const values = { ...driveValuesOf(plan), stops: [added, ...remaining] };
+
+    await service.applyChanges(member, tripId, {
+      changes: driveChanges({
+        id: plan.id, plan, sortOrder: 0, values, versionOf: () => undefined,
+      }),
+      expectedRevision: null,
+    });
+
+    const edited = (await exportOf(tripId)).drivingPlans.find((candidate) => candidate.id === plan.id);
+
+    expect(edited?.stops.map((stop) => stop.label)).toEqual(["Fruit stall", ...remaining.map((stop) => stop.label)]);
+
+    // A new hotel for two dated nights, then deleted: the days lose only the link.
+    const [night1, night2] = before.sections.filter((section) => section.date);
+    const hotelId = globalThis.crypto.randomUUID();
+
+    await service.applyChanges(member, tripId, {
+      changes: hotelChanges({
+        hotel: null,
+        id: hotelId,
+        nights: [{ id: night1.id }, { id: night2.id }],
+        sortOrder: before.accommodations.length,
+        values: { ...hotelValuesOf(null, { checkIn: night1.date, checkOut: night2.date }), name: "Harbour Inn" },
+      }),
+      expectedRevision: null,
+    });
+
+    expect((await exportOf(tripId)).sections.filter((section) => section.accommodationId === hotelId)).toHaveLength(2);
+
+    await service.applyChanges(member, tripId, { changes: [deleteChange("accommodation", hotelId, undefined)], expectedRevision: null });
+
+    const after = await exportOf(tripId);
+
+    expect(after.accommodations.some((hotel) => hotel.id === hotelId)).toBe(false);
+    expect(after.sections.find((section) => section.id === night1.id)?.title).toBe(night1.title);
+    expect(after.sections.some((section) => section.accommodationId === hotelId)).toBe(false);
   });
 
   it("refuses a change set the database would refuse, before writing", async () => {

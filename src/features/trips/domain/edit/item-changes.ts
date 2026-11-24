@@ -1,4 +1,5 @@
 import { diffFields } from "./diff-fields";
+import { cleanLinks, hasInvalidLink } from "./record-changes";
 
 import type { TripChange } from "../../schema/trip-changes";
 import type { TripItem } from "../../schema/trip-document";
@@ -57,18 +58,11 @@ export function itemProblem(values: ItemValues): "titleRequired" | "linkInvalid"
     return "titleRequired";
   }
 
-  if (values.links.some((link) => link.url.trim() && !/^https?:\/\/\S+$/.test(link.url.trim()))) {
+  if (hasInvalidLink(values.links)) {
     return "linkInvalid";
   }
 
   return (values.endDate || values.endTime) && !values.startDate && !values.startTime ? "endWithoutStart" : null;
-}
-
-/** Links with a URL, trimmed; a label only when given. */
-function cleanLinks(links: ItemValues["links"]) {
-  return links
-    .filter((link) => link.url.trim())
-    .map((link) => ({ url: link.url.trim(), ...(link.label.trim() ? { label: link.label.trim() } : {}) }));
 }
 
 /** The item columns from form values; lists and places are handled separately. */

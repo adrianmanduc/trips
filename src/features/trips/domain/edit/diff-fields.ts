@@ -19,8 +19,8 @@ export function diffFields<T extends Record<string, unknown>>(before: T, after: 
   return changed;
 }
 
-/** Empty values are all "not set". */
-function normalize(value: unknown): unknown {
+/** Empty values are all "not set"; text is trimmed. */
+export function normalize(value: unknown): unknown {
   if (value === null || value === undefined || value === "") {
     return undefined;
   }

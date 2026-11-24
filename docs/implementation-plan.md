@@ -642,7 +642,20 @@ entry to the end of another day); Earlier/Later/Edit on each entry and "Add entr
 the day's Add menu); delete with confirmation. Builders live in `domain/edit/item-changes.ts`.
 Adds, moves and reorders renumber the affected day in the same change set at the trip's
 revision, because deletes leave gaps in stored order; plain field edits check the entry's
-version.
+version. **Slice 3 (done):** guide records in Plan, each in a `RecordSheet` with Delete behind
+a confirmation (`DeleteRecordDialog`). Hotels page: "Add hotel" and Edit on each card, every
+field including the private booking ones, and "Make it the hotel for these nights" for the
+stay's nights that use another hotel or none (a new stay starts where the last one ends).
+Driving page (when the trip rents a car): "Add rental car" and "Add drive"; Edit on each rental
+card and drive. A rental has pick-up and drop-off (date, time, where, place), checked like the
+database (never back before pick-up). A drive has its route, a stops list (label, optional,
+parking tip, place; add, reorder, remove) and, when new, the day it's driven. Adding, removing
+or reordering stops renumbers every stop at the trip's revision. Restaurants page: "Add place"
+and Edit on each place; Plan editors also get an "Other places in this trip" group so sights,
+parking and weather spots can be edited too. A new Maps link pins the place (coordinates, and
+the Google place id when none is given). Builders live in `domain/edit/guide-changes.ts` on
+the shared `recordChange` (`record-changes.ts`). Deleting a record clears references to it
+(database `on delete set null`); a deleted place leaves meal options and day weather.
 - The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
   link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking

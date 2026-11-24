@@ -12,14 +12,18 @@ import { useText } from "@/hooks/use-text";
 
 import { directionsLink, groupDrivesByRental } from "../../../domain/driving-guide";
 import { mapsLinkFor } from "../../../domain/maps-url";
-import { useTripContext } from "../../shell/trip-context";
+import { DriveSheet } from "../../edit/drive-sheet";
+import { RentalSheet } from "../../edit/rental-sheet";
+import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import {
   Chip, DaySection, ExternalLink, Facts, InsetPanel
 } from "../day/day-parts";
 import { BOOKING_CHIP } from "../day/day-stay";
 import { DayBadge } from "../day-badge";
 
-import { GuideEmpty, GuidePage, useScrollToHash } from "./guide-page";
+import {
+  GuideAddButton, GuideEditButton, GuideEmpty, GuidePage, useScrollToHash
+} from "./guide-page";
 
 import type { DrivingGroup } from "../../../domain/driving-guide";
 import type { TripView } from "../../../domain/trip-days";
@@ -53,8 +57,9 @@ function RentalEnd({ end, label }: { label: string, end: Rental["pickUp"] }) {
 }
 
 /** A rental car: company and vehicle, status, pick-up and drop-off, notes and links (private ones only in the complete trip). */
-function RentalCard({ rental }: { rental: Rental }) {
+function RentalCard({ onEdit, rental }: { rental: Rental, onEdit?: () => void }) {
   const t = useText("trips.trip.guides.driving");
+  const tEdit = useText("trips.edit.guides");
   const tDay = useText("trips.trip.day");
   const status = "status" in rental ? rental.status : undefined;
   const notes = "notes" in rental ? rental.notes : undefined;
@@ -78,6 +83,7 @@ function RentalCard({ rental }: { rental: Rental }) {
           </div>
           {rental.vehicle && <span className="text-sm wrap-anywhere text-foreground/80">{rental.vehicle}</span>}
         </div>
+        {onEdit && <GuideEditButton className="ms-auto -me-2 -mt-1" label={tEdit("editRental", { name: rental.company })} onClick={onEdit} />}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <RentalEnd end={rental.pickUp} label={t("pickUp")} />
@@ -184,8 +190,13 @@ function DriveBody({ plan }: { plan: Plan }) {
  * to its stops, parking tips and directions. `#drive-<id>` opens a drive.
  * Travel opens today's drive; Plan starts folded so the list scans quickly.
  */
+type Editing = { kind: "rental", id: string | null } | { kind: "drive", id: string | null };
+
 export function DrivingView() {
   const t = useText("trips.trip.guides.driving");
+  const tEdit = useText("trips.edit.guides");
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState<Editing | null>(null);
   const { days, layout, model } = useTripContext();
   const groups: DrivingGroup[] = model.trip.rentsCar ? groupDrivesByRental(model.trip) : [];
   const today = days.find((day) => day.isToday)?.sectionId;
@@ -208,13 +219,25 @@ export function DrivingView() {
   useScrollToHash((id) => setDriveOpen(id.replace(/^drive-/, ""), true));
 
   return (
-    <GuidePage description={t("description")} icon={CarFrontIcon} title={t("title")}>
+    <GuidePage
+      actions={canEdit && model.trip.rentsCar && (
+        <>
+          <GuideAddButton onClick={() => setEditing({ id: null, kind: "rental" })}>{tEdit("addRental")}</GuideAddButton>
+          <GuideAddButton onClick={() => setEditing({ id: null, kind: "drive" })}>{tEdit("addDrive")}</GuideAddButton>
+        </>
+      )}
+      description={t("description")}
+      icon={CarFrontIcon}
+      title={t("title")}
+    >
+      {editing?.kind === "rental" && <RentalSheet rentalId={editing.id} onClose={() => setEditing(null)} />}
+      {editing?.kind === "drive" && <DriveSheet planId={editing.id} onClose={() => setEditing(null)} />}
       {!model.trip.rentsCar && <GuideEmpty>{t("noRentalCar")}</GuideEmpty>}
       {model.trip.rentsCar && groups.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
       {groups.map((group) => (
         <div key={group.rental?.id ?? "other"} className="flex flex-col gap-3">
           {group.rental
-            ? <RentalCard rental={group.rental} />
+            ? <RentalCard rental={group.rental} onEdit={canEdit ? () => setEditing({ id: group.rental?.id ?? null, kind: "rental" }) : undefined} />
             : <h2 className="mt-2 text-lg font-semibold tracking-tight">{t("otherDrives")}</h2>}
           {group.drives.map(({ plan, sectionIds }) => {
             const day = days.find((candidate) => candidate.sectionId === sectionIds[0]);
@@ -224,11 +247,13 @@ export function DrivingView() {
                 key={plan.id}
                 aside={plan.estimatedTravel}
                 className="scroll-mt-24"
+                editLabel={tEdit("editDrive", { name: plan.title })}
                 icon={day ? undefined : CarFrontIcon}
                 id={`drive-${plan.id}`}
                 leading={day ? <DayBadge className="size-8" isToday={day.isToday} number={day.dayNumber} /> : undefined}
                 open={open.has(plan.id)}
                 title={plan.title}
+                onEdit={canEdit ? () => setEditing({ id: plan.id, kind: "drive" }) : undefined}
                 onOpenChange={(isOpen) => setDriveOpen(plan.id, isOpen)}
               >
                 <DriveBody plan={plan} />
