@@ -14,6 +14,7 @@ import { Chip, ExternalLink } from "./day-parts";
 import type { CarEvent, DayTimelineEntry, DayTimelineRow } from "../../../domain/day-detail";
 import type { TripItem } from "../../../schema/trip-document";
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 const TYPE_ICONS: Record<TripItem["type"], LucideIcon> = {
   activity: TicketIcon,
@@ -52,7 +53,7 @@ function dotClass(item: DayTimelineEntry["item"]): string {
   return item.priority === "optional" ? "border-2 border-timeline-spine bg-card" : "bg-timeline-dot";
 }
 
-function TimelineEntry({ dim = false, entry }: { entry: DayTimelineEntry, dim?: boolean }) {
+function TimelineEntry({ controls, dim = false, entry }: { entry: DayTimelineEntry, dim?: boolean, controls?: ReactNode }) {
   const t = useText("trips.trip.day");
   const { item, notes, places } = entry;
   const Icon = TYPE_ICONS[item.type];
@@ -61,7 +62,8 @@ function TimelineEntry({ dim = false, entry }: { entry: DayTimelineEntry, dim?: 
   return (
     <li className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && "opacity-40")}>
       <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", dotClass(item))} />
-      {(time || item.priority) && (
+      {/* Editing controls share the time row, so the title keeps the full width on a phone. */}
+      {(time || item.priority || controls) && (
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
           {time && (
             <span className="rounded-md border border-brand/20 bg-brand-subtle px-2 py-0.5 text-xs font-semibold text-brand-text tabular-nums">
@@ -69,6 +71,7 @@ function TimelineEntry({ dim = false, entry }: { entry: DayTimelineEntry, dim?: 
             </span>
           )}
           {item.priority && <Chip className={PRIORITY_CHIP[item.priority]}>{t(`priority.${item.priority}`)}</Chip>}
+          {controls && <div className="-my-1.5 ms-auto -me-2 flex shrink-0">{controls}</div>}
         </div>
       )}
       <h3 className="flex items-start gap-2 font-semibold wrap-anywhere">
@@ -154,7 +157,16 @@ export function hasFadeableEntries(rows: DayTimelineRow[]): boolean {
  * With `highlightMustSees`, flexible and optional entries fade so must-sees,
  * bookings and fixed steps stand out.
  */
-export function DayTimeline({ highlightMustSees = false, rows }: { rows: DayTimelineRow[], highlightMustSees?: boolean }) {
+export function DayTimeline({
+  controlsFor, highlightMustSees = false, rows,
+}: {
+  rows: DayTimelineRow[],
+  highlightMustSees?: boolean,
+  /** Plan editors: buttons for an entry (edit, move), by its position among the day's entries. */
+  controlsFor?: (itemId: string, index: number, count: number) => ReactNode
+}) {
+  const itemIds = rows.flatMap((row) => (row.row === "item" ? [row.item.id] : []));
+
   const t = useText("trips.trip.day");
 
   if (rows.length === 0) {
@@ -167,6 +179,7 @@ export function DayTimeline({ highlightMustSees = false, rows }: { rows: DayTime
         ? (
           <TimelineEntry
             key={row.item.id}
+            controls={controlsFor?.(row.item.id, itemIds.indexOf(row.item.id), itemIds.length)}
             dim={highlightMustSees && Boolean(row.item.priority && FADED_PRIORITIES.has(row.item.priority))}
             entry={row}
           />

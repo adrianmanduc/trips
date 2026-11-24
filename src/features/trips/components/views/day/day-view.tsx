@@ -15,6 +15,7 @@ import { useText } from "@/hooks/use-text";
 import { describeDayDetail } from "../../../domain/day-detail";
 import { DeleteDayButton } from "../../edit/day-actions";
 import { DaySheet } from "../../edit/day-sheets";
+import { ItemSheet } from "../../edit/item-sheet";
 import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { TodoList } from "../todo-list";
@@ -47,14 +48,14 @@ function initiallyOpen(layout: TripLayout, ids: SectionId[]): Set<string> {
 }
 
 /** The day's sections in page order, leaving out any with nothing to show. */
-function useDaySections(detail: DayDetail): SectionSpec[] {
+function useDaySections(detail: DayDetail, onEditItem?: (itemId: string | null) => void): SectionSpec[] {
   const t = useText("trips.trip.day");
   const { details } = detail.section;
   const bookingNote = "bookingNote" in detail.section ? detail.section.bookingNote : undefined;
   const openTodos = detail.todos.filter((todo) => todo.status !== "done").length;
   const sections: (SectionSpec | false | undefined | null)[] = [
     {
-      body: <DayTimelineSection detail={detail} />,
+      body: <DayTimelineSection detail={detail} onEditItem={onEditItem} />,
       icon: ListOrderedIcon,
       id: "timeline",
       title: t("sections.timeline"),
@@ -117,8 +118,15 @@ const ADDABLE: readonly DaySheetKind[] = ["getting-around", "ideas", "plan-b", "
 
 /** Plan editors: edit the day's overview, or add a section it doesn't have yet. */
 function DayEditBar({
-  missing, onEdit, sectionId, undated,
-}: { missing: readonly DaySheetKind[], onEdit: (kind: DaySheetKind) => void, sectionId: string, undated: boolean }) {
+  missing, onAddItem, onEdit, sectionId, undated,
+}: {
+  missing: readonly DaySheetKind[],
+  onEdit: (kind: DaySheetKind) => void,
+  onAddItem: () => void,
+  sectionId: string,
+  undated: boolean
+}) {
+  const tItem = useText("trips.edit.item");
   const t = useText("trips.edit.day");
   const tSections = useText("trips.trip.day.sections");
   const label: Record<DaySheetKind, string> = {
@@ -137,17 +145,17 @@ function DayEditBar({
         <PencilIcon aria-hidden="true" />
         {t("edit")}
       </Button>
-      {missing.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button color="secondary" size="sm" variant="outline" />}>
-            <PlusIcon aria-hidden="true" />
-            {t("addToDay")}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {missing.map((kind) => <DropdownMenuItem key={kind} onClick={() => onEdit(kind)}>{label[kind]}</DropdownMenuItem>)}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      {/* Two taps to add an entry from anywhere on the day: Add, then Timeline entry. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button color="secondary" size="sm" variant="outline" />}>
+          <PlusIcon aria-hidden="true" />
+          {t("addToDay")}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onAddItem}>{tItem("timelineEntry")}</DropdownMenuItem>
+          {missing.map((kind) => <DropdownMenuItem key={kind} onClick={() => onEdit(kind)}>{label[kind]}</DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -174,8 +182,9 @@ function DayNotFound() {
 function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
   const tEdit = useText("trips.edit.day");
   const { days, layout, model } = useTripContext();
-  const sections = useDaySections(detail);
   const canEdit = useCanEdit();
+  const [itemEditing, setItemEditing] = useState<{ itemId: string | null } | null>(null);
+  const sections = useDaySections(detail, canEdit ? (itemId) => setItemEditing({ itemId }) : undefined);
   const [editing, setEditing] = useState<DaySheetKind | null>(null);
   const missing = ADDABLE.filter((kind) => !sections.some((section) => section.id === kind)
     && (kind !== "getting-around" || model.trip.rentsCar));
@@ -233,7 +242,15 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
         onJump={jump}
       />
       <DayIntro day={day} detail={detail} />
-      {canEdit && <DayEditBar missing={missing} sectionId={detail.section.id} undated={!detail.section.date} onEdit={setEditing} />}
+      {canEdit && (
+        <DayEditBar
+          missing={missing}
+          sectionId={detail.section.id}
+          undated={!detail.section.date}
+          onAddItem={() => setItemEditing({ itemId: null })}
+          onEdit={setEditing}
+        />
+      )}
       {sections.map(({
         aside, body, icon, id, title
       }) => {
@@ -257,6 +274,7 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
       })}
       {/* Mounted only while open, so each sheet starts from the latest trip. */}
       {editing && <DaySheet kind={editing} sectionId={detail.section.id} onClose={() => setEditing(null)} />}
+      {itemEditing && <ItemSheet itemId={itemEditing.itemId} sectionId={detail.section.id} onClose={() => setItemEditing(null)} />}
     </article>
   );
 }

@@ -24,11 +24,14 @@ export function AddUndatedDayButton({ onDone }: { onDone?: () => void }) {
 
   const add = async () => {
     const id = crypto.randomUUID();
-    // Days keep the order of the trip's list; the new one goes last.
-    const sortOrder = model.trip.sections.length;
-    const change = { entity: "section", fields: { sortOrder, title: t("undatedTitle") }, id, op: "create" } as TripChange;
+    // The new day goes last; the days are renumbered with it, since deleted days leave gaps.
+    const sections = model.trip.sections as { id: string }[];
+    const changes = [
+      ...sections.map((section, index) => ({ entity: "section", fields: { sortOrder: index }, id: section.id, op: "update" }) as TripChange),
+      { entity: "section", fields: { sortOrder: sections.length, title: t("undatedTitle") }, id, op: "create" } as TripChange,
+    ];
 
-    if (await saver.save([change])) {
+    if (await saver.save(changes, { wholeTrip: true })) {
       onDone?.();
       router.push(routes.tripPage(tripId, layout, `days/${id}`));
     }

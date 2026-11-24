@@ -3,6 +3,7 @@ import {
   afterAll, beforeAll, describe, expect, it, vi
 } from "vitest";
 
+import { itemChanges, itemValuesOf, reorderChanges } from "../domain/edit/item-changes";
 import { remapTripIds } from "../domain/remap-ids";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
 
@@ -327,6 +328,61 @@ describe("trip service against the database", () => {
     });
 
     expect((await exportOf(tripId)).carRentals).toHaveLength(1);
+  });
+
+  it("moves, adds and reorders timeline entries as the editor does, even after a gap", async () => {
+    const tripId = await importRichTrip();
+    const before = await exportOf(tripId);
+    const [day1, day2] = before.sections.filter((section) => section.date);
+    const lunch = day1.items.find((item) => item.type === "meal");
+    const lunchNote = day1.notes.find((note) => note.itemId === lunch?.id);
+
+    if (!lunch || !lunchNote) {
+      throw new Error("The rich fixture's first day has a meal with a note");
+    }
+
+    // Move lunch to the end of day 2: day 2 is renumbered, the note goes along, day 1 keeps a gap.
+    await service.applyChanges(member, tripId, {
+      changes: itemChanges({
+        id: lunch.id,
+        item: lunch,
+        originalSectionId: day1.id,
+        targetItemIds: day2.items.map((item) => item.id),
+        values: { ...itemValuesOf(lunch, day1.id), sectionId: day2.id },
+      }),
+      expectedRevision: null,
+    });
+
+    const moved = await exportOf(tripId);
+    const [movedDay1, movedDay2] = moved.sections.filter((section) => section.date);
+
+    expect(movedDay2.items.at(-1)?.id).toBe(lunch.id);
+    expect(movedDay2.notes.some((note) => note.id === lunchNote.id)).toBe(true);
+
+    // Add to day 1, whose stored order now has a gap: the day is renumbered with it.
+    const newId = globalThis.crypto.randomUUID();
+
+    await service.applyChanges(member, tripId, {
+      changes: itemChanges({
+        id: newId,
+        item: null,
+        originalSectionId: movedDay1.id,
+        targetItemIds: movedDay1.items.map((item) => item.id),
+        values: { ...itemValuesOf(null, movedDay1.id), title: "Sunset walk" },
+      }),
+      expectedRevision: null,
+    });
+
+    const added = (await exportOf(tripId)).sections.find((section) => section.id === movedDay1.id);
+
+    expect(added?.items.map((item) => item.id)).toEqual([...movedDay1.items.map((item) => item.id), newId]);
+
+    // Reorder: the new entry first.
+    const reordered = [newId, ...movedDay1.items.map((item) => item.id)];
+
+    await service.applyChanges(member, tripId, { changes: reorderChanges(reordered), expectedRevision: null });
+
+    expect((await exportOf(tripId)).sections.find((section) => section.id === movedDay1.id)?.items.map((item) => item.id)).toEqual(reordered);
   });
 
   it("refuses a change set the database would refuse, before writing", async () => {

@@ -28,7 +28,7 @@ function RhythmCell({ children, label }: { label: string, children: ReactNode })
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-xl border border-border/80 bg-card/80 px-3 py-2 sm:flex-none sm:px-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-semibold whitespace-nowrap tabular-nums">{children}</dd>
+      <dd className="text-sm leading-snug font-semibold wrap-anywhere tabular-nums">{children}</dd>
     </div>
   );
 }

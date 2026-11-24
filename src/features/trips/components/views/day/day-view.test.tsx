@@ -135,7 +135,8 @@ describe("DayView", () => {
   it("opens every section in Plan", () => {
     const day = renderDay(ids.day1, { layout: "plan" });
 
-    expect(day.queryAllByRole("button", { expanded: false })).toHaveLength(0);
+    // Section folds only: the "Add to this day" menu button also reports expanded=false.
+    expect(day.queryAllByRole("button", { expanded: false }).filter((button) => !button.hasAttribute("aria-haspopup"))).toHaveLength(0);
     expect(day.getAllByRole("button", { expanded: true })).toHaveLength(10);
   });
 
@@ -294,5 +295,79 @@ describe("DayView editing", () => {
 
     expect((sheet.getByLabelText("When") as HTMLInputElement).value).toBe("Half-typed");
     expect(sheet.getByText(/unsaved changes from earlier/)).not.toBeNull();
+  });
+});
+
+describe("DayView timeline editing", () => {
+  const editable: TripReadModel = { ...memberModel, versions: { [ids.lunchSlot]: 7 } };
+  const settle = () => mocks.getTrip.mockResolvedValue(editable);
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it("changes an entry's time in two taps, saving only the time with the entry's version", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Lunch" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("When"), { target: { value: "13:00" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [{
+        entity: "item", expectedVersion: 7, fields: { timeLabel: "13:00" }, id: ids.lunchSlot, op: "update",
+      }],
+      expectedRevision: null,
+    }));
+  });
+
+  it("moves an entry earlier by renumbering the day at the trip's revision", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Move Lunch earlier" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [
+        { entity: "item", fields: { sortOrder: 0 }, id: ids.lunchSlot, op: "update" },
+        { entity: "item", fields: { sortOrder: 1 }, id: ids.flight, op: "update" },
+        { entity: "item", fields: { sortOrder: 2 }, id: ids.drive, op: "update" },
+      ],
+      expectedRevision: 1,
+    }));
+  });
+
+  it("adds an entry at the end of the day from the Add menu", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settle();
+
+    fireEvent.click(day.getByRole("button", { name: "Add entry" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("What"), { target: { value: "Sunset walk" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalled());
+    type SentChangeSet = { changes: { op: string, entity: string, fields: Record<string, unknown> }[], expectedRevision: number };
+    const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, SentChangeSet];
+    const create = changeSet.changes.find((change) => change.op === "create");
+
+    expect(changeSet.expectedRevision).toBe(1);
+    expect(create).toMatchObject({ entity: "item", fields: { sectionId: ids.day1, sortOrder: 3, title: "Sunset walk", type: "activity" } });
+  });
+
+  it("asks for a title before adding", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Add entry" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(await sheet.findByText("Say what it is.")).not.toBeNull();
+    expect(mocks.applyTripChanges).not.toHaveBeenCalled();
   });
 });

@@ -634,7 +634,15 @@ link keeps its coordinates). Feature forms keep the `useState` + `FormField` pat
 react-hook-form kit). Built on it: Trip settings (`plan/settings`: name, summary, countries,
 time zone, "We're renting a car"; dates read-only until WP9), the day overview, and per-section
 sheets for getting around, optional ideas, Plan B, walks and weather (up to 10 places); an
-"Add to this day" menu for missing sections; add and delete undated days.
+"Add to this day" menu for missing sections; add and delete undated days. **Slice 2 (done):**
+timeline entries in Plan: an `ItemSheet` (time first, so changing a time is two taps; title,
+kind, priority, details, places or a meal slot's options, location, Google place id, links,
+optional exact start/end times and zone, hotel and drive links, and a Day select that moves the
+entry to the end of another day); Earlier/Later/Edit on each entry and "Add entry" (also in
+the day's Add menu); delete with confirmation. Builders live in `domain/edit/item-changes.ts`.
+Adds, moves and reorders renumber the affected day in the same change set at the trip's
+revision, because deletes leave gaps in stored order; plain field edits check the entry's
+version.
 - The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
   link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking

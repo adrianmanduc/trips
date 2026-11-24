@@ -35,8 +35,8 @@ type RecordSheetProps<T> = {
   toChanges: (values: T) => TripChange[],
   /** A field error code to block saving, or null. */
   validate?: (values: T) => string | null,
-  /** Saves the whole trip at its revision (reorders); default checks record versions. */
-  wholeTrip?: boolean,
+  /** Saves at the trip's revision (renumbering, reorders); default checks record versions. */
+  wholeTrip?: boolean | ((values: T) => boolean),
   onClose: () => void,
   onDelete?: () => void,
   children: (form: FormApi<T>) => ReactNode
@@ -67,7 +67,7 @@ export function RecordSheet<T>({
       return;
     }
 
-    if (await saver.save(changes, { wholeTrip })) {
+    if (await saver.save(changes, { wholeTrip: typeof wholeTrip === "function" ? wholeTrip(values) : wholeTrip })) {
       draft.clear();
       onClose();
     }

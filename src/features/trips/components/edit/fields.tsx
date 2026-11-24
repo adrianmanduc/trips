@@ -72,6 +72,73 @@ export function DateInputField({
   );
 }
 
+/** A labelled time of day (`HH:MM`), using the device's own time picker. */
+export function TimeInputField({
+  error, hint, label, onChange, value,
+}: BaseFieldProps & { value: string, onChange: (value: string) => void }) {
+  return (
+    <FormField error={error} hint={hint} label={label}>
+      {(control) => <Input {...control} className="text-base sm:text-sm" type="time" value={value} onChange={(event) => onChange(event.target.value)} />}
+    </FormField>
+  );
+}
+
+export type LinkValue = { label: string, url: string };
+
+/** Links as label + address rows: edit, reorder, remove, add. Rows without an address are dropped on save. */
+export function LinksField({
+  error, label, onChange, values,
+}: { label: string, values: LinkValue[], onChange: (values: LinkValue[]) => void, error?: string }) {
+  const t = useText("trips.edit");
+  const setRow = (index: number, patch: Partial<LinkValue>) => onChange(values.map((link, at) => (at === index ? { ...link, ...patch } : link)));
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">{label}</span>
+      {values.map((link, index) => (
+        <div key={index} className="flex items-start gap-1">
+          <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <Input
+              aria-label={t("linkLabel")}
+              className="text-base sm:text-sm"
+              placeholder={t("linkLabel")}
+              value={link.label}
+              onChange={(event) => setRow(index, { label: event.target.value })}
+            />
+            <Input
+              aria-label={t("linkUrl")}
+              className="text-base sm:text-sm"
+              inputMode="url"
+              placeholder="https://"
+              value={link.url}
+              onChange={(event) => setRow(index, { url: event.target.value })}
+            />
+          </div>
+          <RowControls
+            index={index}
+            label={link.label || link.url || t("link")}
+            length={values.length}
+            onMove={(from, to) => onChange(moveInList(values, from, to))}
+            onRemove={() => onChange(values.filter((_, at) => at !== index))}
+          />
+        </div>
+      ))}
+      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      <Button
+        className="self-start"
+        color="secondary"
+        size="sm"
+        type="button"
+        variant="ghost"
+        onClick={() => onChange([...values, { label: "", url: "" }])}
+      >
+        <PlusIcon aria-hidden="true" />
+        {t("addLink")}
+      </Button>
+    </div>
+  );
+}
+
 const NONE = "__none__";
 
 export type SelectOption = { value: string, label: string };
