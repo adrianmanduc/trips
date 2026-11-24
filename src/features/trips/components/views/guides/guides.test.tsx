@@ -30,15 +30,27 @@ import type { TripReadModel } from "../../../types";
 import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => ({
-  applyTripChanges: vi.fn(), getTrip: vi.fn(), importIntoTrip: vi.fn(), pathname: "/trips/t/plan", previewImport: vi.fn(), setTodoStatus: vi.fn(),
+  applyTripChanges: vi.fn(),
+  confirmDateRange: vi.fn(),
+  deleteTrip: vi.fn(),
+  getTrip: vi.fn(),
+  importIntoTrip: vi.fn(),
+  pathname: "/trips/t/plan",
+  previewDateRange: vi.fn(),
+  previewImport: vi.fn(),
+  replace: vi.fn(),
+  setTodoStatus: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }));
 vi.mock("../../../api/service", () => ({
   applyTripChanges: mocks.applyTripChanges,
+  confirmDateRange: mocks.confirmDateRange,
+  deleteTrip: mocks.deleteTrip,
   getTrip: mocks.getTrip,
   importIntoTrip: mocks.importIntoTrip,
   listTrips: vi.fn(),
+  previewDateRange: mocks.previewDateRange,
   previewImport: mocks.previewImport,
   setTodoStatus: mocks.setTodoStatus,
 }));
@@ -536,5 +548,95 @@ describe("SettingsView", () => {
     const guide = renderGuide(<SettingsView />, { model: shareableModel, page: "settings" });
 
     expect(guide.queryByRole("button", { name: "Edit details" })).toBeNull();
+  });
+});
+
+describe("SettingsView dates and delete (WP9)", () => {
+  const conflict = () => new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
+    config: { headers: new AxiosHeaders() }, data: { details: { code: "stale" } }, headers: {}, status: 409, statusText: "Conflict",
+  });
+  // Removing the dates: every day becomes undated, keeping its content.
+  const undatedPreview = (revision: number) => ({
+    createdDays: [],
+    keptDays: [],
+    revision,
+    unscheduledDays: [
+      { previousDate: "2030-03-01", sectionId: ids.day1 },
+      { previousDate: "2030-03-02", sectionId: ids.day2 },
+      { previousDate: "2030-03-03", sectionId: ids.day3 },
+    ],
+  });
+
+  const openChangeDates = async (guide: ReturnType<typeof renderGuide>) => {
+    fireEvent.click(guide.getByRole("button", { name: "Change dates" }));
+
+    return within(await screen.findByRole("dialog"));
+  };
+
+  it("previews the trip's new dates before changing anything, then confirms at the preview's revision", async () => {
+    mocks.previewDateRange.mockResolvedValueOnce(undatedPreview(4));
+    mocks.confirmDateRange.mockResolvedValueOnce({ revision: 5 });
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+    // Changing the dates refetches the trip; let that settle so the dialog can finish.
+    mocks.getTrip.mockResolvedValue(memberModel);
+    const dialog = await openChangeDates(guide);
+
+    // The same dates can't be previewed; clearing them can.
+    expect((dialog.getByRole("button", { name: "Preview changes" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(dialog.getByRole("button", { name: "Remove the dates" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Preview changes" }));
+
+    expect(await dialog.findByText("3 days become undated")).not.toBeNull();
+    expect(dialog.getByText("Lake day")).not.toBeNull();
+    expect(mocks.previewDateRange).toHaveBeenCalledWith(tripId, { window: null });
+    expect(mocks.confirmDateRange).not.toHaveBeenCalled();
+
+    fireEvent.click(dialog.getByRole("button", { name: "Change dates" }));
+
+    await waitFor(() => expect(mocks.confirmDateRange).toHaveBeenCalledWith(tripId, { expectedRevision: 4, window: null }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows an updated preview, and changes nothing, when the trip changed after the preview", async () => {
+    mocks.previewDateRange.mockResolvedValueOnce(undatedPreview(4)).mockResolvedValueOnce(undatedPreview(6));
+    mocks.confirmDateRange.mockRejectedValueOnce(conflict()).mockResolvedValueOnce({ revision: 7 });
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+    // Changing the dates refetches the trip; let that settle so the dialog can finish.
+    mocks.getTrip.mockResolvedValue(memberModel);
+    const dialog = await openChangeDates(guide);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Remove the dates" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Preview changes" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Change dates" }));
+
+    expect(await dialog.findByText(/Someone else changed this trip after your preview/)).not.toBeNull();
+    expect(mocks.previewDateRange).toHaveBeenCalledTimes(2);
+
+    // Confirming again uses the new preview's revision.
+    fireEvent.click(dialog.getByRole("button", { name: "Change dates" }));
+    await waitFor(() => expect(mocks.confirmDateRange).toHaveBeenLastCalledWith(tripId, { expectedRevision: 6, window: null }));
+  });
+
+  it("deletes the trip only after its name is typed, then leaves for My trips", async () => {
+    mocks.deleteTrip.mockResolvedValueOnce(undefined);
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+
+    fireEvent.click(guide.getByRole("button", { name: "Delete trip" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const submit = dialog.getByRole("button", { name: "Delete trip" }) as HTMLButtonElement;
+
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText("Type the trip name to confirm"), { target: { value: trip.title } });
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(mocks.deleteTrip).toHaveBeenCalledWith(tripId, 1));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("offers neither to a viewer who can't edit", () => {
+    const guide = renderGuide(<SettingsView />, { model: shareableModel, page: "settings" });
+
+    expect(guide.queryByRole("button", { name: "Change dates" })).toBeNull();
+    expect(guide.queryByRole("button", { name: "Delete trip" })).toBeNull();
   });
 });

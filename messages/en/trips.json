@@ -142,7 +142,7 @@
   "delete": {
     "title": "Delete {title}?",
     "description": "This permanently deletes the trip with all its days, hotels, guides, to-dos and share links. It can't be undone.",
-    "keepCopy": "Want a copy first? Export the trip file from the trip's menu before deleting.",
+    "keepCopy": "Want a copy first? Export the trip file before deleting: it's in the trip's menu and in Settings.",
     "confirmLabel": "Type the trip name to confirm",
     "submit": "Delete trip",
     "cancel": "Cancel",
@@ -422,7 +422,7 @@
     },
     "trip": {
       "settingsTitle": "Trip settings",
-      "settingsDescription": "The trip's details and dates, and its file to export or import.",
+      "settingsDescription": "The trip's details and dates, its file to export or import, and deleting it.",
       "readOnly": "Only people who plan this trip can change its settings.",
       "title": "Trip details",
       "editDetails": "Edit details",
@@ -438,13 +438,19 @@
       "yes": "Yes",
       "no": "No",
       "dates": "Dates",
-      "datesLater": "Changing the trip's dates comes in the next update; it shows what happens to each day before anything changes.",
       "noCountries": "None yet",
       "transfer": {
         "title": "Export and import",
         "description": "Export saves the whole trip as a file, private details included. Import replaces everything in this trip with a file's content.",
         "export": "Export trip file",
         "import": "Import trip file"
+      },
+      "changeDates": "Change dates",
+      "datesHint": "Days outside new dates keep everything and become undated days; nothing is deleted.",
+      "deleteCard": {
+        "title": "Delete trip",
+        "description": "Deletes the trip for everyone: its days, guides, to-dos, private details and every share link. It can't be undone.",
+        "action": "Delete trip"
       }
     },
     "day": {
@@ -894,6 +900,31 @@
       "editPrivate": "Edit private details"
     },
     "gone": "Someone else deleted this, so there's nothing left to save. Close the sheet to see the latest.",
-    "conflictToast": "Someone else changed this trip, so nothing was saved. It now shows the latest; try again."
+    "conflictToast": "Someone else changed this trip, so nothing was saved. It now shows the latest; try again.",
+    "dateRange": {
+      "title": "Change dates",
+      "description": "Pick the trip's new first and last day, or clear them. You'll see what happens to each day before anything changes.",
+      "now": "Now:",
+      "newDates": "New dates",
+      "hint": "Leave empty for a trip without dates; every day then becomes undated.",
+      "clear": "Remove the dates",
+      "preview": "Preview changes",
+      "cancel": "Cancel",
+      "previewTitle": "Check the new dates",
+      "previewDescription": "Nothing has changed yet. Change the dates to apply this.",
+      "to": "to",
+      "kept": "{count, plural, one {# day keeps its date} other {# days keep their dates}}",
+      "unscheduled": "{count, plural, one {# day becomes undated} other {# days become undated}}",
+      "unscheduledKeeps": "Undated days keep their timeline, notes, to-dos and bookings, and stay in the trip after the dated days.",
+      "created": "{count, plural, one {# new empty day} other {# new empty days}}",
+      "nothingMoves": "Every day keeps its date; no days are added.",
+      "changedMeanwhile": "Someone else changed this trip after your preview, so this preview was updated. Check it again before changing the dates.",
+      "back": "Back",
+      "confirm": "Change dates",
+      "done": "Dates changed",
+      "failed": "Couldn't check or change the dates. Check your connection and try again.",
+      "invalid": "These dates don't fit the rest of the trip. {reason}.",
+      "invalidOther": "These dates don't fit the rest of the trip."
+    }
   }
 }

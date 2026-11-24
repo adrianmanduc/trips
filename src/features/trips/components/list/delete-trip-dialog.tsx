@@ -24,7 +24,10 @@ import type { TripListItem } from "../../types";
 /** Whitespace and case never block a confirmation; the words must match. */
 const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
-function DeleteTripForm({ onClose, trip }: { trip: TripListItem, onClose: () => void }) {
+/** What deleting needs: the trip, and the revision the person saw (a newer one refuses the delete). */
+export type DeletableTrip = Pick<TripListItem, "id" | "revision" | "title">;
+
+function DeleteTripForm({ onClose, onDeleted, trip }: { trip: DeletableTrip, onClose: () => void, onDeleted?: () => void }) {
   const t = useText("trips.delete");
   const queryClient = useQueryClient();
   const showError = useRequestErrorToast();
@@ -47,12 +50,14 @@ function DeleteTripForm({ onClose, trip }: { trip: TripListItem, onClose: () => 
         if (getHttpErrorCategory(error) === "notFound") {
           toastManager.add({ title: t("deleted", { title: trip.title }), type: "success" });
           onClose();
+          onDeleted?.();
           return;
         }
 
         if (getHttpErrorCategory(error) === "conflict") {
           toastManager.add({ title: t("changed"), type: "warning" });
           void queryClient.invalidateQueries({ queryKey: tripQueries.list().queryKey });
+          void queryClient.invalidateQueries({ queryKey: tripQueries.detail(trip.id).queryKey });
           onClose();
           return;
         }
@@ -62,6 +67,7 @@ function DeleteTripForm({ onClose, trip }: { trip: TripListItem, onClose: () => 
       onSuccess: () => {
         toastManager.add({ title: t("deleted", { title: trip.title }), type: "success" });
         onClose();
+        onDeleted?.();
       },
     });
   };
@@ -110,15 +116,17 @@ function DeleteTripForm({ onClose, trip }: { trip: TripListItem, onClose: () => 
 
 type DeleteTripDialogProps = {
   /** The trip to delete; null keeps the dialog closed. */
-  trip: TripListItem | null,
-  onClose: () => void
+  trip: DeletableTrip | null,
+  onClose: () => void,
+  /** After the trip is gone (deleted here or by someone else), e.g. to leave its pages. */
+  onDeleted?: () => void
 };
 
 /**
  * Permanently deletes a trip after the person types its name: the one
  * action in the list that cannot be undone gets the strongest confirmation.
  */
-export function DeleteTripDialog({ onClose, trip }: DeleteTripDialogProps) {
+export function DeleteTripDialog({ onClose, onDeleted, trip }: DeleteTripDialogProps) {
   const { onOpenChange } = useBusyDialog(tripMutations.delete().mutationKey);
   const { clear, shown } = useLingeringItem(trip);
 
@@ -129,7 +137,7 @@ export function DeleteTripDialog({ onClose, trip }: DeleteTripDialogProps) {
       onOpenChangeComplete={(open) => !open && clear()}
     >
       <DialogContent className="sm:max-w-md">
-        {shown && <DeleteTripForm trip={shown} onClose={onClose} />}
+        {shown && <DeleteTripForm trip={shown} onClose={onClose} onDeleted={onDeleted} />}
       </DialogContent>
     </Dialog>
   );

@@ -718,7 +718,15 @@ and `trip.delete`.
 - **Verify**: RTL for forms; integration test that a to-do edited from either surface is the same row;
   quick edits completed on a 375px viewport.
 
-### WP9 — Destructive flows (after WP8)
+### WP9 — Destructive flows (after WP8) — ✅ done
+Delivered in Settings (Plan editors). **Change dates** (`components/edit/change-dates-dialog.tsx`):
+pick new exact dates or remove them (no "month" option from Settings), then a preview from
+`POST /date-range/preview` lists the days that keep their date, the days that become undated
+(with their old date and title) and the new empty days; nothing changes until "Change dates"
+confirms at the preview's revision. A 409 rebuilds the preview and says someone else changed the
+trip, so the person confirms again against the latest version. The date rules are shared with
+New trip (`validateTripDates`). **Delete trip**: a last "Delete trip" card reuses the trip
+list's type-the-name dialog (`DeleteTripDialog`, now taking `onDeleted`) and then opens My trips.
 - Settings page: **date-range change** (preview dialog with old/new window, days kept, days becoming
   undated, days created → second confirmation; stale revision message) and **delete trip** (second
   confirmation requiring the trip title, stating that its data and all share links are removed).

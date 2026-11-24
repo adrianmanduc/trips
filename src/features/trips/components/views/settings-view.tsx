@@ -1,8 +1,9 @@
 "use client";
 
 import {
-  DownloadIcon, FileUpIcon, PencilIcon, SettingsIcon
+  CalendarRangeIcon, DownloadIcon, FileUpIcon, PencilIcon, SettingsIcon, Trash2Icon
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -10,7 +11,9 @@ import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
+import { ChangeDatesDialog } from "../edit/change-dates-dialog";
 import { TripDetailsSheet } from "../edit/trip-details-sheet";
+import { DeleteTripDialog } from "../list/delete-trip-dialog";
 import { ImportTripDialog } from "../list/import-trip-dialog";
 import { useTripDates } from "../list/use-trip-dates";
 import { useCanEdit, useTripContext } from "../shell/trip-context";
@@ -36,9 +39,9 @@ function SettingsCard({
 
 /**
  * Trip settings, in Plan for viewers who may edit: the trip's details (name,
- * summary, countries, time zone, rental car); its dates, which change
- * through their own flow (next work package); and Export and import: the
- * trip as a file, or replacing everything in it with a file.
+ * summary, countries, time zone, rental car); its dates, changed through a
+ * preview of what happens to each day; Export and import (the trip as a file,
+ * or replacing everything in it with a file); and deleting the trip.
  */
 export function SettingsView() {
   const t = useText("trips.edit.trip");
@@ -49,6 +52,9 @@ export function SettingsView() {
   const countryName = useCountryNames();
   const formatDates = useTripDates();
   const [editing, setEditing] = useState(false);
+  const [changingDates, setChangingDates] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const router = useRouter();
   const window = trip.travelWindow;
   const exact = window && "startDate" in window ? window : null;
 
@@ -81,7 +87,15 @@ export function SettingsView() {
         />
         {trip.summary && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">{trip.summary}</p>}
       </SettingsCard>
-      <SettingsCard title={t("dates")}>
+      <SettingsCard
+        action={(
+          <Button color="secondary" size="sm" variant="outline" onClick={() => setChangingDates(true)}>
+            <CalendarRangeIcon aria-hidden="true" />
+            {t("changeDates")}
+          </Button>
+        )}
+        title={t("dates")}
+      >
         <p className="text-sm">
           {formatDates({
             endDate: exact?.endDate ?? null,
@@ -90,7 +104,7 @@ export function SettingsView() {
             windowYear: window && "month" in window ? window.year ?? null : null,
           })}
         </p>
-        <p className="text-sm text-muted-foreground">{t("datesLater")}</p>
+        <p className="max-w-prose text-sm text-muted-foreground">{t("datesHint")}</p>
       </SettingsCard>
       <SettingsCard title={t("transfer.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("transfer.description")}</p>
@@ -112,13 +126,28 @@ export function SettingsView() {
           </Button>
         </div>
       </SettingsCard>
+      <SettingsCard title={t("deleteCard.title")}>
+        <p className="max-w-prose text-sm text-muted-foreground">{t("deleteCard.description")}</p>
+        <Button className="self-start" color="destructive" size="sm" variant="outline" onClick={() => setDeleting(true)}>
+          <Trash2Icon aria-hidden="true" />
+          {t("deleteCard.action")}
+        </Button>
+      </SettingsCard>
       {model.audience === "member" && (
-        <ImportTripDialog
-          into={{ revision: model.revision, title: trip.title, tripId }}
-          open={importing}
-          onOpenChange={setImporting}
-        />
+        <>
+          <ImportTripDialog
+            into={{ revision: model.revision, title: trip.title, tripId }}
+            open={importing}
+            onOpenChange={setImporting}
+          />
+          <DeleteTripDialog
+            trip={deleting ? { id: tripId, revision: model.revision, title: trip.title } : null}
+            onClose={() => setDeleting(false)}
+            onDeleted={() => router.replace(routes.home)}
+          />
+        </>
       )}
+      <ChangeDatesDialog open={changingDates} onOpenChange={setChangingDates} />
       {/* Mounted only while open, so the form starts from the latest trip each time. */}
       {editing && <TripDetailsSheet onClose={() => setEditing(false)} />}
     </GuidePage>
