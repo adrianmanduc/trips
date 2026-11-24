@@ -26,7 +26,7 @@ export function DayTimelineSection({ detail }: { detail: DayDetail }) {
       {fadeable && (
         <Switch
           checked={highlight}
-          classNames={{ wrapper: "self-end" }}
+          classNames={{ label: "text-sm font-normal text-muted-foreground", wrapper: "items-center self-end" }}
           color="brand"
           label={t("highlightMustSees")}
           size="sm"
