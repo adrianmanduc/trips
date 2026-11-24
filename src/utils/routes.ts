@@ -20,6 +20,8 @@ export const routes = {
   tripPage: (tripId: string, layout: "plan" | "travel", page = "") => `/trips/${tripId}/${layout}${page ? `/${page}` : ""}`,
   /** The trip's canonical Trip JSON, as a download. */
   tripExport: (tripId: string) => `/trips/${tripId}/export`,
+  /** A trip as a share-link viewer at this access level sees it (planners only). */
+  tripPreview: (tripId: string, accessLevel: "full" | "highlights") => `/trips/${tripId}/plan/preview/${accessLevel}`,
 } as const;
 
 /** Path prefixes used for route-group checks (proxy access rules). */

@@ -926,5 +926,89 @@
       "invalid": "These dates don't fit the rest of the trip. {reason}.",
       "invalidOther": "These dates don't fit the rest of the trip."
     }
+  },
+  "share": {
+    "title": "Share links",
+    "description": "Let people outside your workspace see this trip, read-only. Each link has its own password and shows either the full trip or its highlights.",
+    "add": "New link",
+    "empty": "No share links yet.",
+    "level": {
+      "full": "Full trip",
+      "highlights": "Highlights"
+    },
+    "levelHint": {
+      "full": "Everything, including prices, booking references, personal details, private notes and resources.",
+      "highlights": "The plan without private details: no prices, booking references, personal details, private notes or resources."
+    },
+    "on": "On",
+    "offHint": "Off: the link shows as unavailable",
+    "switchLabel": "{name} works",
+    "lastOpened": "Last opened {when}",
+    "neverOpened": "Not opened yet",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "copiedBoth": "Link and password copied",
+    "copyFailed": "Couldn't copy. Select the text and copy it instead.",
+    "actions": "Actions for {name}",
+    "changeTo": "Change to {level}",
+    "newPassword": "New password",
+    "delete": "Delete link",
+    "preview": "Preview as {level}",
+    "create": {
+      "title": "New share link",
+      "description": "People who open the link enter its password, then see the trip read-only.",
+      "name": "Name",
+      "nameHint": "Only planners see this, e.g. “Parents” or “Hiking group”.",
+      "nameRequired": "Give the link a name.",
+      "level": "What it shows",
+      "password": "Password",
+      "passwordHint": "A suggested password; type your own if you prefer (at least {min, number} characters).",
+      "passwordTooShort": "Use at least {min, number} characters.",
+      "regenerate": "Suggest another password",
+      "copyPassword": "Copy password",
+      "submit": "Create link",
+      "cancel": "Cancel",
+      "passwordCopied": "Password copied"
+    },
+    "ready": {
+      "title": "Link ready",
+      "description": "Send the link and its password, ideally separately. The password isn't shown again.",
+      "link": "Link",
+      "password": "Password",
+      "copyBoth": "Copy link and password",
+      "done": "Done",
+      "message": "{url}\nPassword: {password}"
+    },
+    "passwordDialog": {
+      "title": "New password for {name}",
+      "description": "Anyone with the link open will need the new password.",
+      "submit": "Set new password"
+    },
+    "levelConfirm": {
+      "title": "Change {name} to {level}?",
+      "full": "It will show everything, including prices, booking references and private notes. Anyone with the link open will need to enter the password again.",
+      "highlights": "It will hide private details and resources. Anyone with the link open will need to enter the password again.",
+      "confirm": "Change to {level}"
+    },
+    "deleteConfirm": {
+      "title": "Delete {name}?",
+      "description": "The link stops working for everyone who has it. This can't be undone.",
+      "confirm": "Delete link"
+    },
+    "cancel": "Cancel",
+    "created": "Share link created",
+    "updated": "Share link updated",
+    "turnedOn": "{name} works again",
+    "turnedOff": "{name} is off",
+    "passwordSet": "New password set",
+    "deleted": "Share link deleted",
+    "loadFailed": "Couldn't load the share links.",
+    "retry": "Try again",
+    "previewBanner": {
+      "title": "Preview: {level}.",
+      "highlights": "This is the trip as Highlights viewers see it: read-only, without prices, booking references, personal details, private notes or resources.",
+      "full": "This is the trip as Full trip viewers see it: read-only, with every private detail.",
+      "back": "Back to Settings"
+    }
   }
 }

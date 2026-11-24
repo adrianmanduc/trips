@@ -651,10 +651,23 @@ export type Database = {
         }[] },
       share_attempt_hit:
       { Args: { p_bucket: string, p_limit: number, p_window_seconds: number }, Returns: boolean },
+      share_link_create:
+      { Args: { p_access_level: Database["public"]["Enums"]["share_access_level"], p_actor: string, p_link_id: string, p_name: string, p_password_hash: string, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
+      share_link_delete:
+      { Args: { p_link_id: string, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
       share_link_lookup:
       { Args: { p_link_id: string },
         Returns: {
           access_level: Database["public"]["Enums"]["share_access_level"], enabled: boolean, expires_at: string, link_id: string, password_hash: string, revision: number, trip_id: string, workspace_id: string
+        }[] },
+      share_link_touch:
+      { Args: { p_link_id: string }, Returns: undefined },
+      share_link_update:
+      { Args: { p_access_level?: Database["public"]["Enums"]["share_access_level"], p_enabled?: boolean, p_link_id: string, p_name?: string, p_password_hash?: string, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
+      share_links_list:
+      { Args: { p_trip_id: string, p_workspace_id: string },
+        Returns: {
+          access_level: Database["public"]["Enums"]["share_access_level"], created_at: string, enabled: boolean, id: string, last_used_at: string, name: string
         }[] },
       trip_apply_changes:
       { Args: { p_actor: string, p_changes: Json, p_expected_revision: number, p_trip_id: string, p_workspace_id: string }, Returns: number },

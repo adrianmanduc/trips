@@ -7,11 +7,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, buttonClassName } from "@/components/ui/button";
+import { ShareLinksCard } from "@/features/share/components/share-links-card";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
 import { ChangeDatesDialog } from "../edit/change-dates-dialog";
+
 import { TripDetailsSheet } from "../edit/trip-details-sheet";
 import { DeleteTripDialog } from "../list/delete-trip-dialog";
 import { ImportTripDialog } from "../list/import-trip-dialog";
@@ -20,28 +22,13 @@ import { useCanEdit, useTripContext } from "../shell/trip-context";
 
 import { Facts } from "./day/day-parts";
 import { GuideEmpty, GuidePage } from "./guides/guide-page";
-
-import type { ReactNode } from "react";
-
-function SettingsCard({
-  action, children, title,
-}: { title: string, action?: ReactNode, children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-4 py-5 shadow-xs sm:px-5">
-      <div className="flex items-center gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        {action && <div className="ms-auto">{action}</div>}
-      </div>
-      {children}
-    </section>
-  );
-}
+import { SettingsCard } from "./settings-card";
 
 /**
  * Trip settings, in Plan for viewers who may edit: the trip's details (name,
  * summary, countries, time zone, rental car); its dates, changed through a
  * preview of what happens to each day; Export and import (the trip as a file,
- * or replacing everything in it with a file); and deleting the trip.
+ * or replacing everything in it with a file); share links; and deleting the trip.
  */
 export function SettingsView() {
   const t = useText("trips.edit.trip");
@@ -126,6 +113,7 @@ export function SettingsView() {
           </Button>
         </div>
       </SettingsCard>
+      {model.audience === "member" && <ShareLinksCard tripId={tripId} />}
       <SettingsCard title={t("deleteCard.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("deleteCard.description")}</p>
         <Button className="self-start" color="destructive" size="sm" variant="outline" onClick={() => setDeleting(true)}>

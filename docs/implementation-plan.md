@@ -221,10 +221,15 @@ src/features/access/
   viewer.ts, permissions.ts (permission vocabulary, role and access-level registry), authorize.ts,
   server/resolve-viewer.ts (generic: never imports trips)
 src/features/share/
-  api/           context.ts, db.ts (share links), link-session.ts (HMAC cookie per link),
-                 password.ts (argon2id), throttle.ts
-  components/    share-gate.tsx, share-links-settings.tsx, viewer-download.tsx
-  pages/
+  api/           service.ts / queries.ts / mutations.ts (browser: managing a trip's links)
+  schema/        requests.ts (create, update, new password)
+  domain/        passphrase.ts (suggested passwords)
+  server/        context.ts, repository.ts (workspace-scoped share_link_* functions),
+                 use-cases.ts (trip.share.manage), password.ts (argon2id); WP10 slice 2 adds
+                 link-session.ts (HMAC cookie per link) and the throttle
+  components/    share-links-card.tsx (Settings), share-link-dialogs.tsx, trip-preview.tsx;
+                 slice 2 adds the gate, slice 3 the viewer download
+  pages/         trip-preview.tsx
 src/features/mcp/   (milestone 2)
 ```
 
@@ -736,6 +741,18 @@ list's type-the-name dialog (`DeleteTripDialog`, now taking `onDeleted`) and the
   one of its share links stop working immediately.
 
 ### WP10 — Share links and viewer access (after WP7; settings UI after WP8)
+**Slice 1 (done): Share links in Settings and Preview as viewer.** Migration
+`20261124120000_share_link_functions.sql` adds workspace-scoped `share_links_list` (never the hash),
+`share_link_create` (live at once; a password is required; at most 20 per trip),
+`share_link_update` (bumps `revision` when the level, on/off or password changes; a rename keeps
+it), `share_link_delete` and `share_link_touch` (last opened, set on unlock in slice 2), service role
+only. Passwords are hashed with argon2id (`@node-rs/argon2`). Routes:
+`/api/trips/<id>/share-links` (GET, POST), `…/share-links/<linkId>` (PATCH, DELETE) and
+`…/<linkId>/password` (POST). Settings → Share links lists each link (name, level, on/off switch,
+last opened, Copy link, ⋯ Change level / New password / Delete with confirmations); New link suggests
+a readable passphrase (editable) and shows the link and password once. Preview as Full trip /
+Highlights (`plan/preview/<level>`) shows the Summary through the viewer projection inside the
+planner's frame; slice 2 replaces it with the full viewer pages.
 - **Settings → Share links** (admins, `trip.share.manage`): list the trip's links with name, access
   level, enabled state and last used; create a link (name, access level `Full trip` or `Highlights`,
   password), copy its URL, rotate its password, change its access level, disable or delete it. The
