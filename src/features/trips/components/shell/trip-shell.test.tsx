@@ -24,7 +24,7 @@ import type { TripReadModel } from "../../types";
 
 const mocks = vi.hoisted(() => ({ getTrip: vi.fn(), pathname: "/trips/t/plan" }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname }));
+vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../api/service", () => ({ getTrip: mocks.getTrip, listTrips: vi.fn() }));
 
 const trip = tripDocumentSchema.parse(richTripDocument);
@@ -178,7 +178,7 @@ describe("TripBottomBar", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getByRole("link", { name: "Resources" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/resources`);
-    expect(within(dialog).getByRole("link", { name: /Settings/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(within(dialog).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/settings`);
     expect(within(dialog).getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
     expect(within(dialog).getByRole("link", { name: "Download trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
   });

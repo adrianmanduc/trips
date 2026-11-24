@@ -12,8 +12,11 @@ import { routes } from "@/utils/routes";
 import { tripQueries } from "../../api/queries";
 import { describeTripDays } from "../../domain/trip-days";
 
-import { TripProvider } from "./trip-context";
-import { TripDaysNav, TripGuidesNav } from "./trip-nav";
+import { AddUndatedDayButton } from "../edit/day-actions";
+
+import { PlanModeStrip } from "./plan-mode-strip";
+import { TripProvider, canEdit } from "./trip-context";
+import { TripDaysNav, TripGuidesNav, TripSettingsLink } from "./trip-nav";
 import { TripLoadFailed, TripNotFound, TripShellSkeleton } from "./trip-shell-states";
 import { useTripPage } from "./use-trip-page";
 
@@ -59,14 +62,19 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
           aria-label={t("label")}
           className="sticky top-24 hidden max-h-[calc(100svh-7rem)] flex-col gap-6 self-start overflow-y-auto overscroll-contain pb-6 lg:flex"
         >
-          <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />
+          <div className="flex flex-col gap-0.5">
+            <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />
+            {layout === "plan" && canEdit(model) && <TripSettingsLink layout={layout} tripId={tripId} />}
+          </div>
           <section aria-labelledby="trip-nav-days">
             <h2 className="mb-1.5 px-2.5 text-sm font-semibold text-muted-foreground" id="trip-nav-days">{t("days")}</h2>
             <TripDaysNav days={days} layout={layout} tripId={tripId} />
+            {layout === "plan" && canEdit(model) && <AddUndatedDayButton />}
           </section>
         </nav>
         {/* The content column; a map panel can sit beside it later (Milestone 3). */}
         <div className="min-w-0">
+          {layout === "plan" && <PlanModeStrip canEdit={canEdit(model)} tripId={tripId} />}
           <Link
             className={`
               touch-target relative -ms-1 mb-5 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground

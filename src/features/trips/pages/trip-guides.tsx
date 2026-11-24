@@ -1,3 +1,4 @@
+import { SettingsView } from "../components/edit/settings-view";
 import { DrivingView } from "../components/views/guides/driving-view";
 import { HotelsView } from "../components/views/guides/hotels-view";
 import { ItineraryView } from "../components/views/guides/itinerary-view";
@@ -29,4 +30,8 @@ export function TripTodosPage() {
 
 export function TripResourcesPage() {
   return <ResourcesView />;
+}
+
+export function TripSettingsPage() {
+  return <SettingsView />;
 }

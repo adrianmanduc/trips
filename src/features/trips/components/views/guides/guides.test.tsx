@@ -14,6 +14,7 @@ import { tripQueries } from "../../../api/queries";
 import { projectShareable } from "../../../domain/project-trip";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../../../fixtures/rich-trip";
 import { tripDocumentSchema } from "../../../schema/trip-document";
+import { SettingsView } from "../../edit/settings-view";
 import { TripShell } from "../../shell/trip-shell";
 
 import { DrivingView } from "./driving-view";
@@ -26,10 +27,14 @@ import { TodosView } from "./todos-view";
 import type { TripReadModel } from "../../../types";
 import type { ReactNode } from "react";
 
-const mocks = vi.hoisted(() => ({ getTrip: vi.fn(), pathname: "/trips/t/plan", setTodoStatus: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  applyTripChanges: vi.fn(), getTrip: vi.fn(), pathname: "/trips/t/plan", setTodoStatus: vi.fn(),
+}));
 
-vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname }));
-vi.mock("../../../api/service", () => ({ getTrip: mocks.getTrip, listTrips: vi.fn(), setTodoStatus: mocks.setTodoStatus }));
+vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("../../../api/service", () => ({
+  applyTripChanges: mocks.applyTripChanges, getTrip: mocks.getTrip, listTrips: vi.fn(), setTodoStatus: mocks.setTodoStatus,
+}));
 
 const trip = tripDocumentSchema.parse(richTripDocument);
 const tripId = trip.id;
@@ -40,7 +45,7 @@ const shareableModel: TripReadModel = {
   audience: "viewer", content: "shareable", today: { state: "undated" }, trip: projectShareable(trip),
 };
 
-window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
+window.matchMedia = vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
 Element.prototype.scrollIntoView = vi.fn();
 
 function renderGuide(ui: ReactNode, { layout = "plan", model = memberModel, page }: { page: string, layout?: "plan" | "travel", model?: TripReadModel }) {
@@ -182,5 +187,30 @@ describe("DrivingView", () => {
 
     expect(guide.getByText(/doesn't use a rental car/)).not.toBeNull();
     expect(guide.queryByRole("region", { name: "Lakes Car Hire" })).toBeNull();
+  });
+});
+
+describe("SettingsView", () => {
+  it("edits the trip's details, saving only what changed", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+    mocks.getTrip.mockResolvedValue(memberModel);
+
+    expect(guide.getByText("Yes")).not.toBeNull();
+    fireEvent.click(guide.getByRole("button", { name: "Edit details" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("switch", { name: /renting a car/ }));
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [{ entity: "trip", fields: { rentsCar: false }, op: "update" }],
+      expectedRevision: null,
+    }));
+  });
+
+  it("is read-only for a viewer who can't edit", () => {
+    const guide = renderGuide(<SettingsView />, { model: shareableModel, page: "settings" });
+
+    expect(guide.queryByRole("button", { name: "Edit details" })).toBeNull();
   });
 });

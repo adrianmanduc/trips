@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup, fireEvent, render, screen, waitFor, within
 } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { NextIntlClientProvider } from "next-intl";
 import {
   afterEach, describe, expect, it, vi
@@ -21,13 +22,16 @@ import { DayView } from "./day-view";
 import type { TripReadModel } from "../../../types";
 
 const mocks = vi.hoisted(() => ({
+  applyTripChanges: vi.fn(),
   getTrip: vi.fn(),
   pathname: "/trips/t/travel",
   setTodoStatus: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname }));
-vi.mock("../../../api/service", () => ({ getTrip: mocks.getTrip, listTrips: vi.fn(), setTodoStatus: mocks.setTodoStatus }));
+vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("../../../api/service", () => ({
+  applyTripChanges: mocks.applyTripChanges, getTrip: mocks.getTrip, listTrips: vi.fn(), setTodoStatus: mocks.setTodoStatus,
+}));
 
 const trip = tripDocumentSchema.parse(richTripDocument);
 const tripId = trip.id;
@@ -61,7 +65,7 @@ function renderDay(sectionId: string, { layout = "travel", model = memberModel }
 }
 
 // Browser APIs jsdom lacks, used when a quick link scrolls to a section.
-window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
+window.matchMedia = vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
 Element.prototype.scrollIntoView = vi.fn();
 
 afterEach(() => {
@@ -190,5 +194,105 @@ describe("DayView", () => {
     renderDay("10000000-0000-4000-8000-999999999999");
 
     expect(screen.getByRole("heading", { name: "This day isn't in the trip" })).not.toBeNull();
+  });
+});
+
+describe("DayView editing", () => {
+  const editable: TripReadModel = { ...memberModel, versions: { [ids.day1]: 3 } };
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  // After a save the trip refetches; let that settle so the save can finish.
+  const settleRefetch = () => mocks.getTrip.mockResolvedValue(editable);
+
+  it("offers edit controls in Plan to members only, never in Travel or to a shareable viewer", () => {
+    expect(renderDay(ids.day1, { layout: "plan", model: editable }).getByRole("button", { name: "Edit day" })).not.toBeNull();
+    cleanup();
+    expect(renderDay(ids.day1, { layout: "travel", model: editable }).queryByRole("button", { name: "Edit day" })).toBeNull();
+    cleanup();
+
+    const shared = renderDay(ids.day1, { layout: "plan", model: shareableModel });
+
+    expect(shared.queryByRole("button", { name: "Edit day" })).toBeNull();
+    expect(shared.queryByRole("button", { name: /Edit Plan B/ })).toBeNull();
+  });
+
+  it("saves only the changed part of the day, checked against its version", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settleRefetch();
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Plan B" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("When"), { target: { value: "If the pass is closed" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(tripId, {
+      changes: [{
+        entity: "section",
+        expectedVersion: 3,
+        fields: { details: { ...trip.sections[1].details, planB: { text: "Visit the museum instead", trigger: "If the pass is closed" } } },
+        id: ids.day1,
+        op: "update",
+      }],
+      expectedRevision: null,
+    }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Plan B" })).toBeNull());
+  });
+
+  it("keeps the input and offers a reload when the day changed elsewhere", async () => {
+    mocks.applyTripChanges.mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
+      config: { headers: new AxiosHeaders() }, data: { details: { code: "stale_version" } }, headers: {}, status: 409, statusText: "Conflict",
+    }));
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+    settleRefetch();
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Plan B" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText("When"), { target: { value: "If the pass is closed" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(await sheet.findByText(/changed elsewhere/)).not.toBeNull();
+    expect(sheet.getByRole("button", { name: "Reload the trip" })).not.toBeNull();
+    expect((sheet.getByLabelText("When") as HTMLInputElement).value).toBe("If the pass is closed");
+  });
+
+  it("closes an untouched sheet without asking to discard anything", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    for (const name of ["Edit Plan B", "Edit Weather", "Edit Walks & trails", "Edit Optional ideas", "Edit Getting around"]) {
+      fireEvent.click(day.getByRole("button", { name }));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.queryByText("Discard your changes?")).toBeNull();
+    }
+  });
+
+  it("says when Plan mode is on, with a way to Travel, and not in Travel", () => {
+    renderDay(ids.day1, { layout: "plan", model: editable });
+    expect(screen.getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day1}`);
+    cleanup();
+
+    renderDay(ids.day1, { layout: "travel", model: editable });
+    expect(screen.queryByText("Plan mode")).toBeNull();
+  });
+
+  it("brings back unsaved input when the sheet opens again", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Plan B" }));
+    fireEvent.change(within(await screen.findByRole("dialog")).getByLabelText("When"), { target: { value: "Half-typed" } });
+    cleanup();
+
+    const again = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(again.getByRole("button", { name: "Edit Plan B" }));
+    const sheet = within(await screen.findByRole("dialog"));
+
+    expect((sheet.getByLabelText("When") as HTMLInputElement).value).toBe("Half-typed");
+    expect(sheet.getByText(/unsaved changes from earlier/)).not.toBeNull();
   });
 });

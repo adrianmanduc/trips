@@ -1,0 +1,93 @@
+"use client";
+
+import { PencilIcon, SettingsIcon } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { useCountryNames } from "@/hooks/use-country-names";
+import { useText } from "@/hooks/use-text";
+
+import { useTripDates } from "../list/use-trip-dates";
+import { useCanEdit, useTripContext } from "../shell/trip-context";
+import { Facts } from "../views/day/day-parts";
+import { GuideEmpty, GuidePage } from "../views/guides/guide-page";
+
+import { TripDetailsSheet } from "./trip-details-sheet";
+
+import type { ReactNode } from "react";
+
+function SettingsCard({
+  action, children, title,
+}: { title: string, action?: ReactNode, children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-4 rounded-2xl border border-border bg-card px-4 py-5 shadow-xs sm:px-5">
+      <div className="flex items-center gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {action && <div className="ms-auto">{action}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Trip settings, in Plan for viewers who may edit: the trip's details (name,
+ * summary, countries, time zone, rental car), and its dates, which change
+ * through their own flow (next work package).
+ */
+export function SettingsView() {
+  const t = useText("trips.edit.trip");
+  const canEdit = useCanEdit();
+  const { model } = useTripContext();
+  const { trip } = model;
+  const countryName = useCountryNames();
+  const formatDates = useTripDates();
+  const [editing, setEditing] = useState(false);
+  const window = trip.travelWindow;
+  const exact = window && "startDate" in window ? window : null;
+
+  if (!canEdit) {
+    return (
+      <GuidePage description={t("settingsDescription")} icon={SettingsIcon} title={t("settingsTitle")}>
+        <GuideEmpty>{t("readOnly")}</GuideEmpty>
+      </GuidePage>
+    );
+  }
+
+  return (
+    <GuidePage description={t("settingsDescription")} icon={SettingsIcon} title={t("settingsTitle")}>
+      <SettingsCard
+        action={(
+          <Button color="secondary" size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <PencilIcon aria-hidden="true" />
+            {t("editDetails")}
+          </Button>
+        )}
+        title={t("title")}
+      >
+        <Facts
+          items={[
+            { label: t("name"), value: trip.title },
+            { label: t("countries"), value: trip.countries.map(countryName).join(", ") || "—" },
+            { label: t("timeZone"), value: trip.timeZone },
+            { label: t("rentsCar"), value: trip.rentsCar ? t("yes") : t("no") },
+          ]}
+        />
+        {trip.summary && <p className="max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">{trip.summary}</p>}
+      </SettingsCard>
+      <SettingsCard title={t("dates")}>
+        <p className="text-sm">
+          {formatDates({
+            endDate: exact?.endDate ?? null,
+            startDate: exact?.startDate ?? null,
+            windowMonth: window && "month" in window ? window.month : null,
+            windowYear: window && "month" in window ? window.year ?? null : null,
+          })}
+        </p>
+        <p className="text-sm text-muted-foreground">{t("datesLater")}</p>
+      </SettingsCard>
+      {/* Mounted only while open, so the form starts from the latest trip each time. */}
+      {editing && <TripDetailsSheet open onClose={() => setEditing(false)} />}
+    </GuidePage>
+  );
+}

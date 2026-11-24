@@ -13,8 +13,9 @@ import { DayBadge } from "../day-badge";
 import { useDayLabel } from "../use-day-label";
 
 import type { TripDay } from "../../../domain/trip-days";
+import type { LucideIcon } from "lucide-react";
 
-export type DaySectionLink = { id: string, label: string };
+export type DaySectionLink = { id: string, label: string, icon: LucideIcon };
 
 /** Below the app header (4rem) and this two-row bar; sections above this line count as read. */
 const READING_LINE = "-210px 0px -50% 0px";
@@ -167,7 +168,7 @@ export function DayBar({
                 aria-current={active === section.id ? "location" : undefined}
                 className={cn(
                   `
-                    inline-flex h-8 items-center rounded-full px-3 text-sm whitespace-nowrap transition-colors outline-none
+                    inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition-colors outline-none
                     hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none
                   `,
                   active === section.id ? "bg-brand-subtle font-medium text-foreground" : "text-muted-foreground",
@@ -178,6 +179,7 @@ export function DayBar({
                   onJump(section.id);
                 }}
               >
+                <section.icon aria-hidden="true" className="size-3.5 shrink-0 opacity-80" />
                 {section.label}
               </a>
             </li>

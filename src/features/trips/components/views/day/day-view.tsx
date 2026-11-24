@@ -1,16 +1,21 @@
 "use client";
 
 import {
-  BedDoubleIcon, CalendarX2Icon, CloudSunIcon, FootprintsIcon, LightbulbIcon, ListChecksIcon, ListOrderedIcon,
-  MessageSquareTextIcon, RouteIcon, TicketIcon, UmbrellaIcon
+  BedDoubleIcon, CalendarX2Icon, CloudSunIcon, FootprintsIcon, LightbulbIcon, ListChecksIcon, ListOrderedIcon, MessageSquareTextIcon, PencilIcon,
+  PlusIcon, RouteIcon, TicketIcon, UmbrellaIcon
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu";
 import { useText } from "@/hooks/use-text";
 
 import { describeDayDetail } from "../../../domain/day-detail";
-import { useTripContext } from "../../shell/trip-context";
+import { DeleteDayButton } from "../../edit/day-actions";
+import { DaySheet } from "../../edit/day-sheets";
+import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { TodoList } from "../todo-list";
 
@@ -25,6 +30,7 @@ import { DayStay } from "./day-stay";
 import { DayTimelineSection } from "./day-timeline-section";
 
 import type { DayDetail } from "../../../domain/day-detail";
+import type { DaySheetKind } from "../../edit/day-sheets";
 import type { TripLayout } from "../../shell/use-trip-page";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -97,6 +103,55 @@ function useDaySections(detail: DayDetail): SectionSpec[] {
   return sections.filter((section): section is SectionSpec => Boolean(section));
 }
 
+/** Day sections that have their own edit sheet. */
+const SECTION_SHEETS: Partial<Record<SectionId, DaySheetKind>> = {
+  "getting-around": "getting-around",
+  ideas: "ideas",
+  "plan-b": "plan-b",
+  walks: "walks",
+  weather: "weather",
+};
+
+/** Sections an editor can add to a day that doesn't have them yet. */
+const ADDABLE: readonly DaySheetKind[] = ["getting-around", "ideas", "plan-b", "walks", "weather"];
+
+/** Plan editors: edit the day's overview, or add a section it doesn't have yet. */
+function DayEditBar({
+  missing, onEdit, sectionId, undated,
+}: { missing: readonly DaySheetKind[], onEdit: (kind: DaySheetKind) => void, sectionId: string, undated: boolean }) {
+  const t = useText("trips.edit.day");
+  const tSections = useText("trips.trip.day.sections");
+  const label: Record<DaySheetKind, string> = {
+    "getting-around": tSections("gettingAround"),
+    ideas: tSections("ideas"),
+    overview: t("edit"),
+    "plan-b": tSections("planB"),
+    walks: tSections("walks"),
+    weather: tSections("weather"),
+  };
+
+  return (
+    <div className="-mt-1 flex flex-wrap items-center justify-end gap-2">
+      {undated && <DeleteDayButton sectionId={sectionId} />}
+      <Button color="secondary" size="sm" variant="outline" onClick={() => onEdit("overview")}>
+        <PencilIcon aria-hidden="true" />
+        {t("edit")}
+      </Button>
+      {missing.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button color="secondary" size="sm" variant="outline" />}>
+            <PlusIcon aria-hidden="true" />
+            {t("addToDay")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {missing.map((kind) => <DropdownMenuItem key={kind} onClick={() => onEdit(kind)}>{label[kind]}</DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
 function DayNotFound() {
   const t = useText("trips.trip.day");
   const { layout, tripId } = useTripContext();
@@ -117,8 +172,13 @@ function DayNotFound() {
 }
 
 function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
-  const { days, layout } = useTripContext();
+  const tEdit = useText("trips.edit.day");
+  const { days, layout, model } = useTripContext();
   const sections = useDaySections(detail);
+  const canEdit = useCanEdit();
+  const [editing, setEditing] = useState<DaySheetKind | null>(null);
+  const missing = ADDABLE.filter((kind) => !sections.some((section) => section.id === kind)
+    && (kind !== "getting-around" || model.trip.rentsCar));
   const [open, setOpen] = useState(() => initiallyOpen(layout, sections.map((section) => section.id)));
   const day = days[index];
 
@@ -169,25 +229,34 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
         day={day}
         next={days[index + 1] ?? null}
         previous={days[index - 1] ?? null}
-        sections={sections.map(({ id, title }) => ({ id, label: title }))}
+        sections={sections.map(({ icon, id, title }) => ({ icon, id, label: title }))}
         onJump={jump}
       />
       <DayIntro day={day} detail={detail} />
+      {canEdit && <DayEditBar missing={missing} sectionId={detail.section.id} undated={!detail.section.date} onEdit={setEditing} />}
       {sections.map(({
         aside, body, icon, id, title
-      }) => (
-        <DaySection
-          key={id}
-          aside={open.has(id) ? undefined : aside}
-          icon={icon}
-          id={id}
-          open={open.has(id)}
-          title={title}
-          onOpenChange={(isOpen) => setSectionOpen(id, isOpen)}
-        >
-          {body}
-        </DaySection>
-      ))}
+      }) => {
+        const sheet = SECTION_SHEETS[id];
+
+        return (
+          <DaySection
+            key={id}
+            aside={open.has(id) ? undefined : aside}
+            editLabel={tEdit("editSection", { section: title })}
+            icon={icon}
+            id={id}
+            open={open.has(id)}
+            title={title}
+            onEdit={canEdit && sheet ? () => setEditing(sheet) : undefined}
+            onOpenChange={(isOpen) => setSectionOpen(id, isOpen)}
+          >
+            {body}
+          </DaySection>
+        );
+      })}
+      {/* Mounted only while open, so each sheet starts from the latest trip. */}
+      {editing && <DaySheet kind={editing} sectionId={detail.section.id} onClose={() => setEditing(null)} />}
     </article>
   );
 }

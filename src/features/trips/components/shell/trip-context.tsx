@@ -26,6 +26,22 @@ export function canTickTodos(model: TripReadModel): boolean {
   return model.audience === "member";
 }
 
+/**
+ * Whether this viewer may edit the trip (`trip.edit`). Workspace members
+ * hold every permission; share-link viewers never edit. The server re-checks
+ * every write; this only decides which controls render.
+ */
+export function canEdit(model: TripReadModel): boolean {
+  return model.audience === "member";
+}
+
+/** Edit controls show only in the Plan layout, and only to viewers who may edit. */
+export function useCanEdit(): boolean {
+  const { layout, model } = useTripContext();
+
+  return layout === "plan" && canEdit(model);
+}
+
 /** The open trip, for pages inside `TripShell` (which renders them only once the trip has loaded). */
 export function useTripContext(): TripContextValue {
   const value = use(TripContext);

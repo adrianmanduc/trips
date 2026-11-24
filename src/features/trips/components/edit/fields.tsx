@@ -1,0 +1,244 @@
+"use client";
+
+import {
+  ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon
+} from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { useText } from "@/hooks/use-text";
+
+import { FormField } from "../list/form-field";
+
+import type { ReactNode } from "react";
+
+type BaseFieldProps = { label: string, hint?: string, error?: string };
+
+/** A labelled text input, or a textarea with `multiline`. 16px text on phones so iOS never zooms. */
+export function TextField({
+  error, hint, inputMode, label, maxLength, multiline = false, onChange, placeholder, rows = 3, value,
+}: BaseFieldProps & {
+  value: string,
+  onChange: (value: string) => void,
+  placeholder?: string,
+  multiline?: boolean,
+  rows?: number,
+  maxLength?: number,
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]
+}) {
+  return (
+    <FormField error={error} hint={hint} label={label}>
+      {(control) => (multiline
+        ? (
+          <Textarea
+            {...control}
+            className="text-base sm:text-sm"
+            maxLength={maxLength}
+            placeholder={placeholder}
+            rows={rows}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        )
+        : (
+          <Input
+            {...control}
+            className="text-base sm:text-sm"
+            inputMode={inputMode}
+            maxLength={maxLength}
+            placeholder={placeholder}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        ))}
+    </FormField>
+  );
+}
+
+/** A labelled calendar date (`YYYY-MM-DD`), using the device's own date picker. */
+export function DateInputField({
+  error, hint, label, onChange, value,
+}: BaseFieldProps & { value: string, onChange: (value: string) => void }) {
+  return (
+    <FormField error={error} hint={hint} label={label}>
+      {(control) => <Input {...control} className="text-base sm:text-sm" type="date" value={value} onChange={(event) => onChange(event.target.value)} />}
+    </FormField>
+  );
+}
+
+const NONE = "__none__";
+
+export type SelectOption = { value: string, label: string };
+
+/** A labelled select; with `noneLabel`, an extra first option clears the value (`""`). */
+export function SelectField({
+  error, hint, label, noneLabel, onChange, options, value,
+}: BaseFieldProps & {
+  value: string,
+  onChange: (value: string) => void,
+  options: SelectOption[],
+  noneLabel?: string
+}) {
+  const items = noneLabel ? [{ label: noneLabel, value: NONE }, ...options] : options;
+
+  return (
+    <FormField error={error} hint={hint} label={label}>
+      {(control) => (
+        <Select
+          items={items}
+          value={value || (noneLabel ? NONE : null)}
+          onValueChange={(next) => onChange(!next || next === NONE ? "" : String(next))}
+        >
+          <SelectTrigger {...control} className="text-base sm:text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          {/* Opens under the field and scrolls past ~8 options, so a long list (e.g. 40 places) never covers the sheet. */}
+          <SelectContent alignItemWithTrigger={false} className="max-h-[min(20rem,var(--available-height))]">
+            {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
+    </FormField>
+  );
+}
+
+/** An on/off setting with its explanation. */
+export function SwitchRow({
+  checked, description, label, onChange,
+}: { label: string, description?: string, checked: boolean, onChange: (checked: boolean) => void }) {
+  return <Switch checked={checked} color="brand" description={description} label={label} onCheckedChange={onChange} />;
+}
+
+/** A group of fields under a small heading inside an edit sheet. */
+export function FieldGroup({ children, title }: { title: string, children: ReactNode }) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-5 first:border-t-0 first:pt-0">
+      <legend className="mb-1 text-sm font-semibold">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Buttons that move a row up or down, or remove it. */
+export function RowControls({
+  index, label, length, onMove, onRemove,
+}: { index: number, length: number, label: string, onMove: (from: number, to: number) => void, onRemove: () => void }) {
+  const t = useText("trips.edit");
+
+  return (
+    <div className="flex shrink-0 gap-0.5">
+      <Button
+        iconOnly
+        aria-label={t("moveUp", { item: label })}
+        color="secondary"
+        disabled={index === 0}
+        type="button"
+        variant="ghost"
+        onClick={() => onMove(index, index - 1)}
+      >
+        <ArrowUpIcon aria-hidden="true" />
+      </Button>
+      <Button
+        iconOnly
+        aria-label={t("moveDown", { item: label })}
+        color="secondary"
+        disabled={index === length - 1}
+        type="button"
+        variant="ghost"
+        onClick={() => onMove(index, index + 1)}
+      >
+        <ArrowDownIcon aria-hidden="true" />
+      </Button>
+      <Button
+        iconOnly
+        aria-label={t("remove", { item: label })}
+        color="secondary"
+        type="button"
+        variant="ghost"
+        onClick={onRemove}
+      >
+        <XIcon aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+/** Moves one entry of a list to another position. */
+export function moveInList<T>(list: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= list.length) {
+    return list;
+  }
+
+  const next = [...list];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+
+  return next;
+}
+
+/** An ordered list of short texts (e.g. optional ideas): edit, reorder, remove, add. */
+export function TextListField({
+  addLabel, label, onChange, placeholder, values,
+}: { label: string, values: string[], onChange: (values: string[]) => void, addLabel: string, placeholder?: string }) {
+  const [draft, setDraft] = useState("");
+
+  const add = () => {
+    if (draft.trim()) {
+      onChange([...values, draft.trim()]);
+      setDraft("");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">{label}</span>
+      {values.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {values.map((value, index) => (
+            <li key={index} className="flex items-start gap-1">
+              <Textarea
+                aria-label={`${label} ${index + 1}`}
+                className="min-h-10 flex-1 text-base sm:text-sm"
+                rows={1}
+                value={value}
+                onChange={(event) => onChange(values.map((current, at) => (at === index ? event.target.value : current)))}
+              />
+              <RowControls
+                index={index}
+                label={value}
+                length={values.length}
+                onMove={(from, to) => onChange(moveInList(values, from, to))}
+                onRemove={() => onChange(values.filter((_, at) => at !== index))}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <Input
+          aria-label={addLabel}
+          className="text-base sm:text-sm"
+          placeholder={placeholder}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+        <Button color="secondary" disabled={!draft.trim()} type="button" variant="outline" onClick={add}>
+          <PlusIcon aria-hidden="true" />
+          {addLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -623,6 +623,18 @@ entries.
   manual check at 375px in both themes.
 
 ### WP8 — Plan-mode editor (after WP6, WP7)
+Delivered in four slices (day-first). **Slice 1 (done):** the editing foundation in
+`components/edit/`: edit controls only in Plan for viewers who may edit (`useCanEdit`); one
+`EditSheet` per record (side sheet on desktop, full-height bottom sheet on phones, explicit
+Save, discard confirmation, conflict message with Reload); drafts kept in session storage
+(`useEditDraft`) so input survives locking or a reload; `useSaveTripChanges` sends single-record
+changes with the record's version (`expectedRevision` only for multi-record edits);
+`RecordSheet` wraps it with places created inline (`PlaceSelectField`, `PlaceListField`, a Maps
+link keeps its coordinates). Feature forms keep the `useState` + `FormField` pattern (not the
+react-hook-form kit). Built on it: Trip settings (`plan/settings`: name, summary, countries,
+time zone, "We're renting a car"; dates read-only until WP9), the day overview, and per-section
+sheets for getting around, optional ideas, Plan B, walks and weather (up to 10 places); an
+"Add to this day" menu for missing sections; add and delete undated days.
 - The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
   link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking

@@ -98,9 +98,27 @@ export function TripDaysNav({ days, layout, onNavigate, tripId }: NavProps & { d
   );
 }
 
+/** Trip settings (Plan only): the desktop sidebar and the phone's More sheet. */
+export function TripSettingsLink({ layout, onNavigate, tripId }: NavProps) {
+  const t = useText("trips.trip.nav");
+  const { href, isCurrent } = useTripPage(tripId, layout);
+
+  return (
+    <Link
+      aria-current={isCurrent("settings") ? "page" : undefined}
+      className={cn(ITEM, isCurrent("settings") ? CURRENT : "text-foreground/80")}
+      href={href("settings")}
+      onClick={onNavigate}
+    >
+      <SettingsIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {t("settings")}
+    </Link>
+  );
+}
+
 /**
- * The phone bar's More sheet: Resources, Settings (Plan only; arrives with
- * WP8), the other layout and the trip download.
+ * The phone bar's More sheet: Resources, Settings (Plan only), the other
+ * layout and the trip download.
  */
 export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { trip: TripView }) {
   const t = useText("trips.trip.nav");
@@ -126,13 +144,8 @@ export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { t
         </li>
       )}
       {layout === "plan" && (
-        // Trip settings arrive with WP8; listed now so the sheet does not reshuffle later.
         <li>
-          <span aria-disabled="true" className={cn(ITEM, "pointer-events-none text-muted-foreground")} role="link">
-            <SettingsIcon aria-hidden="true" className={icon} />
-            {t("settings")}
-            <span className="ms-auto text-xs">{t("soon")}</span>
-          </span>
+          <TripSettingsLink layout={layout} tripId={tripId} onNavigate={onNavigate} />
         </li>
       )}
       <li>

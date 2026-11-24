@@ -1,7 +1,9 @@
 "use client";
 
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon, PencilIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { cn } from "@/utils/styles";
 
@@ -20,7 +22,10 @@ type DaySectionProps = {
   open: boolean,
   onOpenChange: (open: boolean) => void,
   /** Overrides the anchor offset (`scroll-mt-*`); day pages leave room for the sticky day bar. */
-  className?: string
+  className?: string,
+  /** Plan editors: opens this section's edit sheet (a button beside the heading, outside the fold control). */
+  onEdit?: () => void,
+  editLabel?: string
 };
 
 /**
@@ -30,7 +35,7 @@ type DaySectionProps = {
  * the heading clear of the app header and the sticky day bar.
  */
 export function DaySection({
-  aside, children, className, icon: Icon, id, leading, onOpenChange, open, title,
+  aside, children, className, editLabel, icon: Icon, id, leading, onEdit, onOpenChange, open, title,
 }: DaySectionProps) {
   const headingId = `${id}-title`;
 
@@ -40,28 +45,42 @@ export function DaySection({
       render={<section aria-labelledby={headingId} className={cn("scroll-mt-52 rounded-2xl border border-border bg-card shadow-xs", className)} id={id} />}
       onOpenChange={onOpenChange}
     >
-      <h2 className="flex min-w-0">
-        <Collapsible.Trigger
-          className={`
+      <div className="flex min-w-0 items-center">
+        <h2 className="flex min-w-0 flex-1">
+          <Collapsible.Trigger
+            className={`
             group flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl px-4 text-start outline-none
             focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5
           `}
-        >
-          {leading ?? (Icon && <Icon aria-hidden="true" className="size-4.5 shrink-0 text-brand-text" />)}
-          <span className="min-w-0 truncate text-base font-semibold tracking-tight" id={headingId}>{title}</span>
-          {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
-          {/* Hover lights up only the fold control, not the whole heading row. */}
-          <span
-            aria-hidden="true"
-            className={`
+          >
+            {leading ?? (Icon && <Icon aria-hidden="true" className="size-4.5 shrink-0 text-brand-text" />)}
+            <span className="min-w-0 truncate text-base font-semibold tracking-tight" id={headingId}>{title}</span>
+            {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
+            {/* Hover lights up only the fold control, not the whole heading row. */}
+            <span
+              aria-hidden="true"
+              className={`
               ms-auto inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors
               group-hover:bg-muted group-hover:text-foreground motion-reduce:transition-none
             `}
+            >
+              <ChevronDownIcon className="size-4 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none" />
+            </span>
+          </Collapsible.Trigger>
+        </h2>
+        {onEdit && (
+          <Button
+            iconOnly
+            aria-label={editLabel ?? title}
+            className="me-2 shrink-0 sm:me-3"
+            color="secondary"
+            variant="ghost"
+            onClick={onEdit}
           >
-            <ChevronDownIcon className="size-4 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none" />
-          </span>
-        </Collapsible.Trigger>
-      </h2>
+            <PencilIcon aria-hidden="true" />
+          </Button>
+        )}
+      </div>
       <Collapsible.Panel className="px-4 pb-5 sm:px-5">{children}</Collapsible.Panel>
     </Collapsible.Root>
   );
