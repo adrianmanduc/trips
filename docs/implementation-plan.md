@@ -561,8 +561,13 @@ places), Trip To-dos (by category, urgent marked, each linking to `…/days/<id>
 Resources. Trip JSON v4 adds `rentsCar` (asked in New trip; settings toggle in WP8) and
 `carRentals`; a trip without a rental car hides the Driving guide, drives, parking and car
 events. Each rental's pick-up and drop-off appears on its day's timeline, placed by time
-(`timelineRows`). Timeline items may carry a `googlePlaceId` for exact Maps links. Slice 4
-(Today landing, Today tab, must-see toggle) remains.
+(`timelineRows`). Timeline items may carry a `googlePlaceId` for exact Maps links. **Slice 4
+(done):** opening Travel goes through `/travel/today` (`routes.tripTravel`), which redirects
+to today's day while the trip is in progress (trip time zone) and to the Summary otherwise.
+In Travel during the trip the phone bar's first tab is **Today** (Summary moves into the
+Guides sheet); outside the trip the Days sheet says why there is no today. A day's Timeline
+has a "Highlight must-sees" switch (remembered per browser) that fades flexible and optional
+entries.
 
 - **Plan and Travel are layouts, not permissions.** The same view components render both; the
   layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode

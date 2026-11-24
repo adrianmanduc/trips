@@ -52,14 +52,14 @@ function dotClass(item: DayTimelineEntry["item"]): string {
   return item.priority === "optional" ? "border-2 border-timeline-spine bg-card" : "bg-timeline-dot";
 }
 
-function TimelineEntry({ entry }: { entry: DayTimelineEntry }) {
+function TimelineEntry({ dim = false, entry }: { entry: DayTimelineEntry, dim?: boolean }) {
   const t = useText("trips.trip.day");
   const { item, notes, places } = entry;
   const Icon = TYPE_ICONS[item.type];
   const time = timeOf(item);
 
   return (
-    <li className="relative ps-6 pb-6 last:pb-1">
+    <li className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && "opacity-40")}>
       <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", dotClass(item))} />
       {(time || item.priority) && (
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -141,11 +141,20 @@ function CarEntry({ event }: { event: CarEvent }) {
   );
 }
 
+/** Entries that "Highlight must-sees" fades: flexible and optional ones. */
+const FADED_PRIORITIES = new Set(["flexible", "optional"]);
+
+export function hasFadeableEntries(rows: DayTimelineRow[]): boolean {
+  return rows.some((row) => row.row === "item" && row.item.priority && FADED_PRIORITIES.has(row.item.priority));
+}
+
 /**
  * The day's plan in order, on a spine: time badge, priority, title, places,
  * notes and links, with rental car pick-ups and drop-offs placed among them.
+ * With `highlightMustSees`, flexible and optional entries fade so must-sees,
+ * bookings and fixed steps stand out.
  */
-export function DayTimeline({ rows }: { rows: DayTimelineRow[] }) {
+export function DayTimeline({ highlightMustSees = false, rows }: { rows: DayTimelineRow[], highlightMustSees?: boolean }) {
   const t = useText("trips.trip.day");
 
   if (rows.length === 0) {
@@ -155,7 +164,13 @@ export function DayTimeline({ rows }: { rows: DayTimelineRow[] }) {
   return (
     <ol className="ms-1.5 mt-1 border-s-2 border-timeline-spine">
       {rows.map((row) => (row.row === "item"
-        ? <TimelineEntry key={row.item.id} entry={row} />
+        ? (
+          <TimelineEntry
+            key={row.item.id}
+            dim={highlightMustSees && Boolean(row.item.priority && FADED_PRIORITIES.has(row.item.priority))}
+            entry={row}
+          />
+        )
         : <CarEntry key={`${row.rental.id}-${row.kind}`} event={row} />))}
     </ol>
   );

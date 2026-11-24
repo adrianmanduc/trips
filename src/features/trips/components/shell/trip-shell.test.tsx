@@ -33,11 +33,11 @@ const model: TripReadModel = {
   audience: "member", revision: 1, today: { state: "undated" }, trip, versions: {},
 };
 
-function renderWith(ui: React.ReactNode, { cached = true }: { cached?: boolean } = {}) {
+function renderWith(ui: React.ReactNode, { cached = true, data = model }: { cached?: boolean, data?: TripReadModel } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   if (cached) {
-    queryClient.setQueryData(tripQueries.detail(tripId).queryKey, model);
+    queryClient.setQueryData(tripQueries.detail(tripId).queryKey, data);
   }
 
   return render(
@@ -191,6 +191,40 @@ describe("TripBottomBar", () => {
 
     expect(within(dialog).getAllByRole("link").map((link) => link.textContent))
       .toEqual(["Itinerary", "Hotels", "Driving", "Restaurants & cafés"]);
+  });
+
+  it("shows Today in Summary's place in Travel while the trip is in progress", async () => {
+    const during: TripReadModel = {
+      ...model,
+      today: {
+        dayNumber: 2, exactMatch: true, sectionId: ids.day2, state: "during", today: "2030-03-02"
+      },
+    };
+    mocks.pathname = `/trips/${tripId}/travel/days/${ids.day2}`;
+    renderWith(<TripBottomBar layout="travel" tripId={tripId} />, { data: during });
+
+    const bar = screen.getByRole("navigation", { name: "Trip" });
+    const today = within(bar).getByRole("link", { name: "Today" });
+
+    expect(today.getAttribute("href")).toBe(`/trips/${tripId}/travel/today`);
+    expect(today.getAttribute("aria-current")).toBe("page");
+    expect(within(bar).queryByRole("link", { name: "Summary" })).toBeNull();
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Guides" }));
+    expect(within(await screen.findByRole("dialog")).getByRole("link", { name: "Summary" })).not.toBeNull();
+  });
+
+  it("keeps Summary in Plan, and explains in Days why there is no Today before the trip", async () => {
+    const before: TripReadModel = { ...model, today: { daysUntilStart: 12, state: "before", today: "2030-02-17" } };
+    renderWith(<TripBottomBar layout="plan" tripId={tripId} />, { data: before });
+
+    expect(within(screen.getByRole("navigation", { name: "Trip" })).getByRole("link", { name: "Summary" })).not.toBeNull();
+    cleanup();
+
+    renderWith(<TripBottomBar layout="travel" tripId={tripId} />, { data: before });
+    fireEvent.click(screen.getByRole("button", { name: "Days" }));
+
+    expect(within(await screen.findByRole("dialog")).getByText(/The trip starts in 12 days/)).not.toBeNull();
   });
 
   it("marks Days as the current tab on a day page", () => {

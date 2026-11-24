@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 
-import { describeDayDetail, timelineRows } from "../../../domain/day-detail";
+import { describeDayDetail } from "../../../domain/day-detail";
 import { useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { TodoList } from "../todo-list";
@@ -22,7 +22,7 @@ import { DayGettingAround, hasGettingAround } from "./day-getting-around";
 import { DayIntro } from "./day-intro";
 import { DaySection } from "./day-parts";
 import { DayStay } from "./day-stay";
-import { DayTimeline } from "./day-timeline";
+import { DayTimelineSection } from "./day-timeline-section";
 
 import type { DayDetail } from "../../../domain/day-detail";
 import type { TripLayout } from "../../shell/use-trip-page";
@@ -48,7 +48,7 @@ function useDaySections(detail: DayDetail): SectionSpec[] {
   const openTodos = detail.todos.filter((todo) => todo.status !== "done").length;
   const sections: (SectionSpec | false | undefined | null)[] = [
     {
-      body: <DayTimeline rows={timelineRows(detail)} />,
+      body: <DayTimelineSection detail={detail} />,
       icon: ListOrderedIcon,
       id: "timeline",
       title: t("sections.timeline"),

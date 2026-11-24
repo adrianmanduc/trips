@@ -163,7 +163,10 @@
       "switchTo": {
         "plan": "Switch to Plan",
         "travel": "Switch to Travel"
-      }
+      },
+      "today": "Today",
+      "todayBefore": "{count, plural, one {The trip starts tomorrow.} other {The trip starts in # days.}} Today’s day opens here once it begins.",
+      "todayAfter": "This trip is over, so there is no today’s day."
     },
     "day": {
       "number": "Day {number, number}",
@@ -279,7 +282,8 @@
         "pickUpTitle": "Pick up {what}",
         "dropOffTitle": "Drop off {what}",
         "seeLocation": "See location"
-      }
+      },
+      "highlightMustSees": "Highlight must-sees"
     },
     "summary": {
       "daysTitle": "Day by day",

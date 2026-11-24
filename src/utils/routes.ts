@@ -6,8 +6,12 @@ export const routes = {
   tripPlan: (tripId: string) => `/trips/${tripId}/plan`,
   /** One day of a trip in the Travel layout. */
   tripTravelDay: (tripId: string, sectionId: string) => `/trips/${tripId}/travel/days/${sectionId}`,
-  /** A trip in the Travel layout; opens on today's day while the trip is in progress. */
-  tripTravel: (tripId: string) => `/trips/${tripId}/travel`,
+  /**
+   * Opening a trip in the Travel layout: today's day while the trip is in
+   * progress, else its summary (the `travel/today` page redirects). Also the
+   * phone bar's Today tab.
+   */
+  tripTravel: (tripId: string) => `/trips/${tripId}/travel/today`,
   /**
    * Any page of a trip in either layout: `page` is "" (summary), "itinerary",
    * "accommodations", "driving", "restaurants", "todos", "resources" or
