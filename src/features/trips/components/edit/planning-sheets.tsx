@@ -12,7 +12,7 @@ import {
   resourceChanges, resourceKindFor, resourceProblem, resourceValuesOf, todoChanges, todoProblem, todoValuesOf
 } from "../../domain/edit/planning-changes";
 import { noteKindSchema } from "../../schema/trip-document";
-import { useTripContext } from "../shell/trip-context";
+import { useMemberTrip, useTripContext } from "../shell/trip-context";
 import { NOTE_STYLE } from "../views/day/day-extras";
 
 import { useDeleteRecord } from "./delete-record-dialog";
@@ -29,7 +29,7 @@ import type {
 } from "../../schema/trip-document";
 
 function useSections(): TripSection[] {
-  return useTripContext().model.trip.sections as TripSection[];
+  return useMemberTrip().model.trip.sections;
 }
 
 /** Adds or edits one of a day's bookings: name, status, and the private detail line and link. */

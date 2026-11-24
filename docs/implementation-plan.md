@@ -557,7 +557,8 @@ Hotels (`#hotel-<id>` cards with nights and the days there; a day's hotel chip a
 section link to them), Driving (rental cars with pick-up and drop-off, then drives grouped by
 the rental in use, folding to numbered stops, parking tips, "Copy stops" and Google Maps
 directions; `#drive-<id>` opens one), Restaurants & cafés (by day and meal slot, then other
-places), Trip To-dos (by category, urgent marked, each linking to `…/days/<id>#todos`) and
+places; a meal option on a day's timeline links to its row, `#meal-<itemId>-<placeId>`, which
+opens highlighted), Trip To-dos (by category, urgent marked, each linking to `…/days/<id>#todos`) and
 Resources. Trip JSON v4 adds `rentsCar` (asked in New trip; settings toggle in WP8) and
 `carRentals`; a trip without a rental car hides the Driving guide, drives, parking and car
 events. Each rental's pick-up and drop-off appears on its day's timeline, placed by time

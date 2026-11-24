@@ -1,19 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  cleanup, fireEvent, render, screen, within
+  cleanup, fireEvent, screen, within
 } from "@testing-library/react";
-import { AxiosError, AxiosHeaders } from "axios";
-import { NextIntlClientProvider } from "next-intl";
 import {
   afterEach, describe, expect, it, vi
 } from "vitest";
 
-import commonMessages from "../../../../../messages/en/common.json";
-import countriesMessages from "../../../../../messages/en/countries.json";
-import tripsMessages from "../../../../../messages/en/trips.json";
-import { tripQueries } from "../../api/queries";
-import { RICH_TRIP_IDS as ids, richTripDocument } from "../../fixtures/rich-trip";
-import { tripDocumentSchema } from "../../schema/trip-document";
+import { RICH_TRIP_IDS as ids } from "../../fixtures/rich-trip";
+import {
+  httpError, memberModel as model, renderWithTrip, richTrip as trip
+} from "../../fixtures/trip-test-utils";
 import { SummaryView } from "../views/summary-view";
 
 import { ModeSwitch } from "./mode-switch";
@@ -27,35 +22,13 @@ const mocks = vi.hoisted(() => ({ getTrip: vi.fn(), pathname: "/trips/t/plan" })
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../api/service", () => ({ getTrip: mocks.getTrip, listTrips: vi.fn() }));
 
-const trip = tripDocumentSchema.parse(richTripDocument);
 const tripId = trip.id;
-const model: TripReadModel = {
-  audience: "member", revision: 1, today: { state: "undated" }, trip, versions: {},
-};
 
-function renderWith(ui: React.ReactNode, { cached = true, data = model }: { cached?: boolean, data?: TripReadModel } = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** With the trip already loaded, unless `cached` is false (the shell then fetches it). */
+const renderWith = (ui: React.ReactNode, { cached = true, data = model }: { cached?: boolean, data?: TripReadModel } = {}) =>
+  renderWithTrip(ui, { model: cached ? data : undefined });
 
-  if (cached) {
-    queryClient.setQueryData(tripQueries.detail(tripId).queryKey, data);
-  }
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <NextIntlClientProvider
-        locale="en"
-        messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }}
-        timeZone="UTC"
-      >
-        {ui}
-      </NextIntlClientProvider>
-    </QueryClientProvider>,
-  );
-}
-
-const notFoundError = () => new AxiosError("Not found", "ERR_BAD_REQUEST", undefined, undefined, {
-  config: { headers: new AxiosHeaders() }, data: {}, headers: {}, status: 404, statusText: "Not Found",
-});
+const notFoundError = () => httpError(404);
 
 afterEach(() => {
   cleanup();
@@ -86,15 +59,7 @@ describe("TripShell", () => {
     expect(within(screen.getByRole("navigation", { name: "Trip" })).getByRole("link", { name: "Driving" })).not.toBeNull();
     cleanup();
 
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    queryClient.setQueryData(tripQueries.detail(tripId).queryKey, { ...model, trip: { ...trip, rentsCar: false } });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <NextIntlClientProvider locale="en" messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }} timeZone="UTC">
-          <TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>
-        </NextIntlClientProvider>
-      </QueryClientProvider>,
-    );
+    renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>, { data: { ...model, trip: { ...trip, rentsCar: false } } });
 
     expect(within(screen.getByRole("navigation", { name: "Trip" })).queryByRole("link", { name: "Driving" })).toBeNull();
   });

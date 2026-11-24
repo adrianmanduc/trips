@@ -1,20 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  cleanup, fireEvent, render, screen, waitFor, within
+  cleanup, fireEvent, screen, waitFor, within
 } from "@testing-library/react";
-import { AxiosError, AxiosHeaders } from "axios";
-import { NextIntlClientProvider } from "next-intl";
 import {
   afterEach, describe, expect, it, vi
 } from "vitest";
 
-import commonMessages from "../../../../../../messages/en/common.json";
-import countriesMessages from "../../../../../../messages/en/countries.json";
-import tripsMessages from "../../../../../../messages/en/trips.json";
-import { tripQueries } from "../../../api/queries";
-import { projectShareable } from "../../../domain/project-trip";
-import { RICH_TRIP_IDS as ids, richTripDocument } from "../../../fixtures/rich-trip";
-import { tripDocumentSchema } from "../../../schema/trip-document";
+import { RICH_TRIP_IDS as ids } from "../../../fixtures/rich-trip";
+import {
+  httpError, memberModel, renderWithTrip, shareableModel, stubBrowserApis, richTrip as trip
+} from "../../../fixtures/trip-test-utils";
 import { TripShell } from "../../shell/trip-shell";
 import { SettingsView } from "../settings-view";
 import { SummaryView } from "../summary-view";
@@ -55,35 +49,15 @@ vi.mock("../../../api/service", () => ({
   setTodoStatus: mocks.setTodoStatus,
 }));
 
-const trip = tripDocumentSchema.parse(richTripDocument);
 const tripId = trip.id;
-const memberModel: TripReadModel = {
-  audience: "member", revision: 1, today: { state: "undated" }, trip, versions: {},
-};
-const shareableModel: TripReadModel = {
-  audience: "viewer", content: "shareable", today: { state: "undated" }, trip: projectShareable(trip),
-};
 
-window.matchMedia = vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
-Element.prototype.scrollIntoView = vi.fn();
+stubBrowserApis();
 
 function renderGuide(ui: ReactNode, { layout = "plan", model = memberModel, page }: { page: string, layout?: "plan" | "travel", model?: TripReadModel }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(tripQueries.detail(tripId).queryKey, model);
   mocks.getTrip.mockImplementation(() => new Promise(() => undefined));
   mocks.pathname = `/trips/${tripId}/${layout}/${page}`;
 
-  render(
-    <QueryClientProvider client={queryClient}>
-      <NextIntlClientProvider
-        locale="en"
-        messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }}
-        timeZone="UTC"
-      >
-        <TripShell layout={layout} tripId={tripId}>{ui}</TripShell>
-      </NextIntlClientProvider>
-    </QueryClientProvider>,
-  );
+  renderWithTrip(<TripShell layout={layout} tripId={tripId}>{ui}</TripShell>, { model });
 
   return within(screen.queryByRole("article") ?? document.body);
 }
@@ -139,6 +113,15 @@ describe("RestaurantsView", () => {
 
     expect(lunch).not.toBeNull();
     expect(within(lunch as HTMLElement).getAllByText(/Blue Door Cafe|Harbour Kitchen|Corner Bakery/)).toHaveLength(3);
+  });
+
+  it("highlights the option a day's timeline linked to", () => {
+    window.location.hash = `meal-${ids.lunchSlot}-${ids.cafeB}`;
+    const guide = renderGuide(<RestaurantsView />, { page: "restaurants" });
+
+    expect(guide.getByText("Harbour Kitchen").className).toContain("text-brand-text");
+    expect(guide.getByText("Blue Door Cafe").className).not.toContain("text-brand-text");
+    window.location.hash = "";
   });
 });
 
@@ -468,9 +451,7 @@ describe("SettingsView export and import", () => {
   it("asks again, against the latest version, when the trip changed while the dialog was open", async () => {
     mocks.previewImport.mockResolvedValue(previewOk);
     mocks.importIntoTrip
-      .mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
-        config: { headers: new AxiosHeaders() }, data: { details: { code: "stale" } }, headers: {}, status: 409, statusText: "Conflict",
-      }))
+      .mockRejectedValueOnce(httpError(409, { code: "stale" }))
       .mockResolvedValueOnce({ revision: 4 });
     const guide = renderGuide(<SettingsView />, { page: "settings" });
     // Someone else saved meanwhile: after the refusal the trip refetches at revision 3.
@@ -552,9 +533,7 @@ describe("SettingsView", () => {
 });
 
 describe("SettingsView dates and delete (WP9)", () => {
-  const conflict = () => new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
-    config: { headers: new AxiosHeaders() }, data: { details: { code: "stale" } }, headers: {}, status: 409, statusText: "Conflict",
-  });
+  const conflict = () => httpError(409, { code: "stale" });
   // Removing the dates: every day becomes undated, keeping its content.
   const undatedPreview = (revision: number) => ({
     createdDays: [],

@@ -1,6 +1,6 @@
 import { parseMapsUrl } from "../maps-url";
 
-import { isHttpsUrl } from "./record-changes";
+import { createChange, isHttpsUrl } from "./record-changes";
 
 import type { TripChange } from "../../schema/trip-changes";
 import type { TripPlace } from "../../schema/trip-document";
@@ -21,19 +21,14 @@ export function newPlaceChanges(places: NewPlace[], existingCount: number): Trip
     const mapsUrl = place.mapsUrl?.trim();
     const info = mapsUrl ? parseMapsUrl(mapsUrl) : {};
 
-    return {
-      entity: "place",
-      fields: {
-        kind: place.kind,
-        name: place.name.trim(),
-        sortOrder: existingCount + index,
-        ...(place.locality?.trim() ? { locality: place.locality.trim() } : {}),
-        ...(mapsUrl && isHttpsUrl(mapsUrl) ? { mapsUrl } : {}),
-        ...(info.coordinates ? { coordinateSource: "maps_url", lat: info.coordinates.lat, lng: info.coordinates.lng } : {}),
-        ...(info.googlePlaceId ? { googlePlaceId: info.googlePlaceId } : {}),
-      },
-      id: place.id,
-      op: "create",
-    } as TripChange;
+    return createChange("place", place.id, {
+      kind: place.kind,
+      name: place.name.trim(),
+      sortOrder: existingCount + index,
+      ...(place.locality?.trim() ? { locality: place.locality.trim() } : {}),
+      ...(mapsUrl && isHttpsUrl(mapsUrl) ? { mapsUrl } : {}),
+      ...(info.coordinates ? { coordinateSource: "maps_url" as const, lat: info.coordinates.lat, lng: info.coordinates.lng } : {}),
+      ...(info.googlePlaceId ? { googlePlaceId: info.googlePlaceId } : {}),
+    });
   });
 }

@@ -11,7 +11,7 @@ import {
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { itemTypeSchema } from "../../schema/trip-document";
 import { FormField } from "../list/form-field";
-import { useTripContext } from "../shell/trip-context";
+import { useMemberTrip } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
@@ -24,7 +24,7 @@ import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { ItemValues } from "../../domain/edit/item-changes";
 import type { TripChange } from "../../schema/trip-changes";
-import type { TripItem, TripSection } from "../../schema/trip-document";
+import type { TripItem } from "../../schema/trip-document";
 
 const PRIORITIES = ["must", "flexible", "optional", "booked"] as const;
 
@@ -44,11 +44,11 @@ type ItemSheetProps = {
 export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
   const t = useText("trips.edit.item");
   const tDay = useText("trips.trip.day");
-  const { model, tripId } = useTripContext();
+  const { model, tripId } = useMemberTrip();
   const dayOptions = useDayOptions();
   const versionOf = useRecordVersion();
   const [newId] = useState(() => crypto.randomUUID());
-  const sections = model.trip.sections as TripSection[];
+  const { sections } = model.trip;
   const section = sections.find((candidate) => candidate.id === sectionId);
   const item: TripItem | null = (section?.items.find((candidate) => candidate.id === itemId) as TripItem | undefined) ?? null;
   const id = item?.id ?? newId;

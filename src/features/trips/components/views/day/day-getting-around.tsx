@@ -1,9 +1,10 @@
 "use client";
 
-import { CarFrontIcon, NavigationIcon, ParkingSquareIcon } from "lucide-react";
+import {
+  CarFrontIcon, NavigationIcon, ParkingSquareIcon, RouteIcon
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
 
 import { directionsLink } from "../../../domain/driving-guide";
@@ -60,29 +61,19 @@ export function DayGettingAround({ detail }: { detail: DayDetail }) {
         return (
           <Row icon={CarFrontIcon} title={plan.title}>
             {facts && <p className="text-sm text-muted-foreground tabular-nums">{facts}</p>}
-            {directions && (
-              <Button
-                className="mt-1.5 self-start"
-                color="primary"
-                href={directions}
-                rel="noopener noreferrer"
-                size="sm"
-                target="_blank"
-                variant="filled"
-              >
-                <NavigationIcon aria-hidden="true" />
-                {tDriving("openDirections")}
+            {/* Directions lead (what a driver needs that morning); the guide has the full route. */}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {directions && (
+                <Button href={directions} rel="noopener noreferrer" size="sm" target="_blank">
+                  <NavigationIcon aria-hidden="true" />
+                  {tDriving("openDirections")}
+                </Button>
+              )}
+              <Button color="secondary" href={`${href("driving")}#drive-${plan.id}`} size="sm" variant="outline">
+                <RouteIcon aria-hidden="true" />
+                {t("openDrivingGuide")}
               </Button>
-            )}
-            <Link
-              className={`
-                inline-flex min-h-11 items-center self-start text-sm font-medium text-brand-text underline-offset-4 outline-none
-                hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0
-              `}
-              href={`${href("driving")}#drive-${plan.id}`}
-            >
-              {t("openDrivingGuide")}
-            </Link>
+            </div>
           </Row>
         );
       })()}

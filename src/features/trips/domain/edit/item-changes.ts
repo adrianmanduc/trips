@@ -84,10 +84,10 @@ export function itemPlaceChanges(itemId: string, before: string[], after: string
   return orderedLinkChanges(before, after, {
     link: (placeId, sortOrder) => ({
       entity: "itemPlace", itemId, op: "link", placeId, sortOrder,
-    }) as TripChange,
+    }),
     unlink: (placeId) => ({
       entity: "itemPlace", itemId, op: "unlink", placeId,
-    }) as TripChange,
+    }),
   });
 }
 

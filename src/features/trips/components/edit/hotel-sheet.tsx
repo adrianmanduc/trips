@@ -11,7 +11,7 @@ import {
   hotelChanges, hotelProblem, hotelValuesOf
 } from "../../domain/edit/guide-changes";
 import { nightsOfStay } from "../../domain/edit/new-hotel";
-import { useTripContext } from "../shell/trip-context";
+import { useMemberTrip } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
@@ -23,7 +23,7 @@ import { useBookingStatusOptions } from "./use-edit-options";
 import { useRecordVersion } from "./use-save-trip-changes";
 
 import type { HotelValues } from "../../domain/edit/guide-changes";
-import type { TripAccommodation, TripSection } from "../../schema/trip-document";
+import type { TripAccommodation } from "../../schema/trip-document";
 
 /**
  * Adds or edits a hotel with every detail: dates and check-in times, where it
@@ -33,12 +33,12 @@ import type { TripAccommodation, TripSection } from "../../schema/trip-document"
 export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClose: () => void }) {
   const t = useText("trips.edit.hotel");
   const dates = useCalendarDates();
-  const { days, model, tripId } = useTripContext();
+  const { days, model, tripId } = useMemberTrip();
   const versionOf = useRecordVersion();
   const statusOptions = useBookingStatusOptions();
   const [newId] = useState(() => crypto.randomUUID());
   const hotels = model.trip.accommodations as TripAccommodation[];
-  const sections = model.trip.sections as TripSection[];
+  const { sections } = model.trip;
   const hotel = hotels.find((candidate) => candidate.id === hotelId) ?? null;
   const id = hotel?.id ?? newId;
   const remove = useDeleteRecord("accommodation", id, onClose, {

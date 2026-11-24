@@ -19,3 +19,15 @@
   content.
 - Derive application types from authoritative contracts or generated types when
   available. Do not create parallel hand-maintained copies of database types.
+
+## Trip editing patterns
+
+- Edit sheets and dialogs read the trip with `useMemberTrip()` (full document,
+  revision and versions); they render only where `useCanEdit()` is true, so
+  they need no casts of the read model.
+- Build changes whose fields are known in code with `createChange` /
+  `updateChange` (`domain/edit/record-changes.ts`): they check field names and
+  values against the change schema's entity specs. `recordChange` stays for
+  generic form-to-change diffs.
+- Editable lists key their rows with `useRowKeys` (`components/edit/fields.tsx`)
+  and call its `move` / `remove` with the list change, never `key={index}`.

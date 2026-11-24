@@ -4,11 +4,14 @@ import {
   BedDoubleIcon, CarFrontIcon, InfoIcon, KeyRoundIcon, MapPinIcon, PlaneIcon, StickyNoteIcon, TicketIcon, UtensilsIcon
 } from "lucide-react";
 
+import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
+import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
 import { mapsLinkFor } from "../../../domain/maps-url";
 
+import { useOptionalTripContext } from "../../shell/trip-context";
 import { GuideEditButton } from "../guides/guide-page";
 import { PrivateDetails } from "../private-details";
 
@@ -56,9 +59,12 @@ function dotClass(item: DayTimelineEntry["item"]): string {
   return item.priority === "optional" ? "border-2 border-timeline-spine bg-card" : "bg-timeline-dot";
 }
 
+/** A meal option's link to its row on the Restaurants page, when the timeline is inside a trip. */
+type OptionHref = (itemId: string, placeId: string) => string;
+
 function TimelineEntry({
-  controls, dim = false, entry, onEditNote,
-}: { entry: DayTimelineEntry, dim?: boolean, controls?: ReactNode, onEditNote?: (noteId: string) => void }) {
+  controls, dim = false, entry, onEditNote, optionHref,
+}: { entry: DayTimelineEntry, dim?: boolean, controls?: ReactNode, onEditNote?: (noteId: string) => void, optionHref?: OptionHref }) {
   const t = useText("trips.trip.day");
   const tNote = useText("trips.edit.note");
   const { item, notes, places } = entry;
@@ -89,12 +95,33 @@ function TimelineEntry({
         <div className="mt-2">
           {item.type === "meal" && places.length > 1 && <p className="text-xs font-medium text-muted-foreground">{t("options", { count: places.length })}</p>}
           <ul className="mt-1 flex flex-wrap gap-1.5">
-            {places.map((place) => (
-              <li key={place.id} className="rounded-lg border border-border bg-background/60 px-2.5 py-1 text-sm">
-                {place.name}
-                {place.locality && <span className="text-muted-foreground">{` · ${place.locality}`}</span>}
-              </li>
-            ))}
+            {places.map((place) => {
+              const label = (
+                <>
+                  {place.name}
+                  {place.locality && <span className="text-muted-foreground">{` · ${place.locality}`}</span>}
+                </>
+              );
+
+              return (
+                <li key={place.id}>
+                  {/* A meal's options open on the Restaurants page, with their notes, meals and links. */}
+                  {item.type === "meal" && optionHref
+                    ? (
+                      <Link
+                        className={`
+                          touch-target relative block rounded-lg border border-border bg-background/60 px-2.5 py-1 text-sm outline-none
+                          hover:border-brand/40 hover:bg-brand-subtle focus-visible:ring-2 focus-visible:ring-ring
+                        `}
+                        href={optionHref(item.id, place.id)}
+                      >
+                        {label}
+                      </Link>
+                    )
+                    : <span className="block rounded-lg border border-border bg-background/60 px-2.5 py-1 text-sm">{label}</span>}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -153,6 +180,9 @@ function CarEntry({ event }: { event: CarEvent }) {
   );
 }
 
+/** The id of a meal option's row on the Restaurants page (one row per meal slot and place). */
+export const mealOptionAnchor = (itemId: string, placeId: string) => `meal-${itemId}-${placeId}`;
+
 /** Entries that "Highlight must-sees" fades: flexible and optional ones. */
 const FADED_PRIORITIES = new Set(["flexible", "optional"]);
 
@@ -177,8 +207,11 @@ export function DayTimeline({
   onEditNote?: (noteId: string) => void
 }) {
   const itemIds = rows.flatMap((row) => (row.row === "item" ? [row.item.id] : []));
-
   const t = useText("trips.trip.day");
+  const trip = useOptionalTripContext();
+  const optionHref: OptionHref | undefined = trip
+    ? (itemId, placeId) => `${routes.tripPage(trip.tripId, trip.layout, "restaurants")}#${mealOptionAnchor(itemId, placeId)}`
+    : undefined;
 
   if (rows.length === 0) {
     return <p className="text-muted-foreground">{t("emptyTimeline")}</p>;
@@ -193,6 +226,7 @@ export function DayTimeline({
             controls={controlsFor?.(row.item.id, itemIds.indexOf(row.item.id), itemIds.length)}
             dim={highlightMustSees && Boolean(row.item.priority && FADED_PRIORITIES.has(row.item.priority))}
             entry={row}
+            optionHref={optionHref}
             onEditNote={onEditNote}
           />
         )

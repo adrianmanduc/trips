@@ -2,7 +2,7 @@ import { parseMapsUrl } from "../maps-url";
 
 import { normalize } from "./diff-fields";
 import {
-  cleanLinks, deleteChange, hasInvalidLink, isHttpUrl, isHttpsUrl, recordChange
+  cleanLinks, deleteChange, hasInvalidLink, isHttpUrl, isHttpsUrl, recordChange, updateChange
 } from "./record-changes";
 
 import type { LinkValue } from "./record-changes";
@@ -321,9 +321,7 @@ export function driveChanges({
       return [{ ...changes[0], fields: { ...changes[0].fields, sortOrder: index } } as TripChange];
     }
 
-    return [{
-      entity: "drivingStop", fields: { sortOrder: index }, id: stop.id, op: "update",
-    } as TripChange];
+    return [updateChange("drivingStop", stop.id, { sortOrder: index })];
   });
 
   return [

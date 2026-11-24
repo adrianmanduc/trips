@@ -98,7 +98,7 @@ const buttonColorVariants = {
       "bg-secondary text-secondary-foreground hover:bg-secondary-foreground/20",
     flat:
       "bg-secondary text-secondary-foreground hover:bg-secondary-foreground/20",
-    ghost: "text-secondary-foreground hover:bg-secondary-foreground/20",
+    ghost: "text-secondary-foreground hover:bg-secondary",
     // Hover fills with the border's own soft surface, so the button stays light on a card.
     outline:
       "border-secondary text-secondary-foreground hover:bg-secondary",

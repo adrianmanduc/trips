@@ -1,20 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  cleanup, fireEvent, render, screen, waitFor, within
+  cleanup, fireEvent, screen, waitFor, within
 } from "@testing-library/react";
-import { AxiosError, AxiosHeaders } from "axios";
-import { NextIntlClientProvider } from "next-intl";
 import {
   afterEach, describe, expect, it, vi
 } from "vitest";
 
-import commonMessages from "../../../../../../messages/en/common.json";
-import countriesMessages from "../../../../../../messages/en/countries.json";
-import tripsMessages from "../../../../../../messages/en/trips.json";
-import { tripQueries } from "../../../api/queries";
-import { projectShareable } from "../../../domain/project-trip";
-import { RICH_TRIP_IDS as ids, richTripDocument } from "../../../fixtures/rich-trip";
-import { tripDocumentSchema } from "../../../schema/trip-document";
+import { RICH_TRIP_IDS as ids } from "../../../fixtures/rich-trip";
+import {
+  httpError, memberModel, renderWithTrip, shareableModel, stubBrowserApis, richTrip as trip
+} from "../../../fixtures/trip-test-utils";
 import { PlanModeStrip } from "../../shell/plan-mode-strip";
 import { TripShell } from "../../shell/trip-shell";
 
@@ -34,42 +28,26 @@ vi.mock("../../../api/service", () => ({
   applyTripChanges: mocks.applyTripChanges, getTrip: mocks.getTrip, listTrips: vi.fn(), setTodoStatus: mocks.setTodoStatus,
 }));
 
-const trip = tripDocumentSchema.parse(richTripDocument);
 const tripId = trip.id;
-const memberModel: TripReadModel = {
-  audience: "member", revision: 1, today: { state: "undated" }, trip, versions: {},
-};
-const shareableModel: TripReadModel = {
-  audience: "viewer", content: "shareable", today: { state: "undated" }, trip: projectShareable(trip),
-};
 
 function renderDay(sectionId: string, { layout = "travel", model = memberModel }: { layout?: "plan" | "travel", model?: TripReadModel } = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(tripQueries.detail(tripId).queryKey, model);
   // Refetches after a tick stay pending, so the test sees the cache the tick wrote.
   mocks.getTrip.mockImplementation(() => new Promise(() => undefined));
   mocks.pathname = `/trips/${tripId}/${layout}/days/${sectionId}`;
 
-  render(
-    <QueryClientProvider client={queryClient}>
-      <NextIntlClientProvider
-        locale="en"
-        messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }}
-        timeZone="UTC"
-      >
-        {/* As the trip layout renders them: the Plan strip above the header, then the shell. */}
-        {layout === "plan" && <PlanModeStrip tripId={tripId} />}
-        <TripShell layout={layout} tripId={tripId}><DayView sectionId={sectionId} /></TripShell>
-      </NextIntlClientProvider>
-    </QueryClientProvider>,
+  renderWithTrip(
+    <>
+      {/* As the trip layout renders them: the Plan strip above the header, then the shell. */}
+      {layout === "plan" && <PlanModeStrip tripId={tripId} />}
+      <TripShell layout={layout} tripId={tripId}><DayView sectionId={sectionId} /></TripShell>
+    </>,
+    { model },
   );
 
   return within(screen.queryByRole("article") ?? document.body);
 }
 
-// Browser APIs jsdom lacks, used when a quick link scrolls to a section.
-window.matchMedia = vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
-Element.prototype.scrollIntoView = vi.fn();
+stubBrowserApis();
 
 afterEach(() => {
   cleanup();
@@ -113,6 +91,19 @@ describe("DayView", () => {
     expect(sectionTitles(day)).not.toContain("Getting around");
     expect(day.queryByRole("link", { name: "Driving plan" })).toBeNull();
     expect(day.queryByText(/Pick up/)).toBeNull();
+  });
+
+  it("links a meal's options to their rows on the Restaurants page", () => {
+    const day = renderDay(ids.day1);
+
+    expect(day.getByRole("link", { name: /Harbour Kitchen/ }).getAttribute("href"))
+      .toBe(`/trips/${tripId}/travel/restaurants#meal-${ids.lunchSlot}-${ids.cafeB}`);
+  });
+
+  it("offers the day's drive in Google Maps and in the driving guide", () => {
+    const day = renderDay(ids.day1);
+
+    expect(day.getByRole("link", { name: "Driving guide" }).getAttribute("href")).toMatch(new RegExp(`/trips/${tripId}/travel/driving#drive-`));
   });
 
   it("links to the days either side", () => {
@@ -247,9 +238,7 @@ describe("DayView editing", () => {
   });
 
   it("keeps the input and explains the conflict beside Save when the day changed elsewhere", async () => {
-    mocks.applyTripChanges.mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
-      config: { headers: new AxiosHeaders() }, data: { details: { code: "stale_version" } }, headers: {}, status: 409, statusText: "Conflict",
-    }));
+    mocks.applyTripChanges.mockRejectedValueOnce(httpError(409, { code: "stale_version" }));
     const day = renderDay(ids.day1, { layout: "plan", model: editable });
     settleRefetch();
 
@@ -265,9 +254,7 @@ describe("DayView editing", () => {
 
   it("after a conflict, saves only this person's edit on top of the other person's change", async () => {
     mocks.applyTripChanges
-      .mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
-        config: { headers: new AxiosHeaders() }, data: { details: { code: "stale_version" } }, headers: {}, status: 409, statusText: "Conflict",
-      }))
+      .mockRejectedValueOnce(httpError(409, { code: "stale_version" }))
       .mockResolvedValueOnce({ revision: 3 });
     // Meanwhile someone else rewrote the day's description (version 4).
     const changedElsewhere: TripReadModel = {

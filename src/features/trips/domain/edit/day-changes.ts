@@ -62,9 +62,9 @@ export function weatherPlaceChanges(sectionId: string, before: string[], after: 
   return orderedLinkChanges(before, after, {
     link: (placeId, sortOrder) => ({
       entity: "sectionWeatherPlace", op: "link", placeId, sectionId, sortOrder,
-    }) as TripChange,
+    }),
     unlink: (placeId) => ({
       entity: "sectionWeatherPlace", op: "unlink", placeId, sectionId,
-    }) as TripChange,
+    }),
   });
 }

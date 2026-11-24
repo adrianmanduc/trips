@@ -47,6 +47,24 @@ export function useOptionalTripContext(): TripContextValue | null {
   return use(TripContext);
 }
 
+export type MemberTripModel = Extract<TripReadModel, { audience: "member" }>;
+
+/**
+ * The open trip as a workspace member sees it (full document, revision and
+ * record versions), for edit sheets and dialogs. They render only when
+ * `useCanEdit()` is true, so any other viewer reaching one is a bug.
+ */
+export function useMemberTrip(): TripContextValue & { model: MemberTripModel } {
+  const context = useTripContext();
+  const { model } = context;
+
+  if (model.audience !== "member") {
+    throw new Error("useMemberTrip needs a workspace member's trip");
+  }
+
+  return { ...context, model };
+}
+
 /** The open trip, for pages inside `TripShell` (which renders them only once the trip has loaded). */
 export function useTripContext(): TripContextValue {
   const value = use(TripContext);

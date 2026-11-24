@@ -1,6 +1,7 @@
 import { diffFields, normalize } from "./diff-fields";
 
-import type { TripChange } from "../../schema/trip-changes";
+import type { TRIP_CHANGE_ENTITIES, TripChange, TripChangeEntity } from "../../schema/trip-changes";
+import type { z } from "zod";
 
 export type LinkValue = { label: string, url: string };
 
@@ -109,5 +110,28 @@ export function recordChange({
 export function deleteChange(entity: TripChange["entity"], id: string, version: number | undefined): TripChange {
   return {
     entity, id, op: "delete", ...(version === undefined ? {} : { expectedVersion: version }),
+  } as TripChange;
+}
+
+type EntitySpecFields<E extends TripChangeEntity> = (typeof TRIP_CHANGE_ENTITIES)[E]["fields"];
+
+/**
+ * One entity's fields as a change set takes them, typed from the change
+ * schema's own field list. `TripChange` itself types entity fields loosely
+ * (the schema builds each entity's changes at runtime), so builders whose
+ * fields are known in code go through `createChange` / `updateChange` and get
+ * field names and values checked.
+ */
+export type EntityFields<E extends TripChangeEntity> = { [K in keyof EntitySpecFields<E>]?: z.input<EntitySpecFields<E>[K]> };
+
+/** Creates one record with fields checked against its entity. */
+export function createChange<E extends TripChangeEntity>(entity: E, id: string, fields: EntityFields<E>): TripChange {
+  return { entity, fields, id, op: "create" } as TripChange;
+}
+
+/** Updates one record with fields checked against its entity, against its version when known. */
+export function updateChange<E extends TripChangeEntity>(entity: E, id: string, fields: EntityFields<E>, version?: number): TripChange {
+  return {
+    entity, fields, id, op: "update", ...(version === undefined ? {} : { expectedVersion: version }),
   } as TripChange;
 }

@@ -20,7 +20,7 @@ import { validateTripDates } from "../../domain/new-trip";
 import { FormField } from "../list/form-field";
 import { useBusyDialog } from "../list/use-dialog-guard";
 import { useTripDates } from "../list/use-trip-dates";
-import { useTripContext } from "../shell/trip-context";
+import { useMemberTrip } from "../shell/trip-context";
 
 import type { SaveIssue } from "../../domain/edit/save-error";
 import type { DateRangePreview } from "../../types";
@@ -52,7 +52,7 @@ function ChangeDatesForm({ onClose }: { onClose: () => void }) {
   const tIssues = useText("trips.import.issues");
   const dates = useCalendarDates();
   const formatDates = useTripDates();
-  const { model, tripId } = useTripContext();
+  const { model, tripId } = useMemberTrip();
   const preview = usePreviewDateRange();
   const confirm = useConfirmDateRange();
   const formId = useId();
@@ -68,7 +68,7 @@ function ChangeDatesForm({ onClose }: { onClose: () => void }) {
 
   const errors = validateTripDates(range);
   const unchanged = range.startDate === initial.startDate && range.endDate === initial.endDate;
-  const titleOf = (sectionId: string) => (trip.sections as { id: string, title: string }[]).find((section) => section.id === sectionId)?.title ?? "";
+  const titleOf = (sectionId: string) => trip.sections.find((section) => section.id === sectionId)?.title ?? "";
   const describe = (value: Range) => formatDates({
     endDate: value.endDate || null, startDate: value.startDate || null, windowMonth: null, windowYear: null,
   });

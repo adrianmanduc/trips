@@ -12,6 +12,12 @@
   those states.
 - Test files that import server-only modules start with
   `vi.mock("server-only", () => ({}))`.
+- Trips component tests share their set-up from
+  `src/features/trips/fixtures/trip-test-utils.tsx`: the rich trip as a member
+  and through a shareable link, `renderWithTrip` (messages and a query client,
+  with the trip cached), `httpError` for API errors and `stubBrowserApis`.
+  `vi.mock` calls stay in each test file. After a save, resolve the trip
+  refetch (`getTrip`) once the view has rendered, or the save never settles.
 
 ## Database and integration tests
 

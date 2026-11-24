@@ -1,10 +1,11 @@
 "use client";
 
 import { CoffeeIcon, MapPinIcon, UtensilsIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
+import { cn } from "@/utils/styles";
 
 import { describeDayDetail } from "../../../domain/day-detail";
 import { mapsLinkFor } from "../../../domain/maps-url";
@@ -12,6 +13,7 @@ import { PlaceSheet } from "../../edit/place-sheet";
 import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { ExternalLink } from "../day/day-parts";
+import { mealOptionAnchor } from "../day/day-timeline";
 import { DayBadge } from "../day-badge";
 import { PrivateDetails } from "../private-details";
 import { useDayLabel } from "../use-day-label";
@@ -27,18 +29,35 @@ type Place = TripView["places"][number];
 const EATING_KINDS = new Set<Place["kind"]>(["restaurant", "cafe"]);
 
 /** One venue: name and kind, where it is and which meals it suits, the planner's note, and its links. */
-function PlaceRow({ onEdit, place }: { place: Place, onEdit?: () => void }) {
+const subscribeToHash = (onChange: () => void) => {
+  window.addEventListener("hashchange", onChange);
+
+  return () => window.removeEventListener("hashchange", onChange);
+};
+
+/**
+ * The URL's `#fragment`. Client-side navigation doesn't update CSS `:target`,
+ * so a linked row is highlighted from this instead.
+ */
+function useUrlHash(): string {
+  return useSyncExternalStore(subscribeToHash, () => decodeURIComponent(window.location.hash.slice(1)), () => "");
+}
+
+function PlaceRow({
+  anchor, highlighted = false, onEdit, place,
+}: { place: Place, onEdit?: () => void, anchor?: string, highlighted?: boolean }) {
   const t = useText("trips.trip.guides.restaurants");
   const tEdit = useText("trips.edit.guides");
   const Icon = place.kind === "cafe" ? CoffeeIcon : EATING_KINDS.has(place.kind) ? UtensilsIcon : MapPinIcon;
   const meta = [place.locality, place.mealTypes.join(", ")].filter(Boolean).join(" · ");
 
   return (
-    <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
-      <Icon aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" />
+    // A day's timeline links here; the linked row's name is highlighted.
+    <li className="flex scroll-mt-24 gap-3 py-3 first:pt-0 last:pb-0" id={anchor}>
+      <Icon aria-hidden="true" className={cn("mt-0.5 size-4.5 shrink-0", highlighted ? "text-brand-text" : "text-muted-foreground")} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 font-medium wrap-anywhere">{place.name}</p>
+          <p className={cn("min-w-0 flex-1 font-medium wrap-anywhere", highlighted && "text-brand-text")}>{place.name}</p>
           {onEdit && <GuideEditButton className="-my-2 -me-2" label={tEdit("editPlace", { name: place.name })} onClick={onEdit} />}
         </div>
         {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
@@ -81,6 +100,7 @@ export function RestaurantsView() {
   const { days, layout, model, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
   const used = new Set<string>();
+  const hash = useUrlHash();
 
   const slots = days.flatMap((day) => {
     const detail = describeDayDetail(model.trip, day.sectionId);
@@ -124,7 +144,15 @@ export function RestaurantsView() {
             </>
           )}
         >
-          {entry.places.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
+          {entry.places.map((place) => (
+            <PlaceRow
+              key={place.id}
+              anchor={mealOptionAnchor(entry.item.id, place.id)}
+              highlighted={hash === mealOptionAnchor(entry.item.id, place.id)}
+              place={place}
+              onEdit={editPlace(place.id)}
+            />
+          ))}
         </Group>
       ))}
       {others.length > 0 && (

@@ -84,6 +84,3 @@ export async function confirmDateRange(tripId: string, input: DateRangeConfirmRe
 export async function deleteTrip(tripId: string, expectedRevision: number): Promise<void> {
   await browserHttpClient.delete(tripPath(tripId), { data: { expectedRevision } });
 }
-
-/** The canonical Trip JSON download (a plain link; the browser saves the file). */
-export const tripExportUrl = (tripId: string) => `/trips/${encodeURIComponent(tripId)}/export`;

@@ -213,7 +213,7 @@
         "weather": "Weather"
       },
       "driveRoute": "{from} to {to}",
-      "openDrivingGuide": "Open in the driving guide",
+      "openDrivingGuide": "Driving guide",
       "openInMaps": "Open in Maps",
       "directions": "Directions",
       "parking": "Parking",

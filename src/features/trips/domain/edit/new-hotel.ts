@@ -1,5 +1,7 @@
 import { addDays } from "@/utils/calendar-dates";
 
+import { createChange, updateChange } from "./record-changes";
+
 import type { TripChange } from "../../schema/trip-changes";
 
 /** A hotel created from a day's sheet: the basics only; the Hotels page holds the full details. */
@@ -47,23 +49,16 @@ export function newHotelChanges(
   hotel: NewHotel,
   { existingCount, otherNights }: { existingCount: number, otherNights: { id: string, version?: number }[] },
 ): TripChange[] {
-  const create = {
-    entity: "accommodation",
-    fields: {
-      name: hotel.name.trim(),
-      sortOrder: existingCount,
-      ...(hotel.area.trim() ? { area: hotel.area.trim() } : {}),
-      ...(hotel.checkIn ? { checkIn: hotel.checkIn } : {}),
-      ...(hotel.checkOut ? { checkOut: hotel.checkOut } : {}),
-    },
-    id: hotel.id,
-    op: "create",
-  } as TripChange;
+  const create = createChange("accommodation", hotel.id, {
+    name: hotel.name.trim(),
+    sortOrder: existingCount,
+    ...(hotel.area.trim() ? { area: hotel.area.trim() } : {}),
+    ...(hotel.checkIn ? { checkIn: hotel.checkIn } : {}),
+    ...(hotel.checkOut ? { checkOut: hotel.checkOut } : {}),
+  });
 
   const nights = hotel.coverStay
-    ? otherNights.map(({ id, version }) => ({
-      entity: "section", fields: { accommodationId: hotel.id }, id, op: "update", ...(version === undefined ? {} : { expectedVersion: version }),
-    } as TripChange))
+    ? otherNights.map(({ id, version }) => updateChange("section", id, { accommodationId: hotel.id }, version))
     : [];
 
   return [create, ...nights];

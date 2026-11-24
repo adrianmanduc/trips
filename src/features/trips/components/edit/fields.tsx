@@ -95,12 +95,13 @@ export function LinksField({
   const max = TRIP_DOCUMENT_LIMITS.links;
   const t = useText("trips.edit");
   const setRow = (index: number, patch: Partial<LinkValue>) => onChange(values.map((link, at) => (at === index ? { ...link, ...patch } : link)));
+  const rows = useRowKeys(values.length);
 
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
       {values.map((link, index) => (
-        <div key={index} className="flex items-start gap-1">
+        <div key={rows.keys[index]} className="flex items-start gap-1">
           <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <Input
               aria-label={t("linkLabel")}
@@ -122,8 +123,14 @@ export function LinksField({
             index={index}
             label={link.label || link.url || t("link")}
             length={values.length}
-            onMove={(from, to) => onChange(moveInList(values, from, to))}
-            onRemove={() => onChange(values.filter((_, at) => at !== index))}
+            onMove={(from, to) => {
+              rows.move(from, to);
+              onChange(moveInList(values, from, to));
+            }}
+            onRemove={() => {
+              rows.remove(index);
+              onChange(values.filter((_, at) => at !== index));
+            }}
           />
         </div>
       ))}
@@ -281,6 +288,32 @@ export function RowControls({
   );
 }
 
+let nextRowKey = 0;
+const newRowKey = () => `row-${(nextRowKey += 1)}`;
+
+/**
+ * Stable React keys for the rows of an editable list, so moving or removing
+ * a row keeps focus and field state with that row instead of its position.
+ * Call `move` / `remove` alongside the list change; rows added (here or by a
+ * restored draft) get new keys, and a shorter list drops keys from the end.
+ */
+export function useRowKeys(length: number) {
+  const [keys, setKeys] = useState(() => Array.from({ length }, newRowKey));
+  let current = keys;
+
+  // Adopt a length change made elsewhere during render (React's derived-state pattern).
+  if (keys.length !== length) {
+    current = length > keys.length ? [...keys, ...Array.from({ length: length - keys.length }, newRowKey)] : keys.slice(0, length);
+    setKeys(current);
+  }
+
+  return {
+    keys: current,
+    move: (from: number, to: number) => setKeys((list) => moveInList(list, from, to)),
+    remove: (index: number) => setKeys((list) => list.filter((_, at) => at !== index)),
+  };
+}
+
 /** Moves one entry of a list to another position. */
 export function moveInList<T>(list: T[], from: number, to: number): T[] {
   if (to < 0 || to >= list.length) {
@@ -304,6 +337,7 @@ export function TextListField({
 }: { label: string, values: string[], onChange: (values: string[]) => void, addLabel: string, max: number, placeholder?: string }) {
   const tPlace = useText("trips.edit.place");
   const [draft, setDraft] = useState("");
+  const rows = useRowKeys(values.length);
 
   const add = () => {
     if (draft.trim()) {
@@ -318,7 +352,7 @@ export function TextListField({
       {values.length > 0 && (
         <ul className="flex flex-col gap-2">
           {values.map((value, index) => (
-            <li key={index} className="flex items-start gap-1">
+            <li key={rows.keys[index]} className="flex items-start gap-1">
               <Textarea
                 aria-label={`${label} ${index + 1}`}
                 className="min-h-10 flex-1 text-base sm:text-sm"
@@ -330,8 +364,14 @@ export function TextListField({
                 index={index}
                 label={value}
                 length={values.length}
-                onMove={(from, to) => onChange(moveInList(values, from, to))}
-                onRemove={() => onChange(values.filter((_, at) => at !== index))}
+                onMove={(from, to) => {
+                  rows.move(from, to);
+                  onChange(moveInList(values, from, to));
+                }}
+                onRemove={() => {
+                  rows.remove(index);
+                  onChange(values.filter((_, at) => at !== index));
+                }}
               />
             </li>
           ))}
