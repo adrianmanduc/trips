@@ -510,6 +510,36 @@ describe("trip service against the database", () => {
     expect((await exportOf(tripId)).sensitive.some((detail) => detail.id === reference.id)).toBe(false);
   });
 
+  it("imports a file into an existing trip, replacing its content but keeping the trip", async () => {
+    const tripId = await importRichTrip();
+    const otherId = await importRichTrip();
+    const revisionOf = async (id: string) => {
+      const model = await service.getTrip(member, id);
+
+      return model.audience === "member" ? model.revision : 0;
+    };
+
+    // Another trip's export, retitled, goes into this one: everything is replaced, ids are fresh.
+    const file = { ...(await exportOf(otherId)), title: "Replaced from a file" };
+    const before = await exportOf(tripId);
+    const revision = await revisionOf(tripId);
+
+    await expect(service.importIntoTrip(member, tripId, JSON.stringify(file), revision + 1)).rejects.toMatchObject({ kind: "conflict" });
+
+    const result = await service.importIntoTrip(member, tripId, JSON.stringify(file), revision);
+    const after = await exportOf(tripId);
+
+    expect(result.revision).toBe(revision + 1);
+    expect(after.id).toBe(tripId);
+    expect(after.title).toBe("Replaced from a file");
+    expect(after.sections.map((section) => section.title)).toEqual(file.sections.map((section) => section.title));
+    expect(after.sections.some((section) => before.sections.some((old) => old.id === section.id))).toBe(false);
+    // The other trip is untouched, and the content matches the file apart from ids.
+    // Both trips started from the same fixture, so the other one still has its original title.
+    expect((await exportOf(otherId)).title).toBe(before.title);
+    expect(normalizeIds({ ...after, id: file.id, slug: file.slug })).toEqual(normalizeIds(file));
+  });
+
   it("refuses a change set the database would refuse, before writing", async () => {
     const tripId = await importRichTrip();
     const [first, second] = (await exportOf(tripId)).sections;

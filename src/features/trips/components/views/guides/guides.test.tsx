@@ -29,12 +29,17 @@ import type { TripReadModel } from "../../../types";
 import type { ReactNode } from "react";
 
 const mocks = vi.hoisted(() => ({
-  applyTripChanges: vi.fn(), getTrip: vi.fn(), pathname: "/trips/t/plan", setTodoStatus: vi.fn(),
+  applyTripChanges: vi.fn(), getTrip: vi.fn(), importIntoTrip: vi.fn(), pathname: "/trips/t/plan", previewImport: vi.fn(), setTodoStatus: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../../api/service", () => ({
-  applyTripChanges: mocks.applyTripChanges, getTrip: mocks.getTrip, listTrips: vi.fn(), setTodoStatus: mocks.setTodoStatus,
+  applyTripChanges: mocks.applyTripChanges,
+  getTrip: mocks.getTrip,
+  importIntoTrip: mocks.importIntoTrip,
+  listTrips: vi.fn(),
+  previewImport: mocks.previewImport,
+  setTodoStatus: mocks.setTodoStatus,
 }));
 
 const trip = tripDocumentSchema.parse(richTripDocument);
@@ -376,6 +381,56 @@ describe("Summary private details", () => {
     expect(card.getByText("SENTINEL-PASSPORT")).not.toBeNull();
     expect(card.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Planning notes" })).toBeNull();
+  });
+});
+
+describe("SettingsView export and import", () => {
+  it("imports a file into the trip only after a warning and an explicit confirmation", async () => {
+    mocks.previewImport.mockResolvedValueOnce({
+      ok: true,
+      summary: {
+        accommodations: 0,
+        carRentals: 0,
+        countries: [],
+        days: 1,
+        drivingPlans: 0,
+        items: 2,
+        notes: 0,
+        places: 1,
+        privateDetails: 0,
+        resources: 0,
+        title: "Lisbon weekend",
+        todos: 0,
+        travelWindow: undefined,
+        undatedSections: 0,
+      },
+      upgradedFrom: null,
+    });
+    mocks.importIntoTrip.mockResolvedValueOnce({ revision: 2 });
+    mocks.getTrip.mockResolvedValue(memberModel);
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+
+    fireEvent.click(guide.getByRole("button", { name: "Import trip file" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["{\"schemaVersion\":4}"], "lisbon.trip.json", { type: "application/json" })] } });
+
+    expect(await dialog.findByText("Lisbon weekend")).not.toBeNull();
+    expect(dialog.getByText(/will be lost and can't be recovered/)).not.toBeNull();
+    const replace = dialog.getByRole("button", { name: "Replace trip" });
+
+    // Nothing is replaced until the person says they understand.
+    expect(replace.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be lost/ }));
+    fireEvent.click(replace);
+
+    await waitFor(() => expect(mocks.importIntoTrip).toHaveBeenCalledWith(tripId, { document: "{\"schemaVersion\":4}", expectedRevision: 1 }));
+  });
+
+  it("offers Export and Import to planners only", () => {
+    expect(renderGuide(<SettingsView />, { page: "settings" }).getByRole("button", { name: "Export trip file" })).not.toBeNull();
+    cleanup();
+    expect(renderGuide(<SettingsView />, { model: shareableModel, page: "settings" }).queryByRole("button", { name: "Import trip file" })).toBeNull();
   });
 });
 

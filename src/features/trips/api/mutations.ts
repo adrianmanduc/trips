@@ -8,6 +8,7 @@ import {
   createTrip,
   deleteTrip,
   duplicateTrip,
+  importIntoTrip,
   previewDateRange,
   previewImport,
   setTodoStatus,
@@ -19,6 +20,7 @@ import type {
   DateRangePreviewRequest,
   DuplicateTripRequest,
   ImportConfirmRequest,
+  ImportIntoTripRequest,
 } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus } from "../schema/trip-document";
@@ -60,6 +62,11 @@ export const tripMutations = {
       mutationFn: ({ input, tripId }: { tripId: string, input: DateRangePreviewRequest }) => previewDateRange(tripId, input),
       mutationKey: ["trips", "date-range", "preview"],
     }),
+  importIntoTrip: () =>
+    mutationOptions({
+      mutationFn: ({ input, tripId }: { tripId: string, input: ImportIntoTripRequest }) => importIntoTrip(tripId, input),
+      mutationKey: ["trips", "import", "into-trip"],
+    }),
   previewImport: () =>
     mutationOptions({
       mutationFn: (document: string) => previewImport(document),
@@ -97,6 +104,13 @@ export function useConfirmImport() {
   const invalidate = useInvalidateTrips();
 
   return useMutation({ ...tripMutations.confirmImport(), onSuccess: () => invalidate() });
+}
+
+/** Replaces a trip's content from a file; the trip and the list refetch either way (a conflict shows the latest). */
+export function useImportIntoTrip() {
+  const invalidate = useInvalidateTrips();
+
+  return useMutation({ ...tripMutations.importIntoTrip(), onSettled: (_data, _error, { tripId }) => invalidate(tripId) });
 }
 
 export function useDuplicateTrip() {

@@ -31,6 +31,9 @@ export const importPreviewRequestSchema = z.strictObject({
 
 export const importConfirmRequestSchema = importPreviewRequestSchema.extend({ operationKey });
 
+/** Replaces an existing trip's content with the file's, at the revision the person confirmed. */
+export const importIntoTripRequestSchema = importPreviewRequestSchema.extend({ expectedRevision: revision });
+
 export const duplicateTripRequestSchema = z.strictObject({
   operationKey,
   title: nonBlank(TEXT_LIMITS.title),
@@ -51,6 +54,7 @@ export const deleteTripRequestSchema = z.strictObject({
 
 export type CreateTripRequest = z.infer<typeof createTripRequestSchema>;
 export type ImportConfirmRequest = z.infer<typeof importConfirmRequestSchema>;
+export type ImportIntoTripRequest = z.infer<typeof importIntoTripRequestSchema>;
 export type DuplicateTripRequest = z.infer<typeof duplicateTripRequestSchema>;
 export type DateRangePreviewRequest = z.infer<typeof dateRangePreviewRequestSchema>;
 export type DateRangeConfirmRequest = z.infer<typeof dateRangeConfirmRequestSchema>;

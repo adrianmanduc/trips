@@ -6,6 +6,7 @@ import type {
   DateRangePreviewRequest,
   DuplicateTripRequest,
   ImportConfirmRequest,
+  ImportIntoTripRequest,
 } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus } from "../schema/trip-document";
@@ -43,6 +44,12 @@ export async function previewImport(document: string): Promise<ImportPreview> {
 
 export async function confirmImport(input: ImportConfirmRequest): Promise<{ tripId: string }> {
   const { data } = await browserHttpClient.post<Envelope<{ tripId: string }>>("/api/trips/import/confirm", input);
+  return data.data;
+}
+
+/** Replaces everything in the trip with the file's content; 409 if the trip changed since `expectedRevision`. */
+export async function importIntoTrip(tripId: string, input: ImportIntoTripRequest): Promise<{ revision: number }> {
+  const { data } = await browserHttpClient.post<Envelope<{ revision: number }>>(`${tripPath(tripId)}/import`, input);
   return data.data;
 }
 

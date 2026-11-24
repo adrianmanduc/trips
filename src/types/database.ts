@@ -671,6 +671,8 @@ export type Database = {
       { Args: { p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_mutable_columns:
       { Args: { p_table: string }, Returns: (string)[] },
+      trip_replace_from_snapshot:
+      { Args: { p_actor: string, p_expected_revision: number, p_snapshot: Json, p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_set_todo_status:
       { Args: { p_actor: string, p_status: Database["public"]["Enums"]["todo_status"], p_todo_id: string, p_trip_id: string, p_workspace_id: string }, Returns: Json },
       trip_snapshot:

@@ -118,7 +118,16 @@
       "newer_version": "This trip file was made by a newer version of TRIPS. Reload the app to update it, then try again."
     },
     "upgraded": "This file is from an earlier version of TRIPS. It will be updated to the current format as it's imported; the file itself doesn't change.",
-    "retry": "Check again"
+    "retry": "Check again",
+    "into": {
+      "title": "Import into this trip",
+      "description": "Choose a trip file (.json). Its content replaces everything in “{title}”.",
+      "warning": "Everything in “{title}” will be replaced: its details, days, timeline, hotels, drives, places, notes, to-dos and private details. What's there now will be lost and can't be recovered.",
+      "exportFirst": "Want a copy first? Close this and use Export trip file.",
+      "understood": "I understand that this trip's current content will be lost",
+      "submit": "Replace trip",
+      "done": "Trip replaced from the file"
+    }
   },
   "duplicate": {
     "title": "Duplicate trip",
@@ -158,7 +167,7 @@
       "allTrips": "All trips",
       "more": "More",
       "settings": "Settings",
-      "download": "Download trip file",
+      "download": "Export trip file",
       "switchTo": {
         "plan": "Switch to Plan",
         "travel": "Switch to Travel"
@@ -412,7 +421,7 @@
     },
     "trip": {
       "settingsTitle": "Trip settings",
-      "settingsDescription": "The trip's details and dates.",
+      "settingsDescription": "The trip's details and dates, and its file to export or import.",
       "readOnly": "Only people who plan this trip can change its settings.",
       "title": "Trip details",
       "editDetails": "Edit details",
@@ -429,7 +438,13 @@
       "no": "No",
       "dates": "Dates",
       "datesLater": "Changing the trip's dates comes in the next update; it shows what happens to each day before anything changes.",
-      "noCountries": "None yet"
+      "noCountries": "None yet",
+      "transfer": {
+        "title": "Export and import",
+        "description": "Export saves the whole trip as a file, private details included. Import replaces everything in this trip with a file's content.",
+        "export": "Export trip file",
+        "import": "Import trip file"
+      }
     },
     "day": {
       "overviewTitle": "Edit day",

@@ -685,7 +685,15 @@ editing decisions (who edits, drafts and conflicts, ordering, delete semantics, 
 planning notes, places, navigation) and what v1 leaves uneditable are recorded in
 [DECISIONS.md](product/DECISIONS.md). The bullets below are the original WP8 brief; where they
 differ (the `Form` kit, reorder and move for every list, a visibility switch on resources) the
-slice notes and DECISIONS win.
+slice notes and DECISIONS win. **Export and import (done, after WP8):** the desktop sidebar's
+Download link moved to an "Export and import" card on Settings, which can also import a Trip
+JSON file into the trip, replacing everything in it after a warning and an explicit
+confirmation (DECISIONS: "Export and import"). The database gains `trip_replace_from_snapshot`
+(migration `20261124100000_add_trip_replace.sql`, pgTAP `04_replace.test.sql`): it locks the
+trip at the confirmed revision, empties every child table, takes the trip's fields from the
+file, inserts its records (remapped to fresh ids in the service) and validates, in one
+transaction. Route `POST /api/trips/<id>/import`; use-case `importIntoTrip` needs `trip.edit`
+and `trip.delete`.
 - The Plan layout gains edit affordances, rendered only when the viewer holds `trip.edit` (admins);
   link viewers in the Plan layout never see them, and every write is re-authorized on the server: forms via the existing `Form`
   (`src/components/ui/form/form.tsx:93`) for trip settings, sections, items (incl. linking

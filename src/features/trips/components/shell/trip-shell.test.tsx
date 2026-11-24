@@ -75,14 +75,10 @@ describe("TripShell", () => {
     expect(screen.getByText("Page body")).not.toBeNull();
   });
 
-  it("offers the trip download in the sidebar, in both layouts", () => {
-    for (const layout of ["plan", "travel"] as const) {
-      renderWith(<TripShell layout={layout} tripId={tripId}><p>Page body</p></TripShell>);
-      const nav = screen.getByRole("navigation", { name: "Trip" });
+  it("leaves the trip file to Settings, not the sidebar", () => {
+    renderWith(<TripShell layout="plan" tripId={tripId}><p>Page body</p></TripShell>);
 
-      expect(within(nav).getByRole("link", { name: "Download trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
-      cleanup();
-    }
+    expect(within(screen.getByRole("navigation", { name: "Trip" })).queryByRole("link", { name: /trip file/ })).toBeNull();
   });
 
   it("lists the Driving guide only for a trip with a rental car", () => {
@@ -203,7 +199,7 @@ describe("TripBottomBar", () => {
     expect(within(dialog).getByRole("link", { name: "Resources" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/resources`);
     expect(within(dialog).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/settings`);
     expect(within(dialog).getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
-    expect(within(dialog).getByRole("link", { name: "Download trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
+    expect(within(dialog).getByRole("link", { name: "Export trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
   });
 
   it("lists only the guides the bar does not already reach", async () => {

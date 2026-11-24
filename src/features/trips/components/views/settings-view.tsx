@@ -1,13 +1,17 @@
 "use client";
 
-import { PencilIcon, SettingsIcon } from "lucide-react";
+import {
+  DownloadIcon, FileUpIcon, PencilIcon, SettingsIcon
+} from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
+import { routes } from "@/utils/routes";
 
 import { TripDetailsSheet } from "../edit/trip-details-sheet";
+import { ImportTripDialog } from "../list/import-trip-dialog";
 import { useTripDates } from "../list/use-trip-dates";
 import { useCanEdit, useTripContext } from "../shell/trip-context";
 
@@ -32,13 +36,15 @@ function SettingsCard({
 
 /**
  * Trip settings, in Plan for viewers who may edit: the trip's details (name,
- * summary, countries, time zone, rental car), and its dates, which change
- * through their own flow (next work package).
+ * summary, countries, time zone, rental car); its dates, which change
+ * through their own flow (next work package); and Export and import: the
+ * trip as a file, or replacing everything in it with a file.
  */
 export function SettingsView() {
   const t = useText("trips.edit.trip");
   const canEdit = useCanEdit();
-  const { model } = useTripContext();
+  const { model, tripId } = useTripContext();
+  const [importing, setImporting] = useState(false);
   const { trip } = model;
   const countryName = useCountryNames();
   const formatDates = useTripDates();
@@ -86,6 +92,27 @@ export function SettingsView() {
         </p>
         <p className="text-sm text-muted-foreground">{t("datesLater")}</p>
       </SettingsCard>
+      <SettingsCard title={t("transfer.title")}>
+        <p className="max-w-prose text-sm text-muted-foreground">{t("transfer.description")}</p>
+        <div className="flex flex-wrap gap-2">
+          {/* The export route answers with the file as a download, so the page stays. */}
+          <Button color="secondary" size="sm" variant="outline" onClick={() => globalThis.location.assign(routes.tripExport(tripId))}>
+            <DownloadIcon aria-hidden="true" />
+            {t("transfer.export")}
+          </Button>
+          <Button color="secondary" size="sm" variant="outline" onClick={() => setImporting(true)}>
+            <FileUpIcon aria-hidden="true" />
+            {t("transfer.import")}
+          </Button>
+        </div>
+      </SettingsCard>
+      {model.audience === "member" && (
+        <ImportTripDialog
+          into={{ revision: model.revision, title: trip.title, tripId }}
+          open={importing}
+          onOpenChange={setImporting}
+        />
+      )}
       {/* Mounted only while open, so the form starts from the latest trip each time. */}
       {editing && <TripDetailsSheet onClose={() => setEditing(false)} />}
     </GuidePage>

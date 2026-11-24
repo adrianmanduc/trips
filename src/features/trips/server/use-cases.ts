@@ -312,6 +312,31 @@ export function createTripService({
       return createFromDocument(viewer, result.document, operationKey, "import");
     },
 
+    /**
+     * Replaces everything in an existing trip with a Trip JSON file's content
+     * (title, dates, days, guides, notes, to-dos, private details); the trip
+     * keeps its id and workspace. As destructive as a delete, so it needs both
+     * rights, and it applies only at the revision the person confirmed. The
+     * file's records get fresh ids, so a file from another trip works too.
+     */
+    async importIntoTrip(viewer: Viewer, tripId: string, text: string, expectedRevision: number) {
+      authorize(viewer, "trip.edit", tripId);
+      authorize(viewer, "trip.delete", tripId);
+
+      const result = parseTripDocument(text);
+
+      if (!result.ok) {
+        throw TripError.invalid("invalid_document", undefined, result.issues);
+      }
+
+      const { document: fresh } = remapTripIds(result.document, newId);
+      const snapshot = documentToSnapshot({ ...fresh, id: tripId });
+      assertSnapshotConstraints(snapshot);
+      const revision = await repository.replaceFromSnapshot(tripId, expectedRevision, snapshot, actorOf(viewer));
+
+      return { revision };
+    },
+
     /** An independent copy: new ids, draft status, no share links, shared references kept shared. */
     async duplicateTrip(viewer: Viewer, tripId: string, input: { title: string, operationKey: string }) {
       // Copying needs to see the whole trip and to create one; it never changes the source.

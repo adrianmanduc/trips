@@ -206,6 +206,24 @@ export function createTripsRepository(client: SupabaseClient<Database>, workspac
       return required(tripId);
     },
 
+    /** Replaces everything the trip holds with the snapshot's records; returns the new revision. */
+    async replaceFromSnapshot(
+      tripId: string,
+      expectedRevision: number,
+      snapshot: TripSnapshot,
+      actorId: string | null,
+    ): Promise<number> {
+      const revision = unwrap(await client.rpc("trip_replace_from_snapshot", {
+        p_actor: sqlNull(actorId),
+        p_expected_revision: expectedRevision,
+        p_snapshot: snapshot as unknown as Json,
+        p_trip_id: tripId,
+        p_workspace_id: workspaceId,
+      }));
+
+      return required(revision);
+    },
+
     async applyChanges(
       tripId: string,
       expectedRevision: number | null,

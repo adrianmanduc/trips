@@ -116,7 +116,7 @@ export function TripSettingsLink({ layout, onNavigate, tripId }: NavProps) {
   );
 }
 
-/** Downloads the whole trip as Trip JSON: the desktop sidebar and the phone's More sheet. */
+/** Exports the whole trip as Trip JSON, from the phone's More sheet (Settings has the same on every screen). */
 export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNavigate?: () => void }) {
   const t = useText("trips.trip.nav");
 

@@ -5,16 +5,20 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { toastManager } from "@/components/ui/toast";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useRequestErrorToast } from "@/hooks/use-request-error-toast";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
-import { tripMutations, useConfirmImport, usePreviewImport } from "../../api/mutations";
+import {
+  tripMutations, useConfirmImport, useImportIntoTrip, usePreviewImport
+} from "../../api/mutations";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 
 import { useBusyDialog } from "./use-dialog-guard";
@@ -36,6 +40,9 @@ const COUNT_KEYS = [
 ] as const satisfies readonly (keyof TripDocumentSummary)[];
 
 type Picked = { name: string, text: string };
+
+/** Importing into an existing trip: it keeps the trip, and replaces everything in it. */
+export type ImportTarget = { tripId: string, title: string, revision: number };
 
 function IssueList({ issues }: { issues: TripDocumentIssue[] }) {
   const t = useText("trips.import");
@@ -94,12 +101,16 @@ function SummaryCard({ summary }: { summary: TripDocumentSummary }) {
   );
 }
 
-function ImportTripForm({ onClose }: { onClose: () => void }) {
+function ImportTripForm({ into, onClose }: { onClose: () => void, into?: ImportTarget }) {
   const t = useText("trips.import");
   const router = useRouter();
   const showError = useRequestErrorToast();
   const preview = usePreviewImport();
-  const confirm = useConfirmImport();
+  const confirmNew = useConfirmImport();
+  const confirmInto = useImportIntoTrip();
+  const confirm = into ? confirmInto : confirmNew;
+  // Replacing a trip loses what's in it: the person says they understand before it's offered.
+  const [understood, setUnderstood] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<ImportPreview | null>(null);
@@ -114,6 +125,7 @@ function ImportTripForm({ onClose }: { onClose: () => void }) {
     }
 
     setResult(null);
+    setUnderstood(false);
     setOperationKey(globalThis.crypto.randomUUID());
 
     // Checked here too so a huge file is never read into memory or uploaded.
@@ -141,7 +153,25 @@ function ImportTripForm({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    confirm.mutate({ document: picked.text, operationKey }, {
+    if (into) {
+      if (!understood) {
+        return;
+      }
+
+      confirmInto.mutate({ input: { document: picked.text, expectedRevision: into.revision }, tripId: into.tripId }, {
+        onError: (error) => showError(error),
+        onSuccess: () => {
+          toastManager.add({ title: t("into.done"), type: "success" });
+          onClose();
+          // Its days were replaced too, so the trip opens on its summary.
+          router.push(routes.tripPlan(into.tripId));
+        },
+      });
+
+      return;
+    }
+
+    confirmNew.mutate({ document: picked.text, operationKey }, {
       onError: (error) => showError(error),
       onSuccess: ({ tripId }) => {
         onClose();
@@ -153,8 +183,8 @@ function ImportTripForm({ onClose }: { onClose: () => void }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t("title")}</DialogTitle>
-        <DialogDescription>{t("description")}</DialogDescription>
+        <DialogTitle>{into ? t("into.title") : t("title")}</DialogTitle>
+        <DialogDescription>{into ? t("into.description", { title: into.title }) : t("description")}</DialogDescription>
       </DialogHeader>
       <DialogPanel className="flex flex-col gap-4">
         {/* Accepting .json lets phones offer their Files app. */}
@@ -187,6 +217,16 @@ function ImportTripForm({ onClose }: { onClose: () => void }) {
         {result?.ok && result.upgradedFrom !== null && (
           <p className="text-sm text-muted-foreground">{t("upgraded")}</p>
         )}
+        {into && result?.ok && (
+          <div className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4" role="alert">
+            <p className="flex items-start gap-2 text-sm font-medium text-destructive">
+              <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {t("into.warning", { title: into.title })}
+            </p>
+            <p className="text-sm text-muted-foreground">{t("into.exportFirst")}</p>
+            <Checkbox checked={understood} label={t("into.understood")} onCheckedChange={(checked) => setUnderstood(Boolean(checked))} />
+          </div>
+        )}
         {!picked && (
           <Button fullWidth size="lg" startContent={<FileJsonIcon aria-hidden="true" />} variant="outline" onClick={choose}>
             {t("chooseFile")}
@@ -207,8 +247,14 @@ function ImportTripForm({ onClose }: { onClose: () => void }) {
           <Button size="lg" onClick={() => check(picked.text)}>{t("retry")}</Button>
         )}
         {result?.ok && (
-          <Button loading={confirm.isPending} size="lg" onClick={onConfirm}>
-            {t("submit")}
+          <Button
+            color={into ? "destructive" : undefined}
+            disabled={Boolean(into) && !understood}
+            loading={confirm.isPending}
+            size="lg"
+            onClick={onConfirm}
+          >
+            {into ? t("into.submit") : t("submit")}
           </Button>
         )}
       </DialogFooter>
@@ -218,17 +264,23 @@ function ImportTripForm({ onClose }: { onClose: () => void }) {
 
 type ImportTripDialogProps = {
   open: boolean,
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean) => void,
+  /** Import into this existing trip, replacing everything in it; omit to import as a new trip. */
+  into?: ImportTarget
 };
 
-/** Imports a Trip JSON file as a new trip: choose, preview (or see the problems), confirm. */
-export function ImportTripDialog({ onOpenChange, open }: ImportTripDialogProps) {
-  const guard = useBusyDialog(tripMutations.confirmImport().mutationKey);
+/**
+ * Imports a Trip JSON file: choose, preview (or see the problems), confirm.
+ * As a new trip by default; with `into`, into an existing trip, after a
+ * warning that everything in it is replaced and the person confirms.
+ */
+export function ImportTripDialog({ into, onOpenChange, open }: ImportTripDialogProps) {
+  const guard = useBusyDialog((into ? tripMutations.importIntoTrip() : tripMutations.confirmImport()).mutationKey);
 
   return (
     <Dialog open={open} onOpenChange={guard.onOpenChange(onOpenChange)}>
       <DialogContent className="sm:max-w-md">
-        <ImportTripForm onClose={() => onOpenChange(false)} />
+        <ImportTripForm into={into} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
