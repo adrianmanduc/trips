@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDaysIcon, EllipsisIcon, LayoutListIcon, ListChecksIcon, NotebookTabsIcon, SunIcon
 } from "lucide-react";
@@ -10,6 +9,7 @@ import { Link } from "@/components/ui/link";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle
 } from "@/components/ui/sheet";
+import { useCachedQueryData } from "@/hooks/use-cached-query-data";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
@@ -25,6 +25,7 @@ import { useTripPage } from "./use-trip-page";
 
 import type { TripGuide } from "./trip-guides";
 import type { TripLayout } from "./use-trip-page";
+import type { TripReadModel } from "../../types";
 import type { LucideIcon } from "lucide-react";
 
 const TAB = `
@@ -64,8 +65,8 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
  */
 export function TripBottomBar({ layout, tripId }: { tripId: string, layout: TripLayout }) {
   const t = useText("trips.trip.nav");
-  // Observes the trip the shell loads; never fetches on its own.
-  const { data: model } = useQuery({ ...tripQueries.detail(tripId), enabled: false });
+  // Reads the trip the shell loads; never fetches, nor creates the query, on its own.
+  const model = useCachedQueryData<TripReadModel>(tripQueries.detail(tripId).queryKey);
   const days = useMemo(() => (model ? describeTripDays(model.trip, model.today) : []), [model]);
   const { href, isCurrent, page } = useTripPage(tripId, layout);
   const [sheet, setSheet] = useState<"days" | "guides" | "more" | null>(null);

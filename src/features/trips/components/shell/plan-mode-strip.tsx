@@ -1,15 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { MapIcon, PencilRulerIcon } from "lucide-react";
 
 import { Link } from "@/components/ui/link";
+import { useCachedQueryData } from "@/hooks/use-cached-query-data";
 import { useText } from "@/hooks/use-text";
 
 import { tripQueries } from "../../api/queries";
 
 import { useLayoutSwitch } from "./mode-switch";
 import { canEdit } from "./trip-context";
+
+import type { TripReadModel } from "../../types";
 
 /**
  * A full-width strip above the site header saying you're in Plan mode, where
@@ -21,7 +23,7 @@ import { canEdit } from "./trip-context";
 export function PlanModeStrip({ tripId }: { tripId: string }) {
   const t = useText("trips.trip.planMode");
   const switchHref = useLayoutSwitch(tripId, "plan");
-  const { data: model } = useQuery({ ...tripQueries.detail(tripId), enabled: false });
+  const model = useCachedQueryData<TripReadModel>(tripQueries.detail(tripId).queryKey);
 
   return (
     <div className="border-b border-brand/25 bg-brand-subtle" role="note">

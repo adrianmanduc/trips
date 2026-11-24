@@ -1,11 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { FileUpIcon, PlusIcon } from "lucide-react";
 import { createContext, use, useState } from "react";
 
 import { MobileActionBar } from "@/components/layout/mobile-action-bar";
 import { Button } from "@/components/ui/button";
+import { useCachedQueryData } from "@/hooks/use-cached-query-data";
 import { useText } from "@/hooks/use-text";
 
 import { tripQueries } from "../../api/queries";
@@ -91,8 +91,8 @@ export function TripListActions({ className }: { className?: string }) {
 
 /** The phone bar's actions: hidden while loading and when the list is empty (the empty state has its own). */
 export function TripListMobileActions() {
-  // Observes the cache only: the list view (or the server prefetch) loads it.
-  const { data } = useQuery({ ...tripQueries.list(), enabled: false });
+  // Reads the cache only: the list view (or the server prefetch) loads it.
+  const data = useCachedQueryData<TripListItem[]>(tripQueries.list().queryKey);
 
   return data && data.length > 0
     ? <MobileActionBar><TripListActions className="flex flex-1 gap-2 *:flex-1" /></MobileActionBar>
