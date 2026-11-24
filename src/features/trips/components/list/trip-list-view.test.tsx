@@ -119,7 +119,8 @@ describe("trip list", () => {
     expect(within(screen.getByRole("region", { name: "Coming up" })).getByText("Summer")).not.toBeNull();
     // Past trips start collapsed, with a count.
     expect(screen.getByText("(1)")).not.toBeNull();
-    expect(screen.getByText("Archived")).not.toBeNull();
+    // The status is stored but not shown until trip settings can change it.
+    expect(screen.queryByText("Archived")).toBeNull();
   });
 
   it("offers duplicate with an editable copy name, opening the copy in Plan mode", async () => {

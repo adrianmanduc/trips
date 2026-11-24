@@ -1,0 +1,150 @@
+"use client";
+
+import {
+  DownloadIcon, FolderOpenIcon, MapIcon, PencilRulerIcon, SettingsIcon
+} from "lucide-react";
+
+import { Link } from "@/components/ui/link";
+import { useText } from "@/hooks/use-text";
+import { routes } from "@/utils/routes";
+import { cn } from "@/utils/styles";
+
+import { DayBadge } from "../views/day-badge";
+import { useDayLabel } from "../views/use-day-label";
+
+import { useLayoutSwitch } from "./mode-switch";
+import { guidesFor } from "./trip-guides";
+import { useTripPage } from "./use-trip-page";
+
+import type { TripLayout } from "./use-trip-page";
+import type { TripDay, TripView } from "../../domain/trip-days";
+
+type NavProps = {
+  tripId: string,
+  layout: TripLayout,
+  /** Called after a link is chosen, e.g. to close the sheet it sits in. */
+  onNavigate?: () => void
+};
+
+const ITEM = `
+  relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-base transition-colors outline-none
+  hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:text-sm motion-reduce:transition-none
+`;
+
+const CURRENT = "bg-brand-subtle font-medium text-foreground [&>svg]:text-brand";
+
+/** The trip's guide pages. */
+export function TripGuidesNav({ layout, onNavigate, trip, tripId }: NavProps & { trip: TripView }) {
+  const t = useText("trips.trip.nav");
+  const { href, isCurrent } = useTripPage(tripId, layout);
+
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {guidesFor(trip).map(({ icon: Icon, key, page }) => (
+        <li key={key}>
+          <Link
+            aria-current={isCurrent(page) ? "page" : undefined}
+            className={cn(ITEM, isCurrent(page) ? CURRENT : "text-foreground/80")}
+            href={href(page)}
+            onClick={onNavigate}
+          >
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {t(key)}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Every day, with its colour, number, date and title; today is marked. */
+export function TripDaysNav({ days, layout, onNavigate, tripId }: NavProps & { days: TripDay[] }) {
+  const t = useText("trips.trip.day");
+  const labelOf = useDayLabel();
+  const { href, isCurrent } = useTripPage(tripId, layout);
+
+  return (
+    <ol className="flex flex-col gap-0.5">
+      {days.map((day) => {
+        const page = `days/${day.sectionId}`;
+        const label = labelOf(day);
+
+        return (
+          <li key={day.sectionId}>
+            <Link
+              aria-current={isCurrent(page) ? "page" : undefined}
+              className={cn(ITEM, "py-1.5", isCurrent(page) ? CURRENT : "text-foreground/80")}
+              href={href(page)}
+              onClick={onNavigate}
+            >
+              <DayBadge className="size-7 text-xs" isToday={day.isToday} number={day.dayNumber} />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{label.title}</span>
+                {(label.when || day.isToday) && (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {label.when}
+                    {day.isToday && <span className={label.when ? "ms-1.5 font-semibold text-brand-text" : "font-semibold text-brand-text"}>{t("today")}</span>}
+                  </span>
+                )}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * The phone bar's More sheet: Resources, Settings (Plan only; arrives with
+ * WP8), the other layout and the trip download.
+ */
+export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { trip: TripView }) {
+  const t = useText("trips.trip.nav");
+  const { href, isCurrent } = useTripPage(tripId, layout);
+  const switchHref = useLayoutSwitch(tripId, layout);
+  const other = layout === "plan" ? "travel" : "plan";
+  const OtherIcon = other === "travel" ? MapIcon : PencilRulerIcon;
+  const icon = "size-4 shrink-0 text-muted-foreground";
+
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {"resources" in trip && (
+        <li>
+          <Link
+            aria-current={isCurrent("resources") ? "page" : undefined}
+            className={cn(ITEM, isCurrent("resources") ? CURRENT : "text-foreground/80")}
+            href={href("resources")}
+            onClick={onNavigate}
+          >
+            <FolderOpenIcon aria-hidden="true" className={icon} />
+            {t("resources")}
+          </Link>
+        </li>
+      )}
+      {layout === "plan" && (
+        // Trip settings arrive with WP8; listed now so the sheet does not reshuffle later.
+        <li>
+          <span aria-disabled="true" className={cn(ITEM, "pointer-events-none text-muted-foreground")} role="link">
+            <SettingsIcon aria-hidden="true" className={icon} />
+            {t("settings")}
+            <span className="ms-auto text-xs">{t("soon")}</span>
+          </span>
+        </li>
+      )}
+      <li>
+        <Link className={cn(ITEM, "text-foreground/80")} href={switchHref(other)} onClick={onNavigate}>
+          <OtherIcon aria-hidden="true" className={icon} />
+          {t(`switchTo.${other}`)}
+        </Link>
+      </li>
+      <li>
+        {/* A plain link: the export route answers with a file download. */}
+        <a download className={cn(ITEM, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={onNavigate}>
+          <DownloadIcon aria-hidden="true" className={icon} />
+          {t("download")}
+        </a>
+      </li>
+    </ul>
+  );
+}

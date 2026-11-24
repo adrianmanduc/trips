@@ -32,8 +32,8 @@ export function MemberShell({
 }: MemberShellProps) {
   return (
     // Room for a bottom bar when one is shown, so it never covers the footer.
-    <div className="flex min-h-svh flex-col bg-background max-sm:has-data-mobile-action-bar:pb-20">
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">
+    <div className="flex min-h-svh flex-col bg-background max-sm:has-data-mobile-action-bar:pb-24">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-backdrop-filter:bg-background/80">
         <div className="container mx-auto flex h-16 items-center gap-3 px-4 sm:px-5">
           <Logo className="sm:hidden" href={routes.home} size="sm" variant="icon" />
           <Logo className="hidden sm:inline-flex" href={routes.home} size="sm" />

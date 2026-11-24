@@ -134,9 +134,9 @@ Wanderlog). v1 does not render a map, but it must not need reworking when maps a
   may carry `lat`/`lng`/`googlePlaceId` (the real trip's HTML guide already has many coordinate
   pins). Nothing in v1 requires coordinates.
 - **Day colours from day one.** A fixed palette of day colours (`--day-1` … `--day-10`, cycling,
-  light and dark, contrast-checked against white text) is assigned by day order. v1 uses it for day
-  badges, the day list and timeline accents; Milestone 3 uses the same colours for markers and route
-  lines, so the map matches the itinerary.
+  light and dark, contrast-checked against white text) is assigned by day order. Day badges in
+  lists stay neutral (a plain number disc, decided in WP7 polish); Milestone 3 uses the colours for
+  markers and route lines, and the map legend ties them to day numbers.
 - **Place-kind icons from day one.** One icon per place kind (lucide), used in v1 lists and cards and
   reused inside the custom markers.
 - **Layouts leave room for a map.** Desktop Plan and Travel layouts are a list column that can sit
@@ -519,7 +519,7 @@ not offered there (it stays in Trip JSON and comes back with trip settings in WP
 now renders a real link, `TimeZonePicker` and `CountryPicker` (searchable Base UI comboboxes) serve long pickers, and inputs use 16px text
 on phones.
 
-- `/` trip list (title, dates or window, status badge), blank-trip dialog, import dialog (file →
+- `/` trip list (title, dates or window; the trip status is stored but hidden in the UI until trip settings can change it), blank-trip dialog, import dialog (file →
   preview with title, dates, counts, errors/notices → confirm), duplicate dialog with editable
   "… copy" title; all open the new trip in Plan mode. Loading, empty, error/retry states. Copy in
   `messages/en/trips.json` (register in `src/i18n/messages.ts` and `next.config.ts`).
@@ -530,6 +530,15 @@ on phones.
   375px in both themes.
 
 ### WP7 — Trip views and both layouts (after WP5; parallel with WP6)
+Delivered in four slices, reviewed and committed one by one. **Slice 1 (done):** routes
+`/trips/<id>/plan` and `/travel` share `TripLayout` (membership, trip id check, prefetch per
+`appConfig.dataLoading.trip`, 404 for a trip the member cannot see) and the client `TripShell`
+(loading, missing and failed states once; sticky sidebar on desktop with guides then days; pages
+read `useTripContext`). Phones get `TripBottomBar` (Summary, Days and Guides sheets, To-dos; room
+for Map). `ModeSwitch` keeps the page. Day colours `--day-1` … `--day-10` (white text >= 4.9:1,
+same in both themes) and `describeTripDays` (number, colour, overnight, new stay, today) feed the
+Summary, the day list and later the map. Guide routes other than Summary arrive in slices 2–4.
+
 - **Plan and Travel are layouts, not permissions.** The same view components render both; the
   layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode
   switch in the header keeps the current page. This WP builds both layouts read-only plus to-do
@@ -551,11 +560,13 @@ on phones.
 - **Travel shell, designed for the phone first:**
   - Opening Travel mode while the trip is in progress lands on **today's day** (`getToday`,
     trip time zone); otherwise on the Summary. Today is highlighted in the day list and Summary.
-  - A bottom bar within thumb reach: **Today** (hidden outside the trip, with a short reason in the
-    day list), **Days** (a sheet listing every day with date, title and overnight town),
-    **Guides** (Summary, Itinerary, Accommodations, Driving, Restaurants & cafés, and Resources
-    when the viewer can see it) and **To-dos**. A **Map** tab joins this bar in Milestone 3; leave
-    space for a fifth item.
+  - A floating frosted-glass bottom bar within thumb reach, five tabs at most (decided in WP7
+    polish): **Summary**, **Days** (a sheet listing every day with date, title and overnight
+    town), **Guides** (a sheet: Summary, Itinerary, Stays, Driving, Restaurants & cafés, To-dos,
+    and Resources when the viewer can see it), **To-dos** and **More** (a sheet: Resources,
+    Settings in Plan, the other layout, the trip download). **Today** (slice 4; hidden outside
+    the trip, with a short reason in the day list) and the Milestone 3 **Map** tab must each
+    replace a tab rather than add a sixth; which one is decided when they are built.
   - A sticky day header with previous/next day buttons; swipe between days as an enhancement only.
   - The must-see highlight toggle (per-browser preference).
   - On desktop the same content uses side rails instead of the bottom bar.

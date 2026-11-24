@@ -27,7 +27,7 @@ export function TripIcon({ className, name = "plane" }: { name?: TripIconName, c
   return (
     <span
       aria-hidden="true"
-      className={cn("inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-subtle text-brand", className)}
+      className={cn("inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-subtle text-brand-text", className)}
     >
       <Icon className="size-5" strokeWidth={1.75} />
     </span>

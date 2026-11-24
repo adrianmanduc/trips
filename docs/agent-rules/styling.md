@@ -33,9 +33,19 @@ definition of done for every UI change.
   browser. Use `ThemeMenu` (`src/components/common/theme-menu.tsx`, a dropdown
   with Light, Dark and Match system) rather than toggling the class yourself.
   Every shell shows it.
-- Neutrals follow the TRIPS kit: Paper `#F2F4F8` / Ink `#0B0C10`. `brand` is Sky
-  Deep (light) / Sky (dark). Brand assets are described in `docs/brand/README.md`;
-  render the logo with `Logo`, never an image of it.
+- Colour follows the TRIPS kit, used sparingly: neutrals carry the page and Sky
+  marks what matters. Light: a cool near-white page, white cards with a full
+  `border-border` edge and `shadow-xs`, and `primary` = Sky Deep. Dark:
+  near-neutral Ink surfaces and `primary` = Paper (Sky stays an accent). Only
+  filled primary buttons carry the primary colour; flat, ghost and outline
+  primary buttons are neutral. Selection and current items use
+  `bg-brand-subtle` with a `text-brand` icon; brand-coloured small text uses
+  `text-brand-text` (>= 5.8:1 on white and on `brand-subtle`), never
+  `text-brand`. The trip hero uses `from-hero-from to-hero-to` with
+  `text-hero-foreground` / `text-hero-muted`; it is the one bold surface on a
+  page, so the page behind it stays plain. No colours outside the tokens. Brand
+  assets are described in `docs/brand/README.md`; render the logo with `Logo`,
+  never an image of it.
 - Trip views use the semantic trip tokens instead of ad-hoc colours:
   `bg-pace-{relaxed,moderate,busy,travel}` with `text-pace-*-foreground`,
   `bg-priority-{must,flexible,optional,booked}` with `text-priority-*-foreground`,
@@ -49,6 +59,10 @@ definition of done for every UI change.
   page's main actions in a bar at the bottom on phones), so the layout never
   imports a feature. Pages check membership first.
 - Animations use `motion-safe:` variants so reduced motion shows the final state.
+- Days are identified by number in `DayBadge` (an outlined card-coloured disc
+  that reads on the page and on cards; today's is solid Sky). Day colours
+  (`--day-1` … `--day-10`, from `describeTripDays`) are reserved for the map
+  (markers, routes and their legend); never assign day colours ad hoc.
 - Small controls get a 44px tap area on touch screens with the `touch-target`
   utility (already on `Button` and `SegmentedControlItem`). Inputs and selects
   use 16px text on phones (`text-base sm:text-sm`) so iOS never zooms in.

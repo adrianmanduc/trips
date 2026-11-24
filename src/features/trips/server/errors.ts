@@ -56,6 +56,12 @@ export class TripError extends Error {
   }
 }
 
+/** A trip that does not exist for this viewer (missing, deleted, another workspace or trip). */
+export function isTripNotFound(error: unknown): boolean {
+  return (error instanceof TripError && error.kind === "not_found")
+    || (error instanceof AccessDeniedError && error.reason === "not_found");
+}
+
 /** Maps trip and access errors to API errors; anything else stays unknown (500). */
 export function toApiError(error: unknown): unknown {
   if (error instanceof AccessDeniedError) {

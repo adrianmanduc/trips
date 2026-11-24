@@ -72,9 +72,9 @@ const buttonColorVariants = {
   },
   brand: {
     filled: "bg-brand text-brand-foreground hover:bg-brand/90",
-    flat: "bg-brand/10 text-brand hover:bg-brand/20",
-    ghost: "text-brand hover:bg-brand/10",
-    outline: "border-brand text-brand hover:bg-brand/10",
+    flat: "bg-brand/10 text-brand-text hover:bg-brand/20",
+    ghost: "text-brand-text hover:bg-brand/10",
+    outline: "border-brand text-brand-text hover:bg-brand/10",
   },
   destructive: {
     filled:
@@ -84,11 +84,13 @@ const buttonColorVariants = {
     outline:
       "border-destructive text-destructive hover:bg-destructive/10",
   },
+  // Only the filled button carries the primary colour (Sky in light, Paper in
+  // dark); the quieter variants stay neutral so colour marks the main action.
   primary: {
     filled: "bg-primary text-primary-foreground hover:bg-primary/90",
-    flat: "bg-primary/10 text-primary hover:bg-primary/20",
-    ghost: "text-primary hover:bg-primary/10",
-    outline: "border-primary text-primary hover:bg-primary/10",
+    flat: "bg-muted text-foreground hover:bg-muted/70",
+    ghost: "text-foreground hover:bg-muted",
+    outline: "border-border bg-card text-foreground hover:bg-muted",
   },
   secondary: {
     filled:

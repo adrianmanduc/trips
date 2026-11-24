@@ -16,6 +16,7 @@ export const appConfig: AppConfig = {
   // Where each page loads its data; see docs/agent-rules/project-architecture.md (Data loading).
   dataLoading: {
     tripList: "server",
+    trip: "server",
   },
 };
 
@@ -45,4 +46,4 @@ export type AppConfig = {
  */
 export type DataLoadingMode = "server" | "client";
 
-export type DataLoadingPage = "tripList";
+export type DataLoadingPage = "tripList" | "trip";

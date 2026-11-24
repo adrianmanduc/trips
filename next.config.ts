@@ -18,6 +18,8 @@ const withNextIntl = createNextIntlPlugin({
 });
 
 const nextConfig: NextConfig = {
+  // `pnpm dev:local` builds into .next-local so it can run beside `pnpm dev`.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactCompiler: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,

@@ -133,5 +133,54 @@
     "cancel": "Cancel",
     "deleted": "{title} was deleted",
     "changed": "This trip changed while you were looking. Check it and try again."
+  },
+  "trip": {
+    "layout": {
+      "label": "Layout",
+      "plan": "Plan",
+      "travel": "Travel"
+    },
+    "nav": {
+      "label": "Trip",
+      "guides": "Guides",
+      "days": "Days",
+      "summary": "Summary",
+      "itinerary": "Itinerary",
+      "accommodations": "Stays",
+      "driving": "Driving",
+      "restaurants": "Restaurants & cafés",
+      "todos": "To-dos",
+      "resources": "Resources",
+      "allTrips": "All trips",
+      "more": "More",
+      "settings": "Settings",
+      "soon": "Soon",
+      "download": "Download trip file",
+      "switchTo": {
+        "plan": "Switch to Plan",
+        "travel": "Switch to Travel"
+      }
+    },
+    "day": {
+      "number": "Day {number, number}",
+      "undated": "Undated",
+      "today": "Today",
+      "newStay": "New stay",
+      "overnight": "Night in {place}"
+    },
+    "summary": {
+      "daysTitle": "Day by day",
+      "noDays": "No days yet. Days appear here once the trip has dates or sections."
+    },
+    "notFound": {
+      "title": "This trip isn't here",
+      "description": "It may have been deleted, or the link is wrong.",
+      "back": "Back to your trips"
+    },
+    "loadFailed": {
+      "title": "Couldn't load this trip",
+      "description": "Something went wrong while fetching it. Nothing was changed. Try again in a moment."
+    },
+    "loading": "Loading trip"
   }
 }

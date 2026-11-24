@@ -26,6 +26,10 @@ export function useCalendarDates() {
 
   return {
     date,
+    /** A day of a trip: "Sat, Mar 1". */
+    day: (isoDate: string) => format.dateTime(asUtcNoon(isoDate), {
+      day: "numeric", month: "short", timeZone: "UTC", weekday: "short",
+    }),
     /** Month and optional year: "March 2027" or "March". */
     month: (month: number, year?: number | null) => format.dateTime(new Date(Date.UTC(year ?? 2000, month - 1, 1, 12)), {
       month: "long", timeZone: "UTC", ...(year ? { year: "numeric" } : {}),

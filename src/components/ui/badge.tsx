@@ -14,7 +14,7 @@ const badgeVariants = cva(
       variant: {
         accent:
           "border-accent/30 bg-accent/15 text-accent-foreground",
-        brand: "border-brand/30 bg-brand/10 text-brand",
+        brand: "border-brand/30 bg-brand/10 text-brand-text",
         default: "border-border bg-card text-card-foreground",
         destructive:
           "border-destructive/30 bg-destructive/10 text-destructive",

@@ -6,7 +6,7 @@
  *
  * SUPABASE_TARGET is read from the environment, then .env.local, then .env.
  *
- * Usage: node scripts/supabase.mjs <types|migrate|reset|test|test-int|drift> [--yes-remote]
+ * Usage: node scripts/supabase.mjs <types|migrate|reset|test|test-int|drift|dev> [--yes-remote]
  *
  * `migrate` on the remote target also needs `--yes-remote`, so the hosted
  * database never changes by accident.
@@ -149,6 +149,33 @@ switch (command) {
     break;
   }
 
+  case "dev": {
+    // A second dev server on the local stack, for the dev sign-in
+    // (/api/dev/sign-in). Its URL and keys are read at run time and handed to
+    // that process only; never printed or written to disk. It builds into
+    // .next-local so it can run beside `pnpm dev`.
+    const output = run("supabase status -o json", { capture: true });
+    const status = JSON.parse(output.slice(output.indexOf("{")));
+    const secret = status.SECRET_KEY || status.SERVICE_ROLE_KEY;
+    const publishable = status.PUBLISHABLE_KEY || status.ANON_KEY;
+
+    if (!status.API_URL || !secret || !publishable) {
+      fail("Could not read the local Supabase URL and keys. Is `pnpm db:start` running?");
+    }
+
+    info("Local stack dev server: http://localhost:3091 (sign in at /api/dev/sign-in)");
+    run("next dev --port 3091", {
+      env: {
+        NEXT_DIST_DIR: ".next-local",
+        NEXT_PUBLIC_SITE_URL: "http://localhost:3091",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
+        NEXT_PUBLIC_SUPABASE_URL: status.API_URL,
+        SUPABASE_SECRET_KEY: secret,
+      },
+    });
+    break;
+  }
+
   default:
-    fail(`Unknown command "${command ?? ""}". Use types, migrate, reset, test, test-int or drift.`);
+    fail(`Unknown command "${command ?? ""}". Use types, migrate, reset, test, test-int, drift or dev.`);
 }

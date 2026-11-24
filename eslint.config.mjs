@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 
 const config = defineConfig([
   // .claude/skills holds vendored agent skills, kept identical to upstream.
-  globalIgnores(["messages/**/*.d.json.ts", ".claude/skills/**"]),
+  globalIgnores(["messages/**/*.d.json.ts", ".claude/skills/**", ".next-local/**"]),
   agm.configs.recommended,
   // next-intl loads the request config through its default export.
   next({ defaultExportFiles: ["src/i18n/request.ts"] }),

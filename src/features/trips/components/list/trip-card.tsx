@@ -4,7 +4,6 @@ import {
   CalendarCheckIcon, CopyIcon, DownloadIcon, EllipsisVerticalIcon, Share2Icon, Trash2Icon
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger
@@ -14,6 +13,7 @@ import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
 import { daysBetween } from "@/utils/calendar-dates";
 import { routes } from "@/utils/routes";
+import { cn } from "@/utils/styles";
 
 import { TripIcon } from "../trip-icon";
 
@@ -21,12 +21,6 @@ import { useTripDialogs } from "./trip-dialogs";
 import { useTripDates } from "./use-trip-dates";
 
 import type { TripListItem } from "../../types";
-
-const STATUS_BADGE = {
-  archived: "secondary",
-  draft: "outline",
-  planned: "brand",
-} as const;
 
 function TripMenu({ trip }: { trip: TripListItem }) {
   const t = useText("trips.list");
@@ -86,26 +80,27 @@ export function TripCard({ trip }: { trip: TripListItem }) {
 
   return (
     <article
-      className={`
-        relative flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-5 py-4 text-card-foreground
-        transition-colors has-[a[data-card-link]:hover]:border-ring/50 motion-reduce:transition-none sm:gap-4 sm:px-6
-        sm:py-5
-      `}
+      className={cn(
+        `
+          relative flex items-start gap-3 rounded-2xl border border-border bg-card px-5 py-4 text-card-foreground shadow-xs
+          transition-colors has-[a[data-card-link]:hover]:border-ring/50 motion-reduce:transition-none sm:gap-4 sm:px-6
+          sm:py-5
+        `,
+        // The trip in progress: a sky edge and lift, so it reads first.
+        today && "border-brand/40 shadow-[0_12px_32px_-18px_color-mix(in_oklab,var(--brand)_60%,transparent)] dark:shadow-none",
+      )}
     >
       <TripIcon className="mt-0.5 max-[380px]:hidden" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere sm:text-xl">
-            <Link
-              className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
-              data-card-link=""
-              href={routes.tripPlan(trip.id)}
-            >
-              {trip.title}
-            </Link>
-          </h3>
-          <Badge variant={STATUS_BADGE[trip.status]}>{t(`status.${trip.status}`)}</Badge>
-        </div>
+        <h3 className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere sm:text-xl">
+          <Link
+            className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            data-card-link=""
+            href={routes.tripPlan(trip.id)}
+          >
+            {trip.title}
+          </Link>
+        </h3>
         <p className="flex flex-wrap gap-x-2 text-base text-muted-foreground sm:text-sm">
           <span>{formatDates(trip)}</span>
           {length !== null && (

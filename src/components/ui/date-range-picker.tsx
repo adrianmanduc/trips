@@ -95,7 +95,7 @@ export function DateRangePicker({
         <span className={cn("min-w-0 truncate", !label && "text-muted-foreground")}>{label ?? t("rangePlaceholder")}</span>
         {days !== null && (
           // The length confirms the range at a glance: an off-by-a-month pick shows up as "57 days".
-          <span className="ms-auto shrink-0 rounded-full bg-brand-subtle px-2 py-0.5 text-xs font-medium whitespace-nowrap text-brand">
+          <span className="ms-auto shrink-0 rounded-full bg-brand-subtle px-2 py-0.5 text-xs font-medium whitespace-nowrap text-brand-text">
             {t("length", { days })}
           </span>
         )}

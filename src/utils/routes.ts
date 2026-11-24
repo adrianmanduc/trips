@@ -8,6 +8,12 @@ export const routes = {
   tripTravelDay: (tripId: string, sectionId: string) => `/trips/${tripId}/travel/days/${sectionId}`,
   /** A trip in the Travel layout; opens on today's day while the trip is in progress. */
   tripTravel: (tripId: string) => `/trips/${tripId}/travel`,
+  /**
+   * Any page of a trip in either layout: `page` is "" (summary), "itinerary",
+   * "accommodations", "driving", "restaurants", "todos", "resources" or
+   * `days/<sectionId>`.
+   */
+  tripPage: (tripId: string, layout: "plan" | "travel", page = "") => `/trips/${tripId}/${layout}${page ? `/${page}` : ""}`,
   /** The trip's canonical Trip JSON, as a download. */
   tripExport: (tripId: string) => `/trips/${tripId}/export`,
 } as const;

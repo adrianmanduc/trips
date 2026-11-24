@@ -14,7 +14,7 @@ export function TripListSkeleton({ cards = 3 }: { cards?: number }) {
       <Skeleton className="mt-6 mb-3 h-5 w-24" />
       <ul className="flex flex-col gap-3">
         {Array.from({ length: cards }, (_, index) => (
-          <li key={index} className="flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-5 py-4 sm:gap-4 sm:px-6 sm:py-5">
+          <li key={index} className="flex items-start gap-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-xs sm:gap-4 sm:px-6 sm:py-5">
             <Skeleton className="mt-0.5 size-11 shrink-0 rounded-xl max-[380px]:hidden" />
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
               <div className="flex items-center gap-3">

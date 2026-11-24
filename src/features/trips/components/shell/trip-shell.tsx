@@ -1,0 +1,83 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeftIcon } from "lucide-react";
+import { useMemo } from "react";
+
+import { Link } from "@/components/ui/link";
+import { useText } from "@/hooks/use-text";
+import { getHttpErrorCategory } from "@/lib/http";
+import { routes } from "@/utils/routes";
+
+import { tripQueries } from "../../api/queries";
+import { describeTripDays } from "../../domain/trip-days";
+
+import { TripProvider } from "./trip-context";
+import { TripDaysNav, TripGuidesNav } from "./trip-nav";
+import { TripLoadFailed, TripNotFound, TripShellSkeleton } from "./trip-shell-states";
+
+import type { TripLayout } from "./use-trip-page";
+import type { ReactNode } from "react";
+
+type TripShellProps = {
+  tripId: string,
+  layout: TripLayout,
+  children: ReactNode
+};
+
+/**
+ * Frame of every trip page in both layouts: loads the trip from React Query
+ * (prefetched on the server or fetched here, per `appConfig.dataLoading.trip`),
+ * handles loading, missing and failed states once, and lays out a sticky
+ * sidebar (guides, then days) beside the content on desktop. Pages read the
+ * trip with `useTripContext`.
+ */
+export function TripShell({ children, layout, tripId }: TripShellProps) {
+  const t = useText("trips.trip.nav");
+  const {
+    data: model, error, isError, isFetching, isPending, refetch
+  } = useQuery(tripQueries.detail(tripId));
+  const days = useMemo(() => (model ? describeTripDays(model.trip, model.today) : []), [model]);
+
+  if (isPending) {
+    return <TripShellSkeleton />;
+  }
+
+  if (isError && !model) {
+    return getHttpErrorCategory(error) === "notFound"
+      ? <TripNotFound />
+      : <TripLoadFailed isRetrying={isFetching} onRetry={() => void refetch()} />;
+  }
+
+  return (
+    <TripProvider value={{ days, layout, model, tripId }}>
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+        <nav
+          aria-label={t("label")}
+          className="sticky top-24 hidden max-h-[calc(100svh-7rem)] flex-col gap-6 self-start overflow-y-auto overscroll-contain pb-6 lg:flex"
+        >
+          <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />
+          <section aria-labelledby="trip-nav-days">
+            <h2 className="mb-1.5 px-2.5 text-sm font-semibold text-muted-foreground" id="trip-nav-days">{t("days")}</h2>
+            <TripDaysNav days={days} layout={layout} tripId={tripId} />
+          </section>
+        </nav>
+        {/* The content column; a map panel can sit beside it later (Milestone 3). */}
+        <div className="min-w-0">
+          <Link
+            className={`
+              touch-target relative -ms-1 mb-5 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground
+              transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring
+              motion-reduce:transition-none
+            `}
+            href={routes.home}
+          >
+            <ChevronLeftIcon aria-hidden="true" className="size-4" />
+            {t("allTrips")}
+          </Link>
+          {children}
+        </div>
+      </div>
+    </TripProvider>
+  );
+}

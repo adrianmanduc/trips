@@ -32,6 +32,14 @@
 
   body {
     @apply bg-background text-foreground;
+
+    caret-color: var(--brand);
+    accent-color: var(--brand);
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 28%, transparent);
+    color: inherit;
   }
 }
 

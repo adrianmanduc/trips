@@ -6,6 +6,7 @@
   "packageManager": "pnpm@11.10.0",
   "scripts": {
     "dev": "next dev --port 3090",
+    "dev:local": "node scripts/supabase.mjs dev",
     "build": "next build",
     "start": "next start --port 3090",
     "lint": "eslint",

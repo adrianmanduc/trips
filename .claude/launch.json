@@ -4,8 +4,18 @@
     {
       "name": "dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev"],
+      "runtimeArgs": [
+        "dev"
+      ],
       "port": 3090
+    },
+    {
+      "name": "dev-local",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "dev:local"
+      ],
+      "port": 3091
     }
   ]
 }
