@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup, fireEvent, render, screen, waitFor, within
 } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
 import { NextIntlClientProvider } from "next-intl";
 import {
   afterEach, describe, expect, it, vi
@@ -427,8 +428,86 @@ describe("SettingsView export and import", () => {
     await waitFor(() => expect(mocks.importIntoTrip).toHaveBeenCalledWith(tripId, { document: "{\"schemaVersion\":4}", expectedRevision: 1 }));
   });
 
+  const previewOk = {
+    ok: true,
+    summary: {
+      accommodations: 0,
+      carRentals: 0,
+      countries: [],
+      days: 1,
+      drivingPlans: 0,
+      items: 2,
+      notes: 0,
+      places: 1,
+      privateDetails: 0,
+      resources: 0,
+      title: "Lisbon weekend",
+      todos: 0,
+      travelWindow: undefined,
+      undatedSections: 0,
+    },
+    upgradedFrom: null,
+  };
+  const pickFile = (name: string) => {
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["{\"schemaVersion\":4}"], name, { type: "application/json" })] } });
+  };
+
+  it("asks again, against the latest version, when the trip changed while the dialog was open", async () => {
+    mocks.previewImport.mockResolvedValue(previewOk);
+    mocks.importIntoTrip
+      .mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
+        config: { headers: new AxiosHeaders() }, data: { details: { code: "stale" } }, headers: {}, status: 409, statusText: "Conflict",
+      }))
+      .mockResolvedValueOnce({ revision: 4 });
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+    // Someone else saved meanwhile: after the refusal the trip refetches at revision 3.
+    mocks.getTrip.mockResolvedValue({ ...memberModel, revision: 3 });
+
+    fireEvent.click(guide.getByRole("button", { name: "Import trip file" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    pickFile("lisbon.trip.json");
+    await dialog.findByText("Lisbon weekend");
+    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be lost/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Replace trip" }));
+
+    // The first try was at the revision the dialog opened with; it's refused, and nothing is resent on its own.
+    expect(await dialog.findByText(/changed since you opened this/)).not.toBeNull();
+    expect(mocks.importIntoTrip).toHaveBeenNthCalledWith(1, tripId, { document: "{\"schemaVersion\":4}", expectedRevision: 1 });
+    expect(dialog.getByRole("button", { name: "Replace trip" }).hasAttribute("disabled")).toBe(true);
+
+    // Choosing the latest version needs a fresh "I understand".
+    fireEvent.click(dialog.getByRole("button", { name: "Replace the latest version instead" }));
+    const checkbox = dialog.getByRole("checkbox", { name: /current content will be lost/ });
+
+    expect(checkbox.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(checkbox);
+    fireEvent.click(dialog.getByRole("button", { name: "Replace trip" }));
+
+    await waitFor(() => expect(mocks.importIntoTrip).toHaveBeenNthCalledWith(2, tripId, { document: "{\"schemaVersion\":4}", expectedRevision: 3 }));
+  });
+
+  it("asks for a fresh confirmation after choosing another file", async () => {
+    mocks.previewImport.mockResolvedValue(previewOk);
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+
+    fireEvent.click(guide.getByRole("button", { name: "Import trip file" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    pickFile("first.trip.json");
+    await dialog.findByText("Lisbon weekend");
+    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be lost/ }));
+    pickFile("second.trip.json");
+    await dialog.findByText(/second.trip.json/);
+    await dialog.findByText("Lisbon weekend");
+
+    expect(dialog.getByRole("checkbox", { name: /current content will be lost/ }).getAttribute("aria-checked")).toBe("false");
+    expect(dialog.getByRole("button", { name: "Replace trip" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("offers Export and Import to planners only", () => {
-    expect(renderGuide(<SettingsView />, { page: "settings" }).getByRole("button", { name: "Export trip file" })).not.toBeNull();
+    // Export is a plain download link to the export route.
+    expect(renderGuide(<SettingsView />, { page: "settings" }).getByRole("link", { name: "Export trip file" }).getAttribute("href"))
+      .toBe(`/trips/${tripId}/export`);
     cleanup();
     expect(renderGuide(<SettingsView />, { model: shareableModel, page: "settings" }).queryByRole("button", { name: "Import trip file" })).toBeNull();
   });

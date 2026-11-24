@@ -66,7 +66,7 @@ function TimelineEntry({
   const time = timeOf(item);
 
   return (
-    <li className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && "opacity-40")}>
+    <li className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && "opacity-60")}>
       <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", dotClass(item))} />
       {/* Editing controls share the time row, so the title keeps the full width on a phone. */}
       {(time || item.priority || controls) && (
@@ -77,7 +77,7 @@ function TimelineEntry({
             </span>
           )}
           {item.priority && <Chip className={PRIORITY_CHIP[item.priority]}>{t(`priority.${item.priority}`)}</Chip>}
-          {controls && <div className="-my-1.5 ms-auto -me-2 flex shrink-0">{controls}</div>}
+          {controls && <div className="-my-1.5 ms-auto -me-2 flex shrink-0 gap-1">{controls}</div>}
         </div>
       )}
       <h3 className="flex items-start gap-2 font-semibold wrap-anywhere">

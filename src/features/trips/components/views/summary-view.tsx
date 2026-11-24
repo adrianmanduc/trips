@@ -55,6 +55,13 @@ function DayRow({ day, href, rhythm }: { day: TripDay, href: string, rhythm: Day
             </span>
           )}
           <span className="text-base font-medium wrap-anywhere">{label.title}</span>
+          {/* Where the night is spent: beside the row from 480px, on its own line on narrower phones. */}
+          {day.overnight && (
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground min-[480px]:hidden">
+              <BedDoubleIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">{day.overnight}</span>
+            </span>
+          )}
           {rhythm && (
             <span className="flex items-center gap-1.5 text-sm wrap-anywhere text-muted-foreground">
               {rhythm.kind === "travel"
@@ -141,7 +148,8 @@ function TripPrivateDetails() {
         </h2>
         {canEdit && count > 0 && <GuideEditButton className="-my-2 -me-2" label={tEdit("editPrivate")} onClick={() => setEditing(true)} />}
       </div>
-      <p className="-mt-1 text-sm text-muted-foreground">{tPrivate("hint")}</p>
+      {/* Who sees these (and the share-link levels) is for planners; viewers never see level names. */}
+      {canEdit && <p className="-mt-1 text-sm text-muted-foreground">{tPrivate("hint")}</p>}
       {count > 0
         ? <PrivateDetails bare target={null} />
         : (

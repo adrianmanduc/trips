@@ -127,7 +127,7 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
           <SheetHeader className="px-5 pt-5 pb-2">
             <SheetTitle>{sheet === null ? "" : t(sheet)}</SheetTitle>
           </SheetHeader>
-          <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5">
+          <div className="min-h-0 scrollbar-subtle overflow-y-auto overscroll-contain px-3 pb-5">
             {sheet === "days" && (
               <>
                 {/* In Travel, say why there is no Today tab outside the trip. */}

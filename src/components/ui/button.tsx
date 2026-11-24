@@ -38,7 +38,8 @@ const buttonVariants = cva(
         icon: "size-9",
         lg: "h-10 px-5",
         md: "h-9 px-4",
-        sm: "h-8 px-3 text-xs",
+        // 14px text on phones, where the small size still has to be easy to read; compact from sm.
+        sm: "h-9 px-3 text-sm sm:h-8 sm:text-xs",
       },
       variant: {
         filled: "",
@@ -151,6 +152,23 @@ export type ButtonProps = ButtonPrimitiveProps &
   };
 
 export { buttonVariants };
+
+type ButtonStyle = {
+  color?: keyof typeof buttonColorVariants,
+  variant?: keyof (typeof buttonColorVariants)["primary"],
+  size?: VariantProps<typeof buttonVariants>["size"],
+  className?: string
+};
+
+/**
+ * A button's classes for an element `Button` can't render, such as an
+ * `<a download>` (a file download is not a page navigation).
+ */
+export function buttonClassName({
+  className, color = "primary", size = "md", variant = "filled",
+}: ButtonStyle = {}): string {
+  return cn(buttonVariants({ color, size, variant }), buttonColorVariants[color][variant], className);
+}
 
 export function Button({
   as,

@@ -114,7 +114,7 @@ export function RestaurantsView() {
             <>
               <Link
                 aria-label={labelOf(day).title}
-                className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="touch-target relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 href={href(`days/${day.sectionId}`)}
               >
                 <DayBadge className="size-7 text-xs" isToday={day.isToday} number={day.dayNumber} />

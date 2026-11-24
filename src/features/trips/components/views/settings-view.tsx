@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
@@ -95,11 +95,17 @@ export function SettingsView() {
       <SettingsCard title={t("transfer.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("transfer.description")}</p>
         <div className="flex flex-wrap gap-2">
-          {/* The export route answers with the file as a download, so the page stays. */}
-          <Button color="secondary" size="sm" variant="outline" onClick={() => globalThis.location.assign(routes.tripExport(tripId))}>
+          {/* A plain download link: the export route answers with the file, so the page stays. */}
+          <a
+            download
+            className={buttonClassName({
+              className: "gap-2 [&_svg]:size-4", color: "secondary", size: "sm", variant: "outline",
+            })}
+            href={routes.tripExport(tripId)}
+          >
             <DownloadIcon aria-hidden="true" />
             {t("transfer.export")}
-          </Button>
+          </a>
           <Button color="secondary" size="sm" variant="outline" onClick={() => setImporting(true)}>
             <FileUpIcon aria-hidden="true" />
             {t("transfer.import")}

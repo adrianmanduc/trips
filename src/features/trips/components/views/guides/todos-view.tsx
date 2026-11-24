@@ -4,6 +4,7 @@ import { ListChecksIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useText } from "@/hooks/use-text";
+import { cn } from "@/utils/styles";
 
 import { renumberChanges } from "../../../domain/edit/record-changes";
 import { MoveButtons, moveInList } from "../../edit/fields";
@@ -83,12 +84,15 @@ export function TodosView() {
 
         return (
           <section key={group.key} aria-label={group.title} className="rounded-2xl border border-border bg-card px-4 pt-4 pb-2 shadow-xs sm:px-5">
-            <div className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h2 className="font-semibold wrap-anywhere">{group.title}</h2>
-              {group.urgent && <Chip className="bg-pace-busy text-pace-busy-foreground">{t("urgent")}</Chip>}
-              <span className="ms-auto text-sm text-muted-foreground">{t("left", { count: open })}</span>
+            {/* Title, urgency and count wrap together; a planner's buttons stay at the top right on phones. */}
+            <div className="mb-1 flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h2 className="font-semibold wrap-anywhere">{group.title}</h2>
+                {group.urgent && <Chip className="bg-pace-busy text-pace-busy-foreground">{t("urgent")}</Chip>}
+                <span className={cn("text-sm text-muted-foreground", !(canEdit && isCategory) && "ms-auto")}>{t("left", { count: open })}</span>
+              </div>
               {canEdit && isCategory && (
-                <span className="-my-2 -me-2 flex">
+                <span className="-my-1.5 -me-2 flex shrink-0">
                   <MoveButtons
                     disabled={saver.isSaving}
                     downLabel={tCategory("moveDown", { name: group.title })}

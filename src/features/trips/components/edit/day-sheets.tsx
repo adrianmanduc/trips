@@ -1,11 +1,13 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
 import { useText } from "@/hooks/use-text";
+import { routes } from "@/utils/routes";
 
 import { detailsWith, sectionUpdate, weatherPlaceChanges } from "../../domain/edit/day-changes";
 import { diffFields } from "../../domain/edit/diff-fields";
@@ -16,6 +18,7 @@ import { isHttpUrl } from "../../domain/edit/record-changes";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { useTripContext } from "../shell/trip-context";
 
+import { useDeleteRecord } from "./delete-record-dialog";
 import {
   DateInputField, FieldGroup, RowControls, SelectField, TextField, TextListField, moveInList
 } from "./fields";
@@ -27,7 +30,7 @@ import type { NewHotel } from "../../domain/edit/new-hotel";
 import type { DayDetails, TripSection } from "../../schema/trip-document";
 
 /** What can be edited on a day, each in its own sheet. */
-export type DaySheetKind = "overview" | "getting-around" | "ideas" | "plan-b" | "walks" | "weather";
+export type DaySheetKind = "overview" | "night" | "getting-around" | "ideas" | "plan-b" | "walks" | "weather";
 
 type SheetProps = { section: TripSection, onClose: () => void };
 
@@ -94,18 +97,22 @@ function NewHotelFields({
   );
 }
 
-/** The day's title, description, rhythm, overnight and hotel (an existing one, or a new one created here). */
+/**
+ * The day's title, description, theme and rhythm (tonight's hotel has its own
+ * sheet). An undated day can be deleted here; dated days come and go with the
+ * trip's dates.
+ */
 function OverviewSheet({ onClose, section }: SheetProps) {
   const t = useText("trips.edit.day");
   const tDay = useText("trips.trip.day");
-  const { model, tripId } = useTripContext();
-  const versionOf = useRecordVersion();
+  const router = useRouter();
+  const { layout, tripId } = useTripContext();
   const update = useDaySave(section);
-  const sections = model.trip.sections as TripSection[];
-  const base = {
-    accommodationId: section.accommodationId ?? "",
-    overnightKind: section.overnight?.kind ?? "",
-    overnightLabel: section.overnight?.label ?? "",
+  const remove = useDeleteRecord("section", section.id, () => {
+    onClose();
+    router.push(routes.tripPage(tripId, layout));
+  }, { confirmLabel: t("deleteConfirm"), description: t("deleteDescription"), title: t("deleteTitle") });
+  const initial = {
     pace: section.pace ?? "",
     rhythmNote: section.rhythmNote ?? "",
     start: section.start ?? "",
@@ -114,15 +121,75 @@ function OverviewSheet({ onClose, section }: SheetProps) {
     title: section.title,
     travel: section.travel ?? "",
   };
+
+  return (
+    <>
+      <RecordSheet
+        draftKey={`${tripId}.day.${section.id}.overview`}
+        initial={initial}
+        privateTarget={{ id: section.id, type: "section" }}
+        title={t("overviewTitle")}
+        toChanges={(values) => update(diffFields(initial, values))}
+        validate={(values) => (values.title.trim() ? null : "required")}
+        onClose={onClose}
+        onDelete={section.date ? undefined : remove.ask}
+      >
+        {({ set, showErrors, values }) => (
+          <>
+            <TextField
+              error={showErrors && !values.title.trim() ? t("titleRequired") : undefined}
+              label={t("title")}
+              value={values.title}
+              onChange={(value) => set("title", value)}
+            />
+            <TextField multiline hint={t("summaryHint")} label={t("summary")} value={values.summary} onChange={(value) => set("summary", value)} />
+            <TextField hint={t("themeHint")} label={t("theme")} maxLength={60} value={values.themeTag} onChange={(value) => set("themeTag", value)} />
+            <FieldGroup title={t("rhythm")}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField hint={t("startHint")} label={tDay("rhythm.start")} value={values.start} onChange={(value) => set("start", value)} />
+                <TextField hint={t("travelHint")} label={tDay("rhythm.travel")} value={values.travel} onChange={(value) => set("travel", value)} />
+              </div>
+              <SelectField
+                label={tDay("rhythm.pace")}
+                noneLabel={t("notSet")}
+                options={PACES.map((pace) => ({ label: tDay(`pace.${pace}`), value: pace }))}
+                value={values.pace}
+                onChange={(value) => set("pace", value)}
+              />
+              <TextField multiline label={t("rhythmNote")} rows={2} value={values.rhythmNote} onChange={(value) => set("rhythmNote", value)} />
+            </FieldGroup>
+          </>
+        )}
+      </RecordSheet>
+      {remove.dialog}
+    </>
+  );
+}
+
+/**
+ * Where the night is spent: tonight's hotel (an existing one, or a new one
+ * created here and optionally used for the stay's other nights), or, with no
+ * hotel, an overnight kind and place ("In transit", "On the plane").
+ */
+function NightSheet({ onClose, section }: SheetProps) {
+  const t = useText("trips.edit.day");
+  const { model, tripId } = useTripContext();
+  const versionOf = useRecordVersion();
+  const update = useDaySave(section);
+  const sections = model.trip.sections as TripSection[];
+  const base = {
+    accommodationId: section.accommodationId ?? "",
+    overnightKind: section.overnight?.kind ?? "",
+    overnightLabel: section.overnight?.label ?? "",
+  };
   const initial = { ...base, newHotel: null as NewHotel | null };
   const otherNightsOf = (hotel: NewHotel) => nightsOfStay(sections, hotel.checkIn, hotel.checkOut).filter((day) => day.id !== section.id);
 
   return (
     <RecordSheet
-      draftKey={`${tripId}.day.${section.id}.overview`}
+      draftKey={`${tripId}.day.${section.id}.night`}
       initial={initial}
-      privateTarget={{ id: section.id, type: "section" }}
-      title={t("overviewTitle")}
+      title={t("nightTitle")}
       toChanges={({ newHotel, ...values }) => [
         ...(newHotel
           ? newHotelChanges(newHotel, {
@@ -134,83 +201,64 @@ function OverviewSheet({ onClose, section }: SheetProps) {
           ...values, overnightKind: values.overnightKind || (values.overnightLabel.trim() ? "place" : ""),
         })),
       ]}
-      validate={(values) => (values.title.trim() ? (values.newHotel && newHotelProblem(values.newHotel)) || null : "required")}
+      validate={(values) => (values.newHotel && newHotelProblem(values.newHotel)) || null}
       onClose={onClose}
     >
       {({ set, showErrors, values }) => (
         <>
-          <TextField
-            error={showErrors && !values.title.trim() ? t("titleRequired") : undefined}
-            label={t("title")}
-            value={values.title}
-            onChange={(value) => set("title", value)}
-          />
-          <TextField multiline hint={t("summaryHint")} label={t("summary")} value={values.summary} onChange={(value) => set("summary", value)} />
-          <TextField hint={t("themeHint")} label={t("theme")} maxLength={60} value={values.themeTag} onChange={(value) => set("themeTag", value)} />
-          <FieldGroup title={t("rhythm")}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField hint={t("startHint")} label={tDay("rhythm.start")} value={values.start} onChange={(value) => set("start", value)} />
-              <TextField hint={t("travelHint")} label={tDay("rhythm.travel")} value={values.travel} onChange={(value) => set("travel", value)} />
-            </div>
-            <SelectField
-              label={tDay("rhythm.pace")}
-              noneLabel={t("notSet")}
-              options={PACES.map((pace) => ({ label: tDay(`pace.${pace}`), value: pace }))}
-              value={values.pace}
-              onChange={(value) => set("pace", value)}
-            />
-            <TextField multiline label={t("rhythmNote")} rows={2} value={values.rhythmNote} onChange={(value) => set("rhythmNote", value)} />
-          </FieldGroup>
-          <FieldGroup title={t("night")}>
-            {values.newHotel
-              ? (
-                <NewHotelFields
-                  hotel={values.newHotel}
-                  otherNights={otherNightsOf(values.newHotel)}
-                  showErrors={showErrors}
-                  onCancel={() => {
-                    set("newHotel", null);
-                    set("accommodationId", base.accommodationId);
-                  }}
-                  onChange={(hotel) => set("newHotel", hotel)}
+          {values.newHotel
+            ? (
+              <NewHotelFields
+                hotel={values.newHotel}
+                otherNights={otherNightsOf(values.newHotel)}
+                showErrors={showErrors}
+                onCancel={() => {
+                  set("newHotel", null);
+                  set("accommodationId", base.accommodationId);
+                }}
+                onChange={(hotel) => set("newHotel", hotel)}
+              />
+            )
+            : (
+              <div className="flex flex-col gap-2">
+                <SelectField
+                  hint={t("hotelHint")}
+                  label={t("hotel")}
+                  noneLabel={t("noHotel")}
+                  options={model.trip.accommodations.map((hotel) => ({ label: hotel.name, value: hotel.id }))}
+                  value={values.accommodationId}
+                  onChange={(value) => set("accommodationId", value)}
                 />
-              )
-              : (
-                <div className="flex flex-col gap-2">
-                  <SelectField
-                    hint={t("hotelHint")}
-                    label={t("hotel")}
-                    noneLabel={t("noHotel")}
-                    options={model.trip.accommodations.map((hotel) => ({ label: hotel.name, value: hotel.id }))}
-                    value={values.accommodationId}
-                    onChange={(value) => set("accommodationId", value)}
-                  />
-                  <Button
-                    className="self-start"
-                    color="secondary"
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      const hotel = newHotelDraft(section.date);
-                      set("newHotel", hotel);
-                      set("accommodationId", hotel.id);
-                    }}
-                  >
-                    <PlusIcon aria-hidden="true" />
-                    {t("newHotel")}
-                  </Button>
-                </div>
-              )}
-            <SelectField
-              label={t("overnight")}
-              noneLabel={t("notSet")}
-              options={OVERNIGHT_KINDS.map((kind) => ({ label: t(`overnightKind.${kind}`), value: kind }))}
-              value={values.overnightKind}
-              onChange={(value) => set("overnightKind", value)}
-            />
-            <TextField hint={t("overnightLabelHint")} label={t("overnightLabel")} value={values.overnightLabel} onChange={(value) => set("overnightLabel", value)} />
-          </FieldGroup>
+                <Button
+                  className="self-start"
+                  color="secondary"
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    const hotel = newHotelDraft(section.date);
+                    set("newHotel", hotel);
+                    set("accommodationId", hotel.id);
+                  }}
+                >
+                  <PlusIcon aria-hidden="true" />
+                  {t("newHotel")}
+                </Button>
+              </div>
+            )}
+          {/* Without a hotel, say where the night is spent instead. */}
+          {!values.accommodationId && !values.newHotel && (
+            <FieldGroup title={t("noHotelNight")}>
+              <SelectField
+                label={t("overnight")}
+                noneLabel={t("notSet")}
+                options={OVERNIGHT_KINDS.map((kind) => ({ label: t(`overnightKind.${kind}`), value: kind }))}
+                value={values.overnightKind}
+                onChange={(value) => set("overnightKind", value)}
+              />
+              <TextField hint={t("overnightLabelHint")} label={t("overnightLabel")} value={values.overnightLabel} onChange={(value) => set("overnightLabel", value)} />
+            </FieldGroup>
+          )}
         </>
       )}
     </RecordSheet>
@@ -424,6 +472,8 @@ export function DaySheet({ kind, onClose, sectionId }: { kind: DaySheetKind, sec
   switch (kind) {
     case "overview":
       return <OverviewSheet section={section} onClose={onClose} />;
+    case "night":
+      return <NightSheet section={section} onClose={onClose} />;
     case "getting-around":
       return <GettingAroundSheet section={section} onClose={onClose} />;
     case "weather":

@@ -1,13 +1,11 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { toastManager } from "@/components/ui/toast";
 import { useText } from "@/hooks/use-text";
 
 import { useApplyTripChanges } from "../../api/mutations";
-import { tripQueries } from "../../api/queries";
 import { toSaveError } from "../../domain/edit/save-error";
 import { useTripContext } from "../shell/trip-context";
 
@@ -31,15 +29,15 @@ type SaveOptions = {
 /**
  * Saves an edit sheet's changes as one change set. Returns true when saved
  * (a "Saved" toast shows and the trip refetches). On failure it keeps a
- * `SaveError` for the sheet: a conflict (the trip changed elsewhere; `reload`
- * fetches the latest while the sheet keeps its input), input the trip
- * refuses (the sheet says to check its fields), or a general failure.
+ * `SaveError` for the sheet: a conflict (someone else changed the trip; it
+ * refetches either way and the sheet keeps its input for the next Save),
+ * input the trip refuses (the sheet says to check its fields), or a general
+ * failure.
  */
 export function useSaveTripChanges() {
   const t = useText("trips.edit");
   const { model, tripId } = useTripContext();
   const apply = useApplyTripChanges();
-  const queryClient = useQueryClient();
   const [error, setError] = useState<SaveError | null>(null);
 
   const save = async (changes: TripChange[], { toastOnError, wholeTrip = false }: SaveOptions = {}): Promise<boolean> => {
@@ -75,10 +73,6 @@ export function useSaveTripChanges() {
   return {
     error,
     isSaving: apply.isPending,
-    reload: () => {
-      setError(null);
-      void queryClient.invalidateQueries({ queryKey: tripQueries.detail(tripId).queryKey });
-    },
     save,
   };
 }

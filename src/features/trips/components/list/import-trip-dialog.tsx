@@ -19,6 +19,7 @@ import { routes } from "@/utils/routes";
 import {
   tripMutations, useConfirmImport, useImportIntoTrip, usePreviewImport
 } from "../../api/mutations";
+import { toSaveError } from "../../domain/edit/save-error";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 
 import { useBusyDialog } from "./use-dialog-guard";
@@ -111,6 +112,10 @@ function ImportTripForm({ into, onClose }: { onClose: () => void, into?: ImportT
   const confirm = into ? confirmInto : confirmNew;
   // Replacing a trip loses what's in it: the person says they understand before it's offered.
   const [understood, setUnderstood] = useState(false);
+  // The trip as it was when the dialog opened: the replace applies only to that version, so an
+  // edit made meanwhile (by anyone) is never overwritten without a fresh look and confirmation.
+  const [openedAt, setOpenedAt] = useState(into?.revision);
+  const [changedMeanwhile, setChangedMeanwhile] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [result, setResult] = useState<ImportPreview | null>(null);
@@ -158,8 +163,16 @@ function ImportTripForm({ into, onClose }: { onClose: () => void, into?: ImportT
         return;
       }
 
-      confirmInto.mutate({ input: { document: picked.text, expectedRevision: into.revision }, tripId: into.tripId }, {
-        onError: (error) => showError(error),
+      confirmInto.mutate({ input: { document: picked.text, expectedRevision: openedAt ?? into.revision }, tripId: into.tripId }, {
+        onError: (error) => {
+          if (toSaveError(error).kind === "conflict") {
+            // Ask again before replacing the newer version.
+            setChangedMeanwhile(true);
+            setUnderstood(false);
+          } else {
+            showError(error);
+          }
+        },
         onSuccess: () => {
           toastManager.add({ title: t("into.done"), type: "success" });
           onClose();
@@ -224,7 +237,24 @@ function ImportTripForm({ into, onClose }: { onClose: () => void, into?: ImportT
               {t("into.warning", { title: into.title })}
             </p>
             <p className="text-sm text-muted-foreground">{t("into.exportFirst")}</p>
-            <Checkbox checked={understood} label={t("into.understood")} onCheckedChange={(checked) => setUnderstood(Boolean(checked))} />
+            {changedMeanwhile
+              ? (
+                <div className="flex flex-col items-start gap-2 text-sm">
+                  <p>{t("into.changedMeanwhile")}</p>
+                  <Button
+                    color="secondary"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setOpenedAt(into.revision);
+                      setChangedMeanwhile(false);
+                    }}
+                  >
+                    {t("into.useLatest")}
+                  </Button>
+                </div>
+              )
+              : <Checkbox checked={understood} label={t("into.understood")} onCheckedChange={(checked) => setUnderstood(Boolean(checked))} />}
           </div>
         )}
         {!picked && (
@@ -249,7 +279,7 @@ function ImportTripForm({ into, onClose }: { onClose: () => void, into?: ImportT
         {result?.ok && (
           <Button
             color={into ? "destructive" : undefined}
-            disabled={Boolean(into) && !understood}
+            disabled={Boolean(into) && (!understood || changedMeanwhile)}
             loading={confirm.isPending}
             size="lg"
             onClick={onConfirm}

@@ -84,7 +84,7 @@ export function DayIntro({ day, detail }: { day: TripDay, detail: DayDetail }) {
               // The night's hotel, linking to its card on the Hotels page.
               <Link
                 className={`
-                  inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs
+                  touch-target relative inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs
                   font-medium text-brand-text outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring
                 `}
                 href={`${href("accommodations")}#hotel-${detail.stay.id}`}
@@ -102,7 +102,7 @@ export function DayIntro({ day, detail }: { day: TripDay, detail: DayDetail }) {
           {detail.drivingPlan && (
             <Link
               className={`
-                inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium
+                touch-target relative inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium
                 text-brand-text outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring
               `}
               href={`${href("driving")}#drive-${detail.drivingPlan.id}`}

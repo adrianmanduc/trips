@@ -156,7 +156,6 @@ export function RecordSheet<T>({
       onClose={onClose}
       onDelete={onDelete}
       onDiscard={draft.discard}
-      onReload={saver.reload}
       onSave={() => void save()}
     >
       {children({

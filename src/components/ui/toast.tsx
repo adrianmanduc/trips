@@ -74,7 +74,8 @@ function Toasts({ position = "bottom-right" }: { position: ToastPosition }) {
           `,
           // Vertical positioning
           "data-[position*=top]:top-(--toast-inset)",
-          "data-[position*=bottom]:bottom-(--toast-inset)",
+          // Above a page's bottom bar when one is showing (`--toast-bar-offset`, set in base.css).
+          "data-[position*=bottom]:bottom-[calc(var(--toast-inset)+var(--toast-bar-offset,0px))]",
           // Horizontal positioning
           "data-[position*=left]:left-(--toast-inset)",
           "data-[position*=right]:right-(--toast-inset)",

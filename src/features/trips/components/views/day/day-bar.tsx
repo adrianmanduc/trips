@@ -94,13 +94,16 @@ function useOverflowEdges(strip: React.RefObject<HTMLElement | null>, key: strin
   return edges;
 }
 
+/** How wide each faded edge of the link strip is. */
+const FADE_PX = 32;
+
 /** Fades the strip's edges where more links sit out of view, so it reads as scrollable. */
 function edgeMask({ end, start }: { start: boolean, end: boolean }): React.CSSProperties | undefined {
   if (!start && !end) {
     return undefined;
   }
 
-  const mask = `linear-gradient(to right, ${start ? "transparent, black 2rem" : "black"}, ${end ? "black calc(100% - 2rem), transparent" : "black"})`;
+  const mask = `linear-gradient(to right, ${start ? `transparent, black ${FADE_PX}px` : "black"}, ${end ? `black calc(100% - ${FADE_PX}px), transparent` : "black"})`;
 
   return { maskImage: mask, WebkitMaskImage: mask };
 }
@@ -139,10 +142,12 @@ export function DayBar({
       return;
     }
 
-    const outside = link.offsetLeft < list.scrollLeft || link.offsetLeft + link.offsetWidth > list.scrollLeft + list.clientWidth;
+    // A link under a faded edge counts as out of view, and lands clear of the fade.
+    const outside = link.offsetLeft < list.scrollLeft + FADE_PX
+      || link.offsetLeft + link.offsetWidth > list.scrollLeft + list.clientWidth - FADE_PX;
 
     if (outside) {
-      list.scrollTo({ behavior: "smooth", left: link.offsetLeft - 8 });
+      list.scrollTo({ behavior: "smooth", left: Math.max(0, link.offsetLeft - FADE_PX) });
     }
   }, [active]);
 
@@ -212,7 +217,7 @@ export function DayBar({
                 aria-current={active === section.id ? "location" : undefined}
                 className={cn(
                   `
-                    inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition-colors outline-none
+                    touch-target relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition-colors outline-none
                     hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none
                   `,
                   active === section.id ? "bg-brand-subtle font-medium text-foreground" : "text-muted-foreground",

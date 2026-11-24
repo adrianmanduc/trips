@@ -200,7 +200,7 @@ export function SelectField({
               : <SelectValue />}
           </SelectTrigger>
           {/* Opens under the field and scrolls past ~8 options, so a long list (e.g. 40 places) never covers the sheet. */}
-          <SelectContent alignItemWithTrigger={false} className="max-h-[min(20rem,var(--available-height))]">
+          <SelectContent alignItemWithTrigger={false} className="max-h-[min(20rem,var(--available-height))] scrollbar-subtle">
             {items.map((item) => <SelectItem key={item.value} value={item.value}><OptionLabel option={item} /></SelectItem>)}
           </SelectContent>
         </Select>
@@ -265,7 +265,7 @@ export function RowControls({
   const t = useText("trips.edit");
 
   return (
-    <div className="flex shrink-0 gap-0.5">
+    <div className="flex shrink-0 gap-1">
       <MoveButtons downLabel={t("moveDown", { item: label })} index={index} length={length} upLabel={t("moveUp", { item: label })} onMove={onMove} />
       <Button
         iconOnly

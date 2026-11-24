@@ -28,7 +28,7 @@
     "soon": "Soon",
     "delete": "Delete trip",
     "length": "{count, plural, one {# day} other {# days}}",
-    "download": "Download trip file",
+    "download": "Export trip file",
     "loadFailedTitle": "Couldn't load your trips",
     "loadFailedDescription": "Something went wrong while fetching them. Your trips are safe, and nothing was changed. Try again in a moment.",
     "offlineTitle": "You're offline",
@@ -70,7 +70,7 @@
     "moreIssues": "{count, plural, one {and # more problem} other {and # more problems}}",
     "counts": {
       "days": "{count, plural, one {# day} other {# days}}",
-      "undatedSections": "{count, plural, one {# undated section} other {# undated sections}}",
+      "undatedSections": "{count, plural, one {# undated day} other {# undated days}}",
       "items": "{count, plural, one {# itinerary item} other {# itinerary items}}",
       "places": "{count, plural, one {# place} other {# places}}",
       "accommodations": "{count, plural, one {# hotel} other {# hotels}}",
@@ -126,7 +126,9 @@
       "exportFirst": "Want a copy first? Close this and use Export trip file.",
       "understood": "I understand that this trip's current content will be lost",
       "submit": "Replace trip",
-      "done": "Trip replaced from the file"
+      "done": "Trip replaced from the file",
+      "changedMeanwhile": "This trip changed since you opened this, so nothing was replaced. Check that you still want to replace the latest version.",
+      "useLatest": "Replace the latest version instead"
     }
   },
   "duplicate": {
@@ -140,7 +142,7 @@
   "delete": {
     "title": "Delete {title}?",
     "description": "This permanently deletes the trip with all its days, hotels, guides, to-dos and share links. It can't be undone.",
-    "keepCopy": "Want a copy first? Download the trip file from the trip's menu before deleting.",
+    "keepCopy": "Want a copy first? Export the trip file from the trip's menu before deleting.",
     "confirmLabel": "Type the trip name to confirm",
     "submit": "Delete trip",
     "cancel": "Cancel",
@@ -254,7 +256,7 @@
         "done": "Done",
         "open": "Open",
         "due": "Due {date}",
-        "tickFailed": "Couldn't update the task",
+        "tickFailed": "Couldn't update the to-do",
         "retry": "Try again",
         "onDay": "Day {number, number} · {title}"
       },
@@ -265,12 +267,12 @@
         "pace": "Pace"
       },
       "overnightChip": "Overnight · {place}",
-      "drivingPlanLink": "Driving plan",
+      "drivingPlanLink": "Today's drive",
       "seeLocation": "See location",
       "stops": "{count, plural, one {# stop} other {# stops}}",
       "count": "{count, number}",
       "todosLeft": "{count, plural, =0 {All done} one {# to do} other {# to do}}",
-      "backToTop": "Day top: {title}",
+      "backToTop": "Back to the top of {title}",
       "sectionsLabel": "Sections of this day",
       "stayFacts": {
         "checkIn": "Check-in",
@@ -295,7 +297,7 @@
     },
     "summary": {
       "daysTitle": "Day by day",
-      "noDays": "No days yet. Days appear here once the trip has dates or sections.",
+      "noDays": "No days yet. Days appear here once the trip has dates, or when you add an undated day.",
       "planningNotes": "Planning notes",
       "planningNotesEmpty": "Preferences, decisions and open questions for the whole trip go here.",
       "privateDetails": "Private details",
@@ -345,7 +347,7 @@
         "description": "Everything to do before and during the trip.",
         "empty": "No to-dos yet.",
         "left": "{count, plural, =0 {All done} one {# to do} other {# to do}}",
-        "other": "Other tasks",
+        "other": "Other to-dos",
         "title": "To-dos",
         "urgent": "Urgent"
       },
@@ -394,9 +396,8 @@
     "edit": "Edit",
     "editItem": "Edit {item}",
     "draftRestored": "Your unsaved changes from earlier are back. Save them or cancel to drop them.",
-    "conflict": "This trip changed elsewhere since you opened this. Your changes are still here: reload to see the latest, then save again.",
-    "reload": "Reload the trip",
-    "failed": "Couldn't save. Check your connection and try again.",
+    "conflict": "Someone else changed this trip while you were editing. Your edits are kept: tap Save to apply them to the latest version.",
+    "failed": "Couldn't save. Your changes are still here; check your connection and tap Save again.",
     "invalid": "Some of this doesn't fit the rest of the trip. Check the highlighted fields.",
     "keepEditing": "Keep editing",
     "discard": "Discard changes",
@@ -460,7 +461,7 @@
       "rhythmNote": "Rhythm note",
       "night": "The night",
       "hotel": "Hotel",
-      "hotelHint": "Where you sleep this night. Add hotels on the Hotels page.",
+      "hotelHint": "Pick one of the trip's hotels, or add a new one.",
       "noHotel": "No hotel",
       "overnight": "Overnight",
       "overnightKind": {
@@ -519,7 +520,9 @@
       "newHotelLater": "Add the address, check-in times and what's included on the Hotels page.",
       "titleRequired": "Give the day a title.",
       "walkLinkInvalid": "Use a link that starts with http:// or https://.",
-      "planBTextRequired": "Say what you would do instead."
+      "planBTextRequired": "Say what you would do instead.",
+      "nightTitle": "Where you sleep",
+      "noHotelNight": "No hotel tonight"
     },
     "checkFields": "Check the highlighted fields.",
     "linkLabel": "Label",
@@ -628,7 +631,7 @@
       "parking": "Parking",
       "facilities": "Facilities",
       "booking": "Booking",
-      "bookingHint": "Only people who plan this trip see these.",
+      "bookingHint": "Private: Highlights share links never show these.",
       "status": "Status",
       "notSet": "Not set",
       "statusNote": "Status note",
@@ -663,7 +666,7 @@
       "links": "Links",
       "linkInvalid": "Links need an address that starts with http:// or https://.",
       "booking": "Booking",
-      "bookingHint": "Only people who plan this trip see these.",
+      "bookingHint": "Private: Highlights share links never show these.",
       "status": "Status",
       "notSet": "Not set",
       "reservationUrl": "Reservation link",
@@ -753,7 +756,7 @@
     },
     "private": {
       "title": "Private details",
-      "hint": "Only people who plan this trip see these, and anyone you give a full-trip link. Highlights links never show them.",
+      "hint": "Private: for the people who plan this trip and anyone with a Full trip link. Highlights share links never show them.",
       "add": "Add a private detail",
       "categories": {
         "booking_reference": "Booking reference",
@@ -797,16 +800,17 @@
       "nameRequired": "Say what the booking is for.",
       "status": "Status",
       "detail": "Details",
-      "detailHint": "Only people who plan this trip see this, e.g. times or who booked.",
+      "detailHint": "e.g. times or who booked. Private: Highlights share links never show it.",
       "link": "Reservation link",
       "linkInvalid": "Use a link that starts with http:// or https://.",
       "editNote": "Edit booking note",
       "noteTitle": "Booking note",
       "note": "Note",
-      "noteHint": "Shown above the day's bookings. Only people who plan this trip see it.",
+      "noteHint": "Shown above the day's bookings. Private: Highlights share links never show it.",
       "deleteTitle": "Delete this booking?",
       "deleteDescription": "It's removed from the day, with its private details. This can't be undone.",
-      "deleteConfirm": "Delete booking"
+      "deleteConfirm": "Delete booking",
+      "addNote": "Add booking note"
     },
     "note": {
       "addTitle": "Add note",
@@ -820,7 +824,7 @@
       "aboutHint": "Pick an entry to show the note under it on the timeline.",
       "theDay": "The whole day",
       "shareable": "Show on share links",
-      "shareableHint": "Off keeps it for the people who plan this trip.",
+      "shareableHint": "Off keeps it private: Highlights share links won't show it.",
       "deleteTitle": "Delete this note?",
       "deleteDescription": "This can't be undone.",
       "deleteConfirm": "Delete note"
@@ -840,7 +844,7 @@
       "category": "Category",
       "noCategory": "No category",
       "shareable": "Show on share links",
-      "shareableHint": "Off keeps it for the people who plan this trip.",
+      "shareableHint": "Off keeps it private: Highlights share links won't show it.",
       "deleteTitle": "Delete this to-do?",
       "deleteDescription": "It's removed from its day and from Trip To-dos. This can't be undone.",
       "deleteConfirm": "Delete to-do"
@@ -889,7 +893,7 @@
       "privateTitle": "Trip-wide private details",
       "editPrivate": "Edit private details"
     },
-    "gone": "This was deleted elsewhere, so there's nothing left to save. Close the sheet to see the latest.",
-    "conflictToast": "This trip changed elsewhere, so nothing was saved. It now shows the latest; try again."
+    "gone": "Someone else deleted this, so there's nothing left to save. Close the sheet to see the latest.",
+    "conflictToast": "Someone else changed this trip, so nothing was saved. It now shows the latest; try again."
   }
 }

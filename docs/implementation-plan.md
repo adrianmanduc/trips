@@ -546,8 +546,8 @@ shareable view), modelled on the NZ guide's day card (decided in the slice 2 rev
 day bar (day disc back to the top, quick links to every section present with the one being read
 marked, previous/next day), an intro card (day number and date, theme, title, description,
 Start/Travel/Pace strip, rhythm note, overnight and driving-plan chips), then the sections below,
-empty ones left out. Every section is a card that folds: Plan opens all; Travel opens the Timeline
-and To-dos; a quick link or a `#<section>` link opens its section. On trip pages other than the
+empty ones left out. Every section is a card that folds: Plan opens all; Travel opens the Timeline,
+Getting around (with the drive's "Open in Google Maps") and To-dos; a quick link or a `#<section>` link opens its section. On trip pages other than the
 summary the shell's back link names the trip and returns to its summary; the summary keeps
 "All trips". `TodoList` (shared with Trip To-dos) ticks with `useSetTodoStatus` for viewers who
 hold `todo.setStatus` (`canTickTodos`: members in v1), rolls back with a retry toast on failure,
@@ -626,15 +626,17 @@ entries.
 Delivered in four slices (day-first). **Slice 1 (done):** the editing foundation in
 `components/edit/`: edit controls only in Plan for viewers who may edit (`useCanEdit`); one
 `EditSheet` per record (side sheet on desktop, full-height bottom sheet on phones, explicit
-Save, discard confirmation, conflict message with Reload); drafts kept in session storage
+Save, discard confirmation, conflict message beside Save); drafts kept in session storage
 (`useEditDraft`) so input survives locking or a reload; `useSaveTripChanges` sends single-record
 changes with the record's version (`expectedRevision` only for multi-record edits);
 `RecordSheet` wraps it with places created inline (`PlaceSelectField`, `PlaceListField`, a Maps
 link keeps its coordinates). Feature forms keep the `useState` + `FormField` pattern (not the
 react-hook-form kit). Built on it: Trip settings (`plan/settings`: name, summary, countries,
-time zone, "We're renting a car"; dates read-only until WP9), the day overview, and per-section
+time zone, "We're renting a car"; dates read-only until WP9), the day overview, tonight's hotel
+or overnight ("Where you sleep", from the Hotel pencil), and per-section
 sheets for getting around, optional ideas, Plan B, walks and weather (up to 10 places); an
-"Add to this day" menu for missing sections; add and delete undated days. **Slice 2 (done):**
+"Add to this day" menu for missing sections; add undated days, and delete one from its Edit
+day sheet. **Slice 2 (done):**
 timeline entries in Plan: an `ItemSheet` (time first, so changing a time is two taps; title,
 kind, priority, details, places or a meal slot's options, location, Google place id, links,
 optional exact start/end times and zone, hotel and drive links, and a Day select that moves the
@@ -659,7 +661,8 @@ the shared `recordChange` (`record-changes.ts`). Deleting a record clears refere
 **Slice 4 (done):** the planning records, builders in `domain/edit/planning-changes.ts` and
 `private-details.ts`, sheets in `components/edit/planning-sheets.tsx`. On a day (Plan editors):
 the Add menu adds a to-do, note or booking; bookings, to-dos and notes get an edit button each
-and an Add button in their section; the Bookings heading edits the day's private booking note;
+and an Add button in their section; Bookings has an "Add booking note" button for the day's private
+booking note;
 a note on a timeline entry is edited from the entry, and a day note can be moved under an entry
 ("About"). Trip To-dos adds to-dos (from a category, into it) and categories, edits both, and
 moves categories up and down; planners also see empty categories. A to-do is one record on

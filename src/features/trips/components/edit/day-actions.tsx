@@ -1,18 +1,16 @@
 "use client";
 
-import { CalendarPlusIcon, Trash2Icon } from "lucide-react";
+import { CalendarPlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
-import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
-import { deleteChange, renumberChanges } from "../../domain/edit/record-changes";
+import { renumberChanges } from "../../domain/edit/record-changes";
 import { useTripContext } from "../shell/trip-context";
 
-import { useRecordVersion, useSaveTripChanges } from "./use-save-trip-changes";
+import { useSaveTripChanges } from "./use-save-trip-changes";
 
 import type { TripChange } from "../../schema/trip-changes";
 
@@ -50,42 +48,5 @@ export function AddUndatedDayButton({ onDone }: { onDone?: () => void }) {
       <CalendarPlusIcon aria-hidden="true" />
       {t("addUndated")}
     </Button>
-  );
-}
-
-/**
- * Deletes an undated day after confirming (everything on it goes too). Days
- * that come from the trip's dates are removed by changing the dates instead.
- */
-export function DeleteDayButton({ sectionId }: { sectionId: string }) {
-  const t = useText("trips.edit.day");
-  const router = useRouter();
-  const { layout, tripId } = useTripContext();
-  const saver = useSaveTripChanges();
-  const versionOf = useRecordVersion();
-  const [confirming, setConfirming] = useState(false);
-
-  const remove = async () => {
-    if (await saver.save([deleteChange("section", sectionId, versionOf(sectionId))], { toastOnError: "delete" })) {
-      router.push(routes.tripPage(tripId, layout));
-    }
-  };
-
-  return (
-    <>
-      <Button color="destructive" loading={saver.isSaving} size="sm" variant="ghost" onClick={() => setConfirming(true)}>
-        <Trash2Icon aria-hidden="true" />
-        {t("deleteDay")}
-      </Button>
-      <ConfirmationDialog
-        cancelLabel={t("keep")}
-        confirmLabel={t("deleteConfirm")}
-        description={t("deleteDescription")}
-        open={confirming}
-        title={t("deleteTitle")}
-        onConfirm={() => void remove()}
-        onOpenChange={setConfirming}
-      />
-    </>
   );
 }

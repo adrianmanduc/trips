@@ -121,14 +121,15 @@ export function TripCard({ trip }: { trip: TripListItem }) {
         )}
         {today && (
           <Button
-            className="relative z-10 mt-2 w-full justify-start sm:w-fit"
+            // Grows to two lines so today's title fits on a phone ("Day 6 · Te Anau → Wānaka").
+            className="relative z-10 mt-2 h-auto min-h-11 w-full justify-start py-2 whitespace-normal sm:w-fit"
             color="brand"
             href={today.sectionId ? routes.tripTravelDay(trip.id, today.sectionId) : routes.tripTravel(trip.id)}
             size="lg"
             startContent={<CalendarCheckIcon aria-hidden="true" />}
             variant="flat"
           >
-            <span className="truncate">
+            <span className="line-clamp-2 text-start">
               {today.title
                 ? t("todayWithTitle", { day: today.dayNumber, title: today.title })
                 : t("today", { day: today.dayNumber })}

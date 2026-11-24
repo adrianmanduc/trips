@@ -1,10 +1,12 @@
 "use client";
 
-import { CarFrontIcon, ParkingSquareIcon } from "lucide-react";
+import { CarFrontIcon, NavigationIcon, ParkingSquareIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
 
+import { directionsLink } from "../../../domain/driving-guide";
 import { mapsLinkFor } from "../../../domain/maps-url";
 import { useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
@@ -27,10 +29,15 @@ function Row({ children, icon: Icon, title }: { icon: LucideIcon, title: string,
   );
 }
 
-/** The drive and parking as compact rows; the driving guide holds the full route. */
+/**
+ * The drive and parking as compact rows. The drive opens straight in Google
+ * Maps with its stops (what a driver needs that morning); the driving guide
+ * holds the full route, stops and parking tips.
+ */
 export function DayGettingAround({ detail }: { detail: DayDetail }) {
   const t = useText("trips.trip.day");
-  const { layout, tripId } = useTripContext();
+  const tDriving = useText("trips.trip.guides.driving");
+  const { layout, model, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
   const plan = detail.drivingPlan;
   const parking = detail.section.details.parking;
@@ -42,6 +49,7 @@ export function DayGettingAround({ detail }: { detail: DayDetail }) {
         const from = plan.origin?.text;
         const to = plan.destination?.text;
         const route = from && to ? t("driveRoute", { from, to }) : null;
+        const directions = directionsLink(plan, model.trip.places);
         const facts = [
           route === plan.title ? null : route,
           plan.estimatedTravel,
@@ -52,6 +60,20 @@ export function DayGettingAround({ detail }: { detail: DayDetail }) {
         return (
           <Row icon={CarFrontIcon} title={plan.title}>
             {facts && <p className="text-sm text-muted-foreground tabular-nums">{facts}</p>}
+            {directions && (
+              <Button
+                className="mt-1.5 self-start"
+                color="primary"
+                href={directions}
+                rel="noopener noreferrer"
+                size="sm"
+                target="_blank"
+                variant="filled"
+              >
+                <NavigationIcon aria-hidden="true" />
+                {tDriving("openDirections")}
+              </Button>
+            )}
             <Link
               className={`
                 inline-flex min-h-11 items-center self-start text-sm font-medium text-brand-text underline-offset-4 outline-none

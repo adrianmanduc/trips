@@ -1,11 +1,12 @@
 -- Replacing a trip's content from a snapshot (import into an existing trip):
 -- the trip keeps its identity, everything it held is replaced, the revision
--- check and tenancy hold, and other trips are untouched.
+-- check and tenancy hold, a file that fails validation changes nothing, and
+-- other trips are untouched.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(15);
 
 insert into public.workspaces (id, name) values
   ('0a000000-0000-4000-8000-000000000000', 'Workspace A'),
@@ -67,8 +68,28 @@ select throws_ok(
 
 select throws_ok(
   $sql$select public.trip_replace_from_snapshot('0b000000-0000-4000-8000-000000000000',
-    'a0000000-0000-4000-8000-000000000000', null, (select snapshot from replacement), null)$sql$,
+    'a0000000-0000-4000-8000-000000000000', 1, (select snapshot from replacement), null)$sql$,
   'TR404', null, 'a trip cannot be replaced from another workspace'
+);
+
+select throws_ok(
+  $sql$select public.trip_replace_from_snapshot('0a000000-0000-4000-8000-000000000000',
+    'a0000000-0000-4000-8000-000000000000', null, (select snapshot from replacement), null)$sql$,
+  'TR422', null, 'replacing without naming the revision is refused'
+);
+
+-- A file whose day falls outside its own dates fails validation after the old content was emptied.
+select throws_ok(
+  $sql$select public.trip_replace_from_snapshot('0a000000-0000-4000-8000-000000000000',
+    'a0000000-0000-4000-8000-000000000000', 1,
+    jsonb_set((select snapshot from replacement), '{sections,0,date}', '"2027-05-01"'), null)$sql$,
+  'TR422', null, 'a file that fails validation is refused'
+);
+
+select is(
+  (select array_agg(title order by sort_order) from public.trip_sections where trip_id = 'a0000000-0000-4000-8000-000000000000'),
+  array['Old day 1', 'Old day 2'],
+  'a refused replace leaves the trip as it was'
 );
 
 select throws_ok(

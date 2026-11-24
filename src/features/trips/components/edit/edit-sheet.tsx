@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCwIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 
 import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
@@ -45,8 +45,6 @@ type EditSheetProps = {
   /** The draft was restored from an earlier visit. */
   restored?: boolean,
   error?: SaveError | null,
-  /** Refetches the trip after a conflict; the input stays. */
-  onReload?: () => void,
   /** A message for an invalid save that no field shows. */
   formError?: string | null,
   /** Offers Delete in the footer (the caller confirms). */
@@ -60,11 +58,12 @@ type EditSheetProps = {
  * Where one record is edited in Plan: a side sheet on desktop and a
  * full-height bottom sheet on phones, the form scrolling between a header
  * and a footer that stays above the keyboard. Closing with unsaved changes
- * asks first; it can't close while saving. A conflict keeps the input and
- * offers to reload the latest trip.
+ * asks first; it can't close while saving. Why a save didn't go through
+ * shows beside Save, where the person is looking; after a conflict the
+ * input stays and the next Save applies it to the latest trip.
  */
 export function EditSheet({
-  children, description, error, formError, goneMessage, isDirty, isSaving, onClose, onDelete, onDiscard, onReload, onSave, open, restored = false,
+  children, description, error, formError, goneMessage, isDirty, isSaving, onClose, onDelete, onDiscard, onSave, open, restored = false,
   saveLabel, title,
 }: EditSheetProps) {
   const t = useText("trips.edit");
@@ -106,38 +105,33 @@ export function EditSheet({
               <SheetTitle>{title}</SheetTitle>
               {description && <SheetDescription>{description}</SheetDescription>}
             </SheetHeader>
-            <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
+            <div className="flex min-h-0 flex-1 scrollbar-subtle flex-col gap-5 overflow-y-auto overscroll-contain p-5">
               {restored && <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">{t("draftRestored")}</p>}
-              {error?.kind === "conflict" && (
-                <div className="flex flex-col items-start gap-2 rounded-xl border border-callout-alert-border bg-callout-alert px-3 py-2.5 text-sm" role="alert">
-                  <p>{t("conflict")}</p>
-                  {onReload && (
-                    <Button color="secondary" size="sm" type="button" variant="outline" onClick={onReload}>
-                      <RotateCwIcon aria-hidden="true" />
-                      {t("reload")}
-                    </Button>
-                  )}
-                </div>
-              )}
-              {(formError || error?.kind === "failed") && (
-                <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive" role="alert">
-                  {formError ?? t("failed")}
-                </p>
-              )}
               {goneMessage
                 ? <p className="rounded-xl border border-callout-alert-border bg-callout-alert px-3 py-2.5 text-sm" role="alert">{goneMessage}</p>
                 : children}
             </div>
-            <SheetFooter className="flex-row items-center gap-2 border-t border-border bg-background px-5 py-3">
-              {onDelete && !goneMessage && (
-                <Button color="destructive" disabled={isSaving} type="button" variant="ghost" onClick={onDelete}>
-                  <Trash2Icon aria-hidden="true" />
-                  {t("delete")}
-                </Button>
+            <SheetFooter className="flex-col gap-2 border-t border-border bg-background px-5 py-3">
+              {/* Next to Save, so a save that didn't go through is never missed at the top of a long form. */}
+              {error?.kind === "conflict" && (
+                <p className="rounded-xl border border-callout-alert-border bg-callout-alert px-3 py-2 text-sm" role="alert">{t("conflict")}</p>
               )}
-              <div className="ms-auto flex gap-2">
-                <Button color="secondary" disabled={isSaving} type="button" variant="outline" onClick={requestClose}>{t("cancel")}</Button>
-                <Button disabled={Boolean(goneMessage)} loading={isSaving} type="submit">{saveLabel ?? t("save")}</Button>
+              {(formError || error?.kind === "failed") && (
+                <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">
+                  {formError ?? t("failed")}
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                {onDelete && !goneMessage && (
+                  <Button color="destructive" disabled={isSaving} type="button" variant="ghost" onClick={onDelete}>
+                    <Trash2Icon aria-hidden="true" />
+                    {t("delete")}
+                  </Button>
+                )}
+                <div className="ms-auto flex gap-2">
+                  <Button color="secondary" disabled={isSaving} type="button" variant="outline" onClick={requestClose}>{t("cancel")}</Button>
+                  <Button disabled={Boolean(goneMessage)} loading={isSaving} type="submit">{saveLabel ?? t("save")}</Button>
+                </div>
               </div>
             </SheetFooter>
           </form>

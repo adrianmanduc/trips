@@ -64,6 +64,7 @@ export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelL
   const { href } = useTripPage(tripId, layout);
   const place = stay.placeId ? model.trip.places.find((candidate) => candidate.id === stay.placeId) : undefined;
   const status = privateField(stay, "status") as keyof typeof BOOKING_CHIP | undefined;
+  const statusNote = privateField(stay, "statusNote");
   const reservationUrl = privateField(stay, "reservationUrl");
   const freeCancellation = privateField(stay, "freeCancellationUntil");
   const note = privateField(stay, "note");
@@ -87,6 +88,7 @@ export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelL
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-lg font-semibold tracking-tight wrap-anywhere">{stay.name}</p>
           {status && <Chip className={BOOKING_CHIP[status]}>{t(`bookingStatus.${status}`)}</Chip>}
+          {statusNote && <span className="text-sm text-muted-foreground">{statusNote}</span>}
         </div>
         {stay.area && <p className="text-sm text-muted-foreground">{stay.area}</p>}
       </div>

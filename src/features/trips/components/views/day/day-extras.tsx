@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CloudSunIcon, ExternalLinkIcon, FootprintsIcon, PlusIcon
+  CloudSunIcon, ExternalLinkIcon, FootprintsIcon, PencilIcon, PlusIcon
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,12 @@ export function AddRowButton({ children, onClick }: { children: React.ReactNode,
 /**
  * Bookings for the day: name and status for everyone; detail lines, links
  * and the booking note only in the complete trip. With `onEdit` (Plan
- * editors) each booking gets an edit button and the list an "Add booking".
+ * editors) each booking gets an edit button and the list an "Add booking";
+ * with `onEditNote`, an "Add/Edit booking note" button beside it.
  */
-export function DayBookings({ onEdit, section }: { section: Section, onEdit?: (bookingId: string | null) => void }) {
+export function DayBookings({
+  onEdit, onEditNote, section,
+}: { section: Section, onEdit?: (bookingId: string | null) => void, onEditNote?: () => void }) {
   const t = useText("trips.trip.day");
   const tEdit = useText("trips.edit.booking");
   const bookingNote = "bookingNote" in section ? section.bookingNote : undefined;
@@ -69,7 +72,18 @@ export function DayBookings({ onEdit, section }: { section: Section, onEdit?: (b
           ))}
         </ul>
       )}
-      {onEdit && <AddRowButton onClick={() => onEdit(null)}>{tEdit("add")}</AddRowButton>}
+      {(onEdit || onEditNote) && (
+        <div className="flex flex-wrap gap-2">
+          {onEdit && <AddRowButton onClick={() => onEdit(null)}>{tEdit("add")}</AddRowButton>}
+          {/* The day's private booking note: named for what it does, not hidden behind the heading's pencil. */}
+          {onEditNote && (
+            <Button className="self-start" color="secondary" size="sm" variant="ghost" onClick={onEditNote}>
+              <PencilIcon aria-hidden="true" />
+              {bookingNote ? tEdit("editNote") : tEdit("addNote")}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

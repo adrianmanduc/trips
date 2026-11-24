@@ -246,7 +246,7 @@ describe("DayView editing", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Plan B" })).toBeNull());
   });
 
-  it("keeps the input and offers a reload when the day changed elsewhere", async () => {
+  it("keeps the input and explains the conflict beside Save when the day changed elsewhere", async () => {
     mocks.applyTripChanges.mockRejectedValueOnce(new AxiosError("Conflict", "ERR_BAD_REQUEST", undefined, undefined, {
       config: { headers: new AxiosHeaders() }, data: { details: { code: "stale_version" } }, headers: {}, status: 409, statusText: "Conflict",
     }));
@@ -258,8 +258,8 @@ describe("DayView editing", () => {
     fireEvent.change(sheet.getByLabelText("When"), { target: { value: "If the pass is closed" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
-    expect(await sheet.findByText(/changed elsewhere/)).not.toBeNull();
-    expect(sheet.getByRole("button", { name: "Reload the trip" })).not.toBeNull();
+    expect(await sheet.findByText(/Someone else changed this trip/)).not.toBeNull();
+    expect(sheet.queryByRole("button", { name: "Reload the trip" })).toBeNull();
     expect((sheet.getByLabelText("When") as HTMLInputElement).value).toBe("If the pass is closed");
   });
 
@@ -285,7 +285,7 @@ describe("DayView editing", () => {
     const sheet = within(await screen.findByRole("dialog"));
     fireEvent.change(sheet.getByLabelText("Title"), { target: { value: "Arrival day" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
-    expect(await sheet.findByText(/changed elsewhere/)).not.toBeNull();
+    expect(await sheet.findByText(/Someone else changed this trip/)).not.toBeNull();
 
     // The form now shows their description, and keeps this person's title.
     await waitFor(() => expect((sheet.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Rewritten by the other planner"));
@@ -520,5 +520,37 @@ describe("DayView bookings, to-dos, notes and private details", () => {
     const sheet = within(await screen.findByRole("dialog"));
 
     expect((sheet.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("Blue Door closes at 15:00");
+  });
+
+  it("edits where the night is spent from the Hotel heading", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Hotel" }));
+    const sheet = await screen.findByRole("dialog", { name: "Where you sleep" });
+
+    // A hotel is set, so the no-hotel overnight fields stay out of the way.
+    expect(within(sheet).queryByText("No hotel tonight")).toBeNull();
+  });
+
+  it("edits the day's booking note from its own button in Bookings", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    expect(day.queryByRole("button", { name: "Add booking note" })).toBeNull();
+    fireEvent.click(day.getByRole("button", { name: "Edit booking note" }));
+
+    expect(await screen.findByRole("dialog")).not.toBeNull();
+  });
+
+  it("offers Delete in the Edit day sheet for an undated day only", async () => {
+    const dated = renderDay(ids.day1, { layout: "plan", model: editable });
+    fireEvent.click(dated.getByRole("button", { name: "Edit day" }));
+    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Delete" })).toBeNull();
+    cleanup();
+
+    const undated = renderDay(ids.ideas, { layout: "plan", model: editable });
+    fireEvent.click(undated.getByRole("button", { name: "Edit day" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Delete this day?")).not.toBeNull();
   });
 });

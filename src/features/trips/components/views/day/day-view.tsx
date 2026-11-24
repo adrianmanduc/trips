@@ -13,7 +13,6 @@ import {
 import { useText } from "@/hooks/use-text";
 
 import { describeDayDetail } from "../../../domain/day-detail";
-import { DeleteDayButton } from "../../edit/day-actions";
 import { DaySheet } from "../../edit/day-sheets";
 import { ItemSheet } from "../../edit/item-sheet";
 import {
@@ -43,17 +42,17 @@ type SectionId = "timeline" | "stay" | "getting-around" | "bookings" | "todos" |
 
 type SectionSpec = { id: SectionId, icon: LucideIcon, title: string, aside?: string, body: ReactNode };
 
-/** Sections that start open in Travel, where the moment's plan comes first; Plan opens everything. */
-const TRAVEL_OPEN: readonly SectionId[] = ["timeline", "todos"];
+/** Sections that start open in Travel, where the moment's plan comes first (and the drive's directions); Plan opens everything. */
+const TRAVEL_OPEN: readonly SectionId[] = ["timeline", "getting-around", "todos"];
 
 function initiallyOpen(layout: TripLayout, ids: SectionId[]): Set<string> {
   return new Set(layout === "plan" ? ids : ids.filter((id) => TRAVEL_OPEN.includes(id)));
 }
 
 /** A record of the day being added (id null) or edited in its sheet. */
-type RecordEditing = { kind: "item" | "booking" | "todo" | "note", id: string | null } | { kind: "booking-note" };
+type RecordEditing = { kind: "item" | "booking" | "todo" | "note" | "booking-note", id: string | null };
 
-type EditRecord = (kind: "item" | "booking" | "todo" | "note", id: string | null) => void;
+type EditRecord = (kind: RecordEditing["kind"], id: string | null) => void;
 
 /** The day's sections in page order, leaving out any with nothing to show. With `edit` (Plan editors) records get edit and add buttons. */
 function useDaySections(detail: DayDetail, edit?: EditRecord): SectionSpec[] {
@@ -82,7 +81,7 @@ function useDaySections(detail: DayDetail, edit?: EditRecord): SectionSpec[] {
     },
     (detail.section.bookings.length > 0 || Boolean(bookingNote)) && {
       aside: detail.section.bookings.length > 0 ? t("count", { count: detail.section.bookings.length }) : undefined,
-      body: <DayBookings section={detail.section} onEdit={editAs("booking")} />,
+      body: <DayBookings section={detail.section} onEdit={editAs("booking")} onEditNote={edit ? () => edit("booking-note", null) : undefined} />,
       icon: TicketIcon,
       id: "bookings",
       title: t("sections.bookings"),
@@ -123,8 +122,9 @@ function useDaySections(detail: DayDetail, edit?: EditRecord): SectionSpec[] {
   return sections.filter((section): section is SectionSpec => Boolean(section));
 }
 
-/** Day sections that have their own edit sheet. */
+/** Day sections whose heading pencil edits the whole section, in its own sheet. */
 const SECTION_SHEETS: Partial<Record<SectionId, DaySheetKind>> = {
+  stay: "night",
   "getting-around": "getting-around",
   ideas: "ideas",
   "plan-b": "plan-b",
@@ -132,18 +132,19 @@ const SECTION_SHEETS: Partial<Record<SectionId, DaySheetKind>> = {
   weather: "weather",
 };
 
-/** Sections an editor can add to a day that doesn't have them yet. */
-const ADDABLE: readonly DaySheetKind[] = ["getting-around", "ideas", "plan-b", "walks", "weather"];
+/** Sections an editor can add to a day that doesn't have them yet (tonight's hotel is the Hotel section). */
+const ADDABLE: readonly DaySheetKind[] = ["night", "getting-around", "ideas", "plan-b", "walks", "weather"];
+
+/** The page section each addable sheet fills. */
+const sectionOfSheet = (kind: DaySheetKind): string => (kind === "night" ? "stay" : kind);
 
 /** Plan editors: edit the day's overview, add a record to the day, or a section it doesn't have yet. */
 function DayEditBar({
-  missing, onAdd, onEdit, sectionId, undated,
+  missing, onAdd, onEdit,
 }: {
   missing: readonly DaySheetKind[],
   onEdit: (kind: DaySheetKind) => void,
-  onAdd: (kind: "item" | "booking" | "todo" | "note") => void,
-  sectionId: string,
-  undated: boolean
+  onAdd: (kind: "item" | "booking" | "todo" | "note") => void
 }) {
   const tItem = useText("trips.edit.item");
   const tRecords = useText("trips.edit.dayRecords");
@@ -152,6 +153,7 @@ function DayEditBar({
   const label: Record<DaySheetKind, string> = {
     "getting-around": tSections("gettingAround"),
     ideas: tSections("ideas"),
+    night: tSections("stay"),
     overview: t("edit"),
     "plan-b": tSections("planB"),
     walks: tSections("walks"),
@@ -160,7 +162,6 @@ function DayEditBar({
 
   return (
     <div className="-mt-1 flex flex-wrap items-center justify-end gap-2">
-      {undated && <DeleteDayButton sectionId={sectionId} />}
       <Button color="secondary" size="sm" variant="outline" onClick={() => onEdit("overview")}>
         <PencilIcon aria-hidden="true" />
         {t("edit")}
@@ -204,13 +205,12 @@ function DayNotFound() {
 
 function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
   const tEdit = useText("trips.edit.day");
-  const tBooking = useText("trips.edit.booking");
   const { days, layout, model } = useTripContext();
   const canEdit = useCanEdit();
   const [recordEditing, setRecordEditing] = useState<RecordEditing | null>(null);
   const sections = useDaySections(detail, canEdit ? (kind, id) => setRecordEditing({ id, kind }) : undefined);
   const [editing, setEditing] = useState<DaySheetKind | null>(null);
-  const missing = ADDABLE.filter((kind) => !sections.some((section) => section.id === kind)
+  const missing = ADDABLE.filter((kind) => !sections.some((section) => section.id === sectionOfSheet(kind))
     && (kind !== "getting-around" || model.trip.rentsCar));
   const [open, setOpen] = useState(() => initiallyOpen(layout, sections.map((section) => section.id)));
   const day = days[index];
@@ -269,8 +269,6 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
       {canEdit && (
         <DayEditBar
           missing={missing}
-          sectionId={detail.section.id}
-          undated={!detail.section.date}
           onAdd={(kind) => setRecordEditing({ id: null, kind })}
           onEdit={setEditing}
         />
@@ -284,14 +282,14 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
           <DaySection
             key={id}
             aside={open.has(id) ? undefined : aside}
-            editLabel={id === "bookings" ? tBooking("editNote") : tEdit("editSection", { section: title })}
+            editLabel={tEdit("editSection", { section: title })}
             icon={icon}
             id={id}
             open={open.has(id)}
             title={title}
             onEdit={canEdit && sheet
               ? () => setEditing(sheet)
-              : canEdit && id === "bookings" ? () => setRecordEditing({ kind: "booking-note" }) : undefined}
+              : undefined}
             onOpenChange={(isOpen) => setSectionOpen(id, isOpen)}
           >
             {body}
@@ -332,7 +330,8 @@ function RecordEditor({ editing, onClose, sectionId }: { editing: RecordEditing,
  * description, rhythm, overnight), then the timeline first, the stay,
  * getting around, bookings, to-dos (`#todos`), notes and tips, optional
  * ideas, Plan B, walks and weather. Empty sections are left out. Every
- * section folds: Plan opens them all; Travel opens the timeline and to-dos.
+ * section folds: Plan opens them all; Travel opens the timeline, getting
+ * around (the drive's directions) and to-dos.
  */
 export function DayView({ sectionId }: { sectionId: string }) {
   const { days, model } = useTripContext();

@@ -48,3 +48,20 @@
     scroll-behavior: auto;
   }
 }
+
+/*
+ * Room for a bottom bar under toasts: while a page shows one (the trip's
+ * bar below lg, a page's action bar on phones), toasts sit above it instead
+ * of covering the tabs or actions.
+ */
+@media (width < 64rem) {
+  :root:has([data-mobile-action-bar="until-lg"]) {
+    --toast-bar-offset: 5.5rem;
+  }
+}
+
+@media (width < 40rem) {
+  :root:has([data-mobile-action-bar=""]) {
+    --toast-bar-offset: 5.5rem;
+  }
+}
