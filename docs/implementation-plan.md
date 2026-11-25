@@ -747,7 +747,7 @@ list's type-the-name dialog (`DeleteTripDialog`, now taking `onDeleted`) and the
   status; concurrent change invalidates the confirmation; the deleted trip's admin URLs and every
   one of its share links stop working immediately.
 
-### WP10 — Share links and viewer access (after WP7; settings UI after WP8)
+### WP10 — Share links and viewer access (done)
 **Slice 1 (done): Share links in Settings and Preview as viewer.** Migration
 `20261124120000_share_link_functions.sql` adds workspace-scoped `share_links_list` (never the hash),
 `share_link_create` (live at once; a password is required; at most 20 per trip),
@@ -783,6 +783,17 @@ ticking; Lock sits in the header and the More sheet; a Highlights `resources` UR
 `next.config.ts` sets `X-Robots-Tag: noindex, nofollow` and `Cache-Control: private, no-store` on
 `/share/:path*` (Next sends its own stricter no-store for dynamic pages). The preview stays a
 Summary-only view for now.
+**Slice 3 (done): viewer download and leak tests.** `GET /share/<linkId>/download` (the link's
+session, else the gate) returns `exportForViewer`: the trip from `getTrip` for that viewer, so a
+Highlights file is the Highlights projection, in `{ format: "trip-share", schemaVersion, trip }`.
+The envelope does **not** record the access level (viewers never see a level name; DECISIONS), and
+import refuses it. Viewers find Download beside Lock in the header and the More sheet.
+`share.int.test.ts` creates real links on the rich fixture trip, unlocks them through the real
+handler with real argon2 hashes and downloads through the real route: no `SENTINEL-*` value, hash or
+link name in a Highlights file, every sentinel in a Full trip one; a session never opens another
+link; a new password, switching off or changing the level ends open sessions, independently for
+two links on one trip. Checking rendered HTML and RSC payloads for sentinels needs a running build
+and moves to WP11's Playwright suite.
 - **Settings → Share links** (admins, `trip.share.manage`): list the trip's links with name, access
   level, enabled state and last used; create a link (name, access level `Full trip` or `Highlights`,
   password), copy its URL, rotate its password, change its access level, disable or delete it. The

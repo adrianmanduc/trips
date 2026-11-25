@@ -162,8 +162,8 @@ type ButtonStyle = {
 };
 
 /**
- * A button's classes for an element `Button` can't render, such as an
- * `<a download>` (a file download is not a page navigation).
+ * A button's classes for an element `Button` can't render, such as a
+ * plain `<a>` to a file download (not a page navigation).
  */
 export function buttonClassName({
   className, color = "primary", size = "md", variant = "filled",

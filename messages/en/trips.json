@@ -1031,6 +1031,8 @@
       "description": "It may have been switched off or deleted, or the address may be wrong. Ask the person who shared it for a new link."
     },
     "lock": "Lock this trip",
-    "lockHint": "Forget the password in this browser"
+    "lockHint": "Forget the password in this browser",
+    "download": "Download this trip",
+    "downloadHint": "Save the trip as a file, as you see it here"
   }
 }

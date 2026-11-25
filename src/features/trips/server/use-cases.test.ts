@@ -83,6 +83,22 @@ describe("trip service", () => {
     expect(model).not.toHaveProperty("revision");
   });
 
+  it("hands a viewer a download of exactly what they see, which import refuses and which names no level", async () => {
+    const { repository } = fakeRepository();
+    const service = createTripService({ repository });
+
+    const shareable = await service.exportForViewer(highlights, document.id);
+    const complete = await service.exportForViewer(full, document.id);
+    const file = JSON.stringify(shareable.document);
+
+    expect(shareable.document).toMatchObject({ format: "trip-share", schemaVersion: document.schemaVersion });
+    expect(shareable.filename).toBe(`${document.slug}.shared-trip.json`);
+    expect(file).not.toContain("SENTINEL");
+    expect(file).not.toMatch(/highlights|shareable|"full"/i);
+    expect(JSON.stringify(complete.document)).toContain("SENTINEL-PRICE");
+    expect(service.previewImport(member, file)).toMatchObject({ ok: false });
+  });
+
   it("hides other trips from link viewers", async () => {
     const { repository } = fakeRepository();
 

@@ -46,7 +46,7 @@ function TripMenu({ trip }: { trip: TripListItem }) {
           {t("duplicate")}
         </DropdownMenuItem>
         {/* A plain link: the export route answers with a file download. */}
-        <DropdownMenuItem render={<a download href={routes.tripExport(trip.id)} />}>
+        <DropdownMenuItem render={<a href={routes.tripExport(trip.id)} />}>
           <DownloadIcon aria-hidden="true" />
           {t("download")}
         </DropdownMenuItem>

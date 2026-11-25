@@ -29,6 +29,7 @@ export const routes = {
   shareGate: (linkId: string) => routes.shareBase(linkId),
   shareUnlock: (linkId: string) => `${routes.shareBase(linkId)}/unlock`,
   shareLock: (linkId: string) => `${routes.shareBase(linkId)}/lock`,
+  shareDownload: (linkId: string) => `${routes.shareBase(linkId)}/download`,
   /** A share-link viewer opening the trip: today's day while it's in progress, else the Summary. */
   shareTravel: (linkId: string) => routes.pageUnder(routes.shareBase(linkId), "travel", "today"),
   /** The trip's canonical Trip JSON, as a download. */

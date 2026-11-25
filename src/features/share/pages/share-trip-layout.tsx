@@ -2,8 +2,8 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
+import { NAV_ITEM_CLASS } from "@/features/trips/components/shell/nav-styles";
 import { TripFrameProvider } from "@/features/trips/components/shell/trip-frame";
-import { NAV_ITEM_CLASS } from "@/features/trips/components/shell/trip-nav";
 import { TripShell } from "@/features/trips/components/shell/trip-shell";
 import { TripChrome } from "@/features/trips/pages/trip-chrome";
 import { todayPath } from "@/features/trips/pages/trip-today";
@@ -13,11 +13,15 @@ import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
 import { LockForm } from "../components/lock-form";
+import { ViewerDownloadLink } from "../components/viewer-download-link";
 import { canonicalLinkId, resolveLinkViewer } from "../server/link-access";
 
 import type { LinkViewer } from "../server/link-access";
 import type { TripLayout } from "@/features/trips/components/shell/use-trip-page";
 import type { ReactNode } from "react";
+
+/** The header's viewer actions (Download, Lock) as icon buttons. */
+const HEADER_ACTION_CLASS = "touch-target relative size-9 justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * The viewer for a shared trip's page, or a redirect to the gate: no
@@ -57,17 +61,21 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
     <TripFrameProvider
       value={{
         base: routes.shareBase(linkId),
-        menuItems: <LockForm className={cn(NAV_ITEM_CLASS, "w-full text-foreground/80")} linkId={linkId} />,
+        menuItems: (
+          <>
+            <ViewerDownloadLink className={cn(NAV_ITEM_CLASS, "text-foreground/80")} linkId={linkId} />
+            <LockForm className={cn(NAV_ITEM_CLASS, "w-full text-foreground/80")} linkId={linkId} />
+          </>
+        ),
         model,
       }}
     >
       <TripChrome
         accountActions={(
-          <LockForm
-            iconOnly
-            className="touch-target relative size-9 justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            linkId={linkId}
-          />
+          <div className="flex items-center gap-1">
+            <ViewerDownloadLink iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />
+            <LockForm iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />
+          </div>
         )}
         layout={layout}
         logoHref={routes.shareTravel(linkId)}

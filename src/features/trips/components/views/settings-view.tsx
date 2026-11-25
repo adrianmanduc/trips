@@ -97,9 +97,9 @@ export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
       <SettingsCard title={t("transfer.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("transfer.description")}</p>
         <div className="flex flex-wrap gap-2">
-          {/* A plain download link: the export route answers with the file, so the page stays. */}
+          {/* A plain link: the export route answers with the file, so the page stays. No `download`
+              attribute: with one, the redirect to sign-in after a session ends would be saved as a file. */}
           <a
-            download
             className={buttonClassName({
               className: "gap-2 [&_svg]:size-4", color: "secondary", size: "sm", variant: "outline",
             })}

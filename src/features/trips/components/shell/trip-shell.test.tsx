@@ -1,5 +1,5 @@
 import {
-  cleanup, fireEvent, screen, within
+  cleanup, fireEvent, screen, waitFor, within
 } from "@testing-library/react";
 import {
   afterEach, describe, expect, it, vi
@@ -261,5 +261,37 @@ describe("TripShell for a share-link viewer", () => {
     expect(sheet.queryByRole("link", { name: "Settings" })).toBeNull();
     expect(sheet.queryByRole("link", { name: "Export trip file" })).toBeNull();
     expect(mocks.getTrip).not.toHaveBeenCalled();
+  });
+
+  it("closes More after one of the frame's links, but leaves it open for its buttons", async () => {
+    mocks.pathname = `/share/${linkId}/plan`;
+    renderWithTrip(
+      <TripFrameProvider
+        value={{
+          base: `/share/${linkId}`,
+          menuItems: (
+            <>
+              <a href={`/share/${linkId}/download`} onClick={(event) => event.preventDefault()}>Download this trip</a>
+              <button type="button">Lock this trip</button>
+            </>
+          ),
+          model: shareableModel,
+        }}
+      >
+        <TripBottomBar layout="plan" tripId={tripId} />
+      </TripFrameProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lock this trip" }));
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+
+    // The link is still on the page when its click is over (a removed link goes nowhere,
+    // so the download would never start); only then does the sheet close.
+    const download = within(screen.getByRole("dialog")).getByRole("link", { name: "Download this trip" });
+    fireEvent.click(download);
+    expect(download.isConnected).toBe(true);
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

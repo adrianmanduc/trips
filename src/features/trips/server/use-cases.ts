@@ -8,7 +8,7 @@ import { daysBetween, eachDate } from "@/utils/calendar-dates";
 import { resolveTripDay } from "../domain/current-day";
 import { planDateRangeChange } from "../domain/date-range";
 import { localDateAt } from "../domain/local-time";
-import { parseTripDocument, parseTripDocumentValue } from "../domain/parse-trip-document";
+import { VIEWER_SNAPSHOT_FORMAT, parseTripDocument, parseTripDocumentValue } from "../domain/parse-trip-document";
 import { projectTrip } from "../domain/project-trip";
 import { remapTripIds } from "../domain/remap-ids";
 import { slugify } from "../domain/slug";
@@ -411,6 +411,21 @@ export function createTripService({
       const document = snapshotToDocument(await loadSnapshot(tripId));
 
       return { document, filename: `${document.slug}.trip.json` };
+    },
+
+    /**
+     * What a share-link viewer downloads: the trip exactly as they see it
+     * (through the same projection as their pages, so a Highlights file holds
+     * no private content), in an envelope import refuses. It names neither the
+     * level nor that anything was left out.
+     */
+    async exportForViewer(viewer: Viewer, tripId: string) {
+      const { trip } = await getTrip(viewer, tripId);
+
+      return {
+        document: { format: VIEWER_SNAPSHOT_FORMAT, schemaVersion: TRIP_SCHEMA_VERSION, trip },
+        filename: `${trip.slug}.shared-trip.json`,
+      };
     },
   };
 }

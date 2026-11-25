@@ -13,6 +13,7 @@ import { DayBadge } from "../views/day-badge";
 import { useDayLabel } from "../views/use-day-label";
 
 import { useLayoutSwitch } from "./mode-switch";
+import { NAV_ITEM_CLASS } from "./nav-styles";
 import { useTripFrame } from "./trip-frame";
 import { guidesFor } from "./trip-guides";
 import { useTripPage } from "./use-trip-page";
@@ -28,13 +29,20 @@ type NavProps = {
   onNavigate?: () => void
 };
 
-/** One row of the trip's navigation lists (also for items added by a frame). */
-export const NAV_ITEM_CLASS = `
-  relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-base transition-colors outline-none
-  hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:text-sm motion-reduce:transition-none
-`;
+export { NAV_ITEM_CLASS } from "./nav-styles";
 
 const CURRENT = "bg-brand-subtle font-medium text-foreground [&>svg]:text-brand";
+
+/**
+ * Closes the sheet once a plain link's click is over. Closing during the click
+ * removes the link from the page before the browser follows it, and a link
+ * that's no longer on the page goes nowhere (a download never starts).
+ */
+function closeAfterClick(close?: () => void) {
+  if (close) {
+    window.setTimeout(close);
+  }
+}
 
 /** The trip's guide pages, without those listed in `exclude` (e.g. pages the phone bar reaches another way). */
 export function TripGuidesNav({
@@ -123,8 +131,9 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
   const t = useText("trips.trip.nav");
 
   return (
-    // A plain link: the export route answers with a file download.
-    <a download className={cn(NAV_ITEM_CLASS, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={onNavigate}>
+    // A plain link: the export route answers with a file download. No `download` attribute:
+    // with one, the redirect to sign-in after a session ends would be saved as a file.
+    <a className={cn(NAV_ITEM_CLASS, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={() => closeAfterClick(onNavigate)}>
       <DownloadIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       {t("download")}
     </a>
@@ -178,7 +187,11 @@ export function TripMoreNav({
           <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />
         </li>
       )}
-      {menuItems && <li>{menuItems}</li>}
+      {menuItems && (
+        // The frame's links (e.g. a viewer's Download) close the sheet like the rows above.
+        // Only links: Lock's form posts itself and the page changes anyway.
+        <li onClick={(event) => (event.target as Element).closest("a") && closeAfterClick(onNavigate)}>{menuItems}</li>
+      )}
     </ul>
   );
 }
