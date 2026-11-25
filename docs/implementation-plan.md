@@ -224,12 +224,19 @@ src/features/share/
   api/           service.ts / queries.ts / mutations.ts (browser: managing a trip's links)
   schema/        requests.ts (create, update, new password)
   domain/        passphrase.ts (suggested passwords)
-  server/        context.ts, repository.ts (workspace-scoped share_link_* functions),
-                 use-cases.ts (trip.share.manage), password.ts (argon2id); WP10 slice 2 adds
-                 link-session.ts (HMAC cookie per link) and the throttle
-  components/    share-links-card.tsx (Settings), share-link-dialogs.tsx, trip-preview.tsx;
-                 slice 2 adds the gate, slice 3 the viewer download
-  pages/         trip-preview.tsx
+  server/        context.ts, repository.ts (workspace-scoped share_link_* functions), errors.ts,
+                 use-cases.ts (trip.share.manage), password.ts (argon2id), link-session.ts (HMAC
+                 cookie per link), access-repository.ts (lookup, touch, attempts), throttle.ts,
+                 link-access.ts (canonical ids, cached lookup, resolveLinkViewer), unlock.ts
+  components/    share-links-card.tsx (Settings), share-link-dialogs.tsx, trip-preview.tsx,
+                 lock-form.tsx; slice 3 adds the viewer download
+  pages/         share-gate.tsx, share-trip-layout.tsx (viewer tree, today, resources), trip-preview.tsx
+
+Trips never imports share: the Settings route composes the share card into `TripSettingsPage`, and
+the share layout passes Lock to the trip's navigation through the `TripFrame`. Both trees use
+`TripChrome` (header, Plan strip, phone bar) and `todayPath`. A new trip page is added to
+`src/app/(trips)/trips/[tripId]/{plan,travel}` and, unless it is planner-only, to
+`src/app/share/[linkId]/{plan,travel}`.
 src/features/mcp/   (milestone 2)
 ```
 
@@ -746,7 +753,8 @@ list's type-the-name dialog (`DeleteTripDialog`, now taking `onDeleted`) and the
 `share_link_create` (live at once; a password is required; at most 20 per trip),
 `share_link_update` (bumps `revision` when the level, on/off or password changes; a rename keeps
 it), `share_link_delete` and `share_link_touch` (last opened, set on unlock in slice 2), service role
-only. Passwords are hashed with argon2id (`@node-rs/argon2`). Routes:
+only (a later migration, `20261125090000`, locks the trip while creating, so the limit holds under
+concurrent creates). Passwords are hashed with argon2id (`@node-rs/argon2`). Routes:
 `/api/trips/<id>/share-links` (GET, POST), `…/share-links/<linkId>` (PATCH, DELETE) and
 `…/<linkId>/password` (POST). Settings → Share links lists each link (name, level, on/off switch,
 last opened, Copy link, ⋯ Change level / New password / Delete with confirmations); New link suggests
@@ -755,12 +763,16 @@ Highlights (`plan/preview/<level>`) shows the Summary through the viewer project
 planner's frame.
 **Slice 2 (done): the gate, viewer session and viewer pages.** `/share/<linkId>` asks for the password
 of an open link and shows one identical "unavailable" page for anything else (unknown, off, expired,
-deleted, malformed), with generic metadata. `POST /share/<linkId>/unlock` (a plain form post) counts
-the attempt in `share_attempts` per link + HMAC-hashed source (10 / 15 min), per link (60 / h) and
-site-wide (2000 / h), verifies with argon2id (a decoy hash for unknown links), sets the
+deleted, malformed), with generic metadata. Link ids have one spelling (lower case): any other is
+redirected, and every key and cookie path uses it. `POST /share/<linkId>/unlock` (a plain form post,
+same-origin only) first counts the HMAC-hashed source site-wide (30 / h), then looks the link up: one
+that isn't open fails like a wrong password without hashing (the gate already shows which links are
+open). For an open link it counts per link + source (10 / 15 min), per link (60 / h) and site-wide
+(2000 / h), stopping at the first full bucket, verifies with argon2id, sets the
 `trips_share` cookie (HMAC-SHA256 with a key derived from `SHARE_LINK_SECRET`; claims link, trip,
 level, revision, expiry; `HttpOnly; Secure; SameSite=Lax; Path=/share/<linkId>; Max-Age=7d`),
-records last opened and opens `travel/today`. `POST …/lock` clears it. `resolveLinkViewer` accepts a
+records last opened and opens `travel/today`. `POST …/lock` (same-origin only) clears it; a copied
+cookie stays valid until it expires or the link's revision changes. `resolveLinkViewer` accepts a
 session only while the link is on, unexpired and at the session's revision and level.
 `/share/<linkId>/{plan,travel}/…` re-export the member pages (no Settings or Preview);
 `ShareTripLayout` loads the trip on the server through the viewer projection and passes it in a

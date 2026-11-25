@@ -1,11 +1,11 @@
 "use client";
 
 import { CountryPicker } from "@/components/common/country-picker";
+import { FormField } from "@/components/common/form-field";
 import { TimeZonePicker } from "@/components/common/time-zone-picker";
 import { useText } from "@/hooks/use-text";
 
 import { diffFields } from "../../domain/edit/diff-fields";
-import { FormField } from "../list/form-field";
 import { useTripContext } from "../shell/trip-context";
 
 import { SwitchRow, TextField } from "./fields";

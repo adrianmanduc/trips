@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
+import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle
@@ -14,7 +15,6 @@ import { routes } from "@/utils/routes";
 
 import { tripMutations, useDuplicateTrip } from "../../api/mutations";
 
-import { FormField } from "./form-field";
 import { useBusyDialog, useLingeringItem } from "./use-dialog-guard";
 
 import type { TripListItem } from "../../types";

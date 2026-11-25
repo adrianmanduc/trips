@@ -2,32 +2,19 @@ import {
   afterEach, beforeEach, describe, expect, it, vi
 } from "vitest";
 
-import { allowUnlock } from "./link-access";
 import { readShareSession } from "./link-session";
 import { lockShareLink, unlockShareLink } from "./unlock";
 
-import type * as LinkAccess from "./link-access";
+import type { ShareAccessRepository } from "./access-repository";
 import type { ShareLinkState } from "./link-session";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-const mocks = vi.hoisted(() => ({
-  hit: vi.fn(async () => true),
-  lookup: vi.fn(),
-  touch: vi.fn(async () => undefined),
-  verify: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ verify: vi.fn() }));
 
-vi.mock("./link-access", async (importOriginal) => ({
-  ...await importOriginal<typeof LinkAccess>(),
-  createShareAccessRepository: () => ({ hit: mocks.hit, lookup: mocks.lookup, touch: mocks.touch }),
-}));
-vi.mock("./password", () => ({
-  hashSharePassword: async () => "$argon2id$decoy",
-  verifySharePassword: mocks.verify,
-}));
+vi.mock("./password", () => ({ verifySharePassword: mocks.verify }));
 
 const secret = "test-secret-that-is-long-enough-for-hmac-signing";
 const linkId = "6c9a69d1-a634-470a-8f38-9ee06e670bbd";
@@ -42,21 +29,32 @@ const link: ShareLinkState = {
   workspaceId: "ws-1",
 };
 
-const unlock = (password: string | null, id = linkId) => {
+type Repository = { [K in "hit" | "lookup" | "touch"]: ReturnType<typeof vi.fn<ShareAccessRepository[K]>> };
+
+let repository: Repository;
+const buckets = () => repository.hit.mock.calls.map(([bucket]) => bucket);
+
+const post = (path: string, body?: FormData, site = "same-origin") => new Request(`https://trips.test${path}`, {
+  body, headers: { "sec-fetch-site": site, "x-real-ip": "203.0.113.7" }, method: "POST",
+});
+
+const unlock = (password: string | null, id = linkId, site = "same-origin") => {
   const body = new FormData();
 
   if (password !== null) {
     body.set("password", password);
   }
 
-  return unlockShareLink(new Request(`https://trips.test/share/${id}/unlock`, {
-    body, headers: { "x-real-ip": "203.0.113.7" }, method: "POST",
-  }), id);
+  return unlockShareLink(post(`/share/${id}/unlock`, body, site), id, repository);
 };
 
 beforeEach(() => {
   vi.stubEnv("SHARE_LINK_SECRET", secret);
-  mocks.lookup.mockResolvedValue(link);
+  repository = {
+    hit: vi.fn<ShareAccessRepository["hit"]>(async () => true),
+    lookup: vi.fn<ShareAccessRepository["lookup"]>(async () => link),
+    touch: vi.fn<ShareAccessRepository["touch"]>(async () => undefined),
+  };
 });
 
 afterEach(() => {
@@ -81,69 +79,106 @@ describe("unlocking a share link", () => {
     expect(cookie).toMatch(/SameSite=lax/i);
     expect(cookie).toContain("Max-Age=604800");
 
-    const token = response.cookies.get("trips_share")?.value;
-    expect(readShareSession(token, linkId, secret)).toMatchObject({ level: "highlights", rev: 2, tripId: link.tripId });
+    expect(readShareSession(response.cookies.get("trips_share")?.value, linkId, secret)).toMatchObject({ level: "highlights", rev: 2, tripId: link.tripId });
     expect(mocks.verify).toHaveBeenCalledWith("$argon2id$real", "kiwi-harbour-sunset-fern-42");
-    expect(mocks.touch).toHaveBeenCalledWith(linkId);
+    expect(repository.touch).toHaveBeenCalledWith(linkId);
+  });
+
+  it("counts the source first, then the link per source, per link and site-wide", async () => {
+    mocks.verify.mockResolvedValueOnce(true);
+    await unlock("kiwi-harbour-sunset-fern-42");
+
+    const source = buckets()[0].slice("unlock-source:".length);
+
+    expect(source).toMatch(/^[\w-]{32}$/);
+    expect(buckets()).toEqual([`unlock-source:${source}`, `unlock:${linkId}:${source}`, `unlock:${linkId}`, "unlock:all"]);
+    // The address itself is never a key.
+    expect(buckets().join(" ")).not.toContain("203.0.113.7");
+  });
+
+  it("treats an upper-case spelling as the same link: same counts, canonical cookie and address", async () => {
+    mocks.verify.mockResolvedValueOnce(true);
+    const response = await unlock("kiwi-harbour-sunset-fern-42", linkId.toUpperCase());
+
+    expect(repository.lookup).toHaveBeenCalledWith(linkId);
+    expect(buckets().slice(1, 3)).toEqual([expect.stringMatching(new RegExp(`^unlock:${linkId}:`)), `unlock:${linkId}`]);
+    expect(response.headers.get("location")).toBe(`https://trips.test/share/${linkId}/travel/today`);
+    expect(response.headers.get("set-cookie")).toContain(`Path=/share/${linkId}`);
   });
 
   it("goes back to the gate on a wrong password, setting nothing", async () => {
     mocks.verify.mockResolvedValueOnce(false);
-    const response = await unlock("wrong");
+    const response = await unlock("wrong-password");
 
     expect(response.headers.get("location")).toBe(`https://trips.test/share/${linkId}?error=password`);
     expect(response.headers.get("set-cookie")).toBeNull();
-    expect(mocks.touch).not.toHaveBeenCalled();
+    expect(repository.touch).not.toHaveBeenCalled();
   });
 
-  it("answers an unknown or switched-off link exactly like a wrong password, after the same hashing work", async () => {
-    mocks.verify.mockResolvedValue(true);
-
-    for (const state of [null, { ...link, enabled: false }]) {
-      mocks.lookup.mockResolvedValueOnce(state);
+  it("answers a link that isn't open like a wrong password, without hashing or counting it against any link", async () => {
+    for (const state of [null, { ...link, enabled: false }, { ...link, expiresAt: "2000-01-01T00:00:00Z" }]) {
+      repository.lookup.mockResolvedValueOnce(state);
+      repository.hit.mockClear();
       const response = await unlock("kiwi-harbour-sunset-fern-42");
 
       expect(response.headers.get("location")).toBe(`https://trips.test/share/${linkId}?error=password`);
-      expect(response.headers.get("set-cookie")).toBeNull();
+      expect(buckets()).toEqual([expect.stringMatching(/^unlock-source:/)]);
     }
 
-    expect(mocks.verify).toHaveBeenCalledWith("$argon2id$decoy", "kiwi-harbour-sunset-fern-42");
+    expect(mocks.verify).not.toHaveBeenCalled();
   });
 
-  it("refuses once any throttle bucket is full, before checking the password", async () => {
-    mocks.hit.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  it("refuses a source over its site-wide allowance before looking anything up", async () => {
+    repository.hit.mockResolvedValueOnce(false);
     const response = await unlock("kiwi-harbour-sunset-fern-42");
 
     expect(response.headers.get("location")).toBe(`https://trips.test/share/${linkId}?error=throttled`);
+    expect(repository.lookup).not.toHaveBeenCalled();
+    expect(buckets()).toHaveLength(1);
+  });
+
+  it("stops at the first full link bucket, before checking the password", async () => {
+    repository.hit.mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const response = await unlock("kiwi-harbour-sunset-fern-42");
+
+    expect(response.headers.get("location")).toBe(`https://trips.test/share/${linkId}?error=throttled`);
+    expect(buckets()).toHaveLength(3);
     expect(mocks.verify).not.toHaveBeenCalled();
   });
 
   it("refuses a missing or oversized password without counting or hashing", async () => {
     expect((await unlock(null)).headers.get("location")).toContain("?error=password");
     expect((await unlock("x".repeat(201))).headers.get("location")).toContain("?error=password");
-    expect(mocks.hit).not.toHaveBeenCalled();
+    expect(repository.hit).not.toHaveBeenCalled();
     expect(mocks.verify).not.toHaveBeenCalled();
   });
 
   it("sends a malformed link id to the gate", async () => {
     expect((await unlock("anything", "not-a-link")).headers.get("location")).toBe("https://trips.test/share/not-a-link");
+    expect(repository.hit).not.toHaveBeenCalled();
   });
-});
 
-describe("throttling", () => {
-  it("counts the attempt per link and hashed source, per link and site-wide, never the raw address", async () => {
-    const hit = vi.fn(async (_bucket: string, _windowSeconds: number, _limit: number) => true);
+  it("refuses a post from another site", async () => {
+    const response = await unlock("kiwi-harbour-sunset-fern-42", linkId, "cross-site");
 
-    await expect(allowUnlock({ hit }, linkId, "hashed-source")).resolves.toBe(true);
-    expect(hit.mock.calls.map(([bucket]) => bucket)).toEqual([`unlock:${linkId}:hashed-source`, `unlock:${linkId}`, "unlock:all"]);
+    expect(response.status).toBe(403);
+    expect(repository.hit).not.toHaveBeenCalled();
   });
 });
 
 describe("locking", () => {
   it("clears this link's session and shows the gate", () => {
-    const response = lockShareLink(new Request(`https://trips.test/share/${linkId}/lock`, { method: "POST" }), linkId);
+    const response = lockShareLink(post(`/share/${linkId}/lock`), linkId);
 
     expect(response.headers.get("location")).toBe(`https://trips.test/share/${linkId}`);
     expect(response.headers.get("set-cookie")).toMatch(new RegExp(`trips_share=;.*Path=/share/${linkId}`));
+  });
+
+  it("refuses another site, and never puts a malformed id into a cookie path", () => {
+    expect(lockShareLink(post(`/share/${linkId}/lock`, undefined, "cross-site"), linkId).status).toBe(403);
+
+    const response = lockShareLink(post("/share/x/lock"), "x;Domain=evil.test");
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.headers.get("location")).toBe("https://trips.test/share/x%3BDomain%3Devil.test");
   });
 });

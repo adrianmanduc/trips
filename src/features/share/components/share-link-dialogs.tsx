@@ -3,20 +3,22 @@
 import { CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useId, useState } from "react";
 
+import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toastManager } from "@/components/ui/toast";
-import { FormField } from "@/features/trips/components/list/form-field";
 import { useText } from "@/hooks/use-text";
+import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
 import { suggestPassphrase } from "../domain/passphrase";
-import { SHARE_PASSWORD_LIMITS } from "../schema/requests";
+import { SHARE_NAME_MAX, SHARE_PASSWORD_LIMITS } from "../schema/requests";
 
 import type { ShareAccessLevel } from "@/features/access/permissions";
+import type { ReactNode } from "react";
 
 /** Safer first: Highlights leaves private details out. */
 export const SHARE_LEVELS: readonly ShareAccessLevel[] = ["highlights", "full"];
@@ -35,16 +37,27 @@ export function useCopy() {
   };
 }
 
-/** The address a viewer opens: this site's origin and the link's path. */
-export const shareUrl = (linkId: string) => `${globalThis.location.origin}/share/${linkId}`;
+/** The address a viewer opens: this site's origin and the link's gate. */
+export const shareUrl = (linkId: string) => `${globalThis.location.origin}${routes.shareGate(linkId)}`;
+
+/** A password being chosen: starts as a suggested passphrase. */
+function usePasswordDraft() {
+  const [password, setPassword] = useState(suggestPassphrase);
+
+  return { password, setPassword, tooShort: password.length < SHARE_PASSWORD_LIMITS.min };
+}
 
 /** A password field prefilled with a suggested passphrase, with regenerate and copy. */
-function PasswordField({ error, onChange, value }: { value: string, onChange: (value: string) => void, error?: string }) {
+function PasswordField({ draft, showErrors }: { draft: ReturnType<typeof usePasswordDraft>, showErrors: boolean }) {
   const t = useText("trips.share.create");
   const copy = useCopy();
 
   return (
-    <FormField error={error} hint={t("passwordHint", { min: SHARE_PASSWORD_LIMITS.min })} label={t("password")}>
+    <FormField
+      error={showErrors && draft.tooShort ? t("passwordTooShort", { min: SHARE_PASSWORD_LIMITS.min }) : undefined}
+      hint={t("passwordHint", { min: SHARE_PASSWORD_LIMITS.min })}
+      label={t("password")}
+    >
       {(props) => (
         <div className="flex gap-1.5">
           <Input
@@ -55,8 +68,8 @@ function PasswordField({ error, onChange, value }: { value: string, onChange: (v
             className="font-mono text-base sm:text-sm"
             maxLength={SHARE_PASSWORD_LIMITS.max}
             spellCheck={false}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
+            value={draft.password}
+            onChange={(event) => draft.setPassword(event.target.value)}
           />
           <Button
             iconOnly
@@ -64,7 +77,7 @@ function PasswordField({ error, onChange, value }: { value: string, onChange: (v
             color="secondary"
             type="button"
             variant="outline"
-            onClick={() => onChange(suggestPassphrase())}
+            onClick={() => draft.setPassword(suggestPassphrase())}
           >
             <RefreshCwIcon aria-hidden="true" />
           </Button>
@@ -74,7 +87,7 @@ function PasswordField({ error, onChange, value }: { value: string, onChange: (v
             color="secondary"
             type="button"
             variant="outline"
-            onClick={() => void copy(value, t("passwordCopied"))}
+            onClick={() => void copy(draft.password, t("passwordCopied"))}
           >
             <CopyIcon aria-hidden="true" />
           </Button>
@@ -83,8 +96,6 @@ function PasswordField({ error, onChange, value }: { value: string, onChange: (v
     </FormField>
   );
 }
-
-const passwordProblem = (password: string) => password.length < SHARE_PASSWORD_LIMITS.min;
 
 /** Choosing what a link shows: two cards that say plainly what each level reveals. */
 function LevelChoice({ onChange, value }: { value: ShareAccessLevel, onChange: (level: ShareAccessLevel) => void }) {
@@ -122,110 +133,129 @@ function LevelChoice({ onChange, value }: { value: ShareAccessLevel, onChange: (
   );
 }
 
-type NewLink = { name: string, accessLevel: ShareAccessLevel, password: string };
-
-/** Name, level and password for a new link; it works as soon as it's created. */
-export function CreateLinkDialog({
-  isPending, onClose, onCreate, open,
-}: { open: boolean, isPending: boolean, onClose: () => void, onCreate: (link: NewLink) => void }) {
-  const t = useText("trips.share.create");
+/**
+ * A dialog around one form, mounted only while open (so it starts fresh each
+ * time): it can't close while saving, and shows errors once a submit was tried.
+ */
+function FormDialog({
+  children, description, isPending, onClose, onSubmit, submitLabel, title, wide = false,
+}: {
+  title: string,
+  description: string,
+  submitLabel: string,
+  isPending: boolean,
+  onClose: () => void,
+  /** Called on every submit while not saving; the caller checks its own fields. */
+  onSubmit: () => void,
+  wide?: boolean,
+  children: (showErrors: boolean) => ReactNode
+}) {
+  const t = useText("trips.share");
   const formId = useId();
-  const [name, setName] = useState("");
-  const [accessLevel, setAccessLevel] = useState<ShareAccessLevel>("highlights");
-  const [password, setPassword] = useState(suggestPassphrase);
   const [tried, setTried] = useState(false);
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    setTried(true);
-
-    if (name.trim() && !passwordProblem(password) && !isPending) {
-      onCreate({ accessLevel, name: name.trim(), password });
-    }
-  };
-
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !isPending && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open onOpenChange={(next) => !next && !isPending && onClose()}>
+      <DialogContent className={wide ? "sm:max-w-lg" : "sm:max-w-md"}>
         <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>{t("description")}</DialogDescription>
+          <DialogTitle className="wrap-anywhere">{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <form noValidate className="flex flex-col gap-5" id={formId} onSubmit={submit}>
-            <FormField error={tried && !name.trim() ? t("nameRequired") : undefined} hint={t("nameHint")} label={t("name")}>
-              {(props) => (
-                <Input
-                  {...props}
-                  autoComplete="off"
-                  className="text-base sm:text-sm"
-                  maxLength={100}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              )}
-            </FormField>
-            <LevelChoice value={accessLevel} onChange={setAccessLevel} />
-            <PasswordField
-              error={tried && passwordProblem(password) ? t("passwordTooShort", { min: SHARE_PASSWORD_LIMITS.min }) : undefined}
-              value={password}
-              onChange={setPassword}
-            />
+          <form
+            noValidate
+            className="flex flex-col gap-5"
+            id={formId}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setTried(true);
+
+              if (!isPending) {
+                onSubmit();
+              }
+            }}
+          >
+            {children(tried)}
           </form>
         </DialogPanel>
         <DialogFooter>
           <Button disabled={isPending} size="lg" variant="ghost" onClick={onClose}>{t("cancel")}</Button>
-          <Button form={formId} loading={isPending} size="lg" type="submit">{t("submit")}</Button>
+          <Button form={formId} loading={isPending} size="lg" type="submit">{submitLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type NewLink = { name: string, accessLevel: ShareAccessLevel, password: string };
+
+/** Name, level and password for a new link; it works as soon as it's created. */
+export function CreateLinkDialog({
+  isPending, onClose, onCreate,
+}: { isPending: boolean, onClose: () => void, onCreate: (link: NewLink) => void }) {
+  const t = useText("trips.share.create");
+  const [name, setName] = useState("");
+  const [accessLevel, setAccessLevel] = useState<ShareAccessLevel>("highlights");
+  const draft = usePasswordDraft();
+
+  return (
+    <FormDialog
+      wide
+      description={t("description")}
+      isPending={isPending}
+      submitLabel={t("submit")}
+      title={t("title")}
+      onClose={onClose}
+      onSubmit={() => name.trim() && !draft.tooShort && onCreate({ accessLevel, name: name.trim(), password: draft.password })}
+    >
+      {(showErrors) => (
+        <>
+          <FormField error={showErrors && !name.trim() ? t("nameRequired") : undefined} hint={t("nameHint")} label={t("name")}>
+            {(props) => (
+              <Input
+                {...props}
+                autoComplete="off"
+                className="text-base sm:text-sm"
+                maxLength={SHARE_NAME_MAX}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            )}
+          </FormField>
+          <LevelChoice value={accessLevel} onChange={setAccessLevel} />
+          <PasswordField draft={draft} showErrors={showErrors} />
+        </>
+      )}
+    </FormDialog>
   );
 }
 
 /** A new password for an existing link, suggested and editable. */
 export function PasswordDialog({
   isPending, linkName, onClose, onSave,
-}: { linkName: string | null, isPending: boolean, onClose: () => void, onSave: (password: string) => void }) {
-  const t = useText("trips.share");
-  const formId = useId();
-  const [password, setPassword] = useState(suggestPassphrase);
-  const [tried, setTried] = useState(false);
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    setTried(true);
-
-    if (!passwordProblem(password) && !isPending) {
-      onSave(password);
-    }
-  };
+}: { linkName: string, isPending: boolean, onClose: () => void, onSave: (password: string) => void }) {
+  const t = useText("trips.share.passwordDialog");
+  const draft = usePasswordDraft();
 
   return (
-    <Dialog open={linkName !== null} onOpenChange={(next) => !next && !isPending && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="wrap-anywhere">{t("passwordDialog.title", { name: linkName ?? "" })}</DialogTitle>
-          <DialogDescription>{t("passwordDialog.description")}</DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <form noValidate id={formId} onSubmit={submit}>
-            <PasswordField
-              error={tried && passwordProblem(password) ? t("create.passwordTooShort", { min: SHARE_PASSWORD_LIMITS.min }) : undefined}
-              value={password}
-              onChange={setPassword}
-            />
-          </form>
-        </DialogPanel>
-        <DialogFooter>
-          <Button disabled={isPending} size="lg" variant="ghost" onClick={onClose}>{t("cancel")}</Button>
-          <Button form={formId} loading={isPending} size="lg" type="submit">{t("passwordDialog.submit")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      description={t("description")}
+      isPending={isPending}
+      submitLabel={t("submit")}
+      title={t("title", { name: linkName })}
+      onClose={onClose}
+      onSubmit={() => !draft.tooShort && onSave(draft.password)}
+    >
+      {(showErrors) => <PasswordField draft={draft} showErrors={showErrors} />}
+    </FormDialog>
   );
 }
 
-/** Shown once after creating a link or setting a new password: the link and its password, to send on. */
+/**
+ * Shown once after creating a link or setting a new password: the link and
+ * its password, to send on. Always mounted (unlike the forms) so its content
+ * stays while it animates closed.
+ */
 export function ReadyDialog({ onClose, ready }: { ready: { linkId: string, password: string } | null, onClose: () => void }) {
   const t = useText("trips.share.ready");
   const tShare = useText("trips.share");

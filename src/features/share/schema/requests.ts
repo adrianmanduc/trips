@@ -5,8 +5,11 @@ export const SHARE_PASSWORD_LIMITS = { max: 200, min: 8 } as const;
 
 export const shareAccessLevelSchema = z.enum(["full", "highlights"]);
 
+/** A link's name, shown to planners only. */
+export const SHARE_NAME_MAX = 100;
+
 const name = z.string().trim().min(1)
-  .max(100);
+  .max(SHARE_NAME_MAX);
 const password = z.string().min(SHARE_PASSWORD_LIMITS.min).max(SHARE_PASSWORD_LIMITS.max);
 
 /** A new link: it works at once, so it needs its password. */

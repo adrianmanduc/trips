@@ -48,7 +48,8 @@ src/features/<feature>/
     persistence/      Mapping between documents, snapshots and database operations
   fixtures/           Synthetic test data (never real trips)
   components/         Feature UI
-  pages/<name>.tsx    Page components; src/app route files re-export them
+  pages/<name>.tsx    Page components; src/app route files re-export them (or compose
+                      another feature's part into them, e.g. Settings + share links)
   types.ts            Read models and DTOs shared by browser and server
 ```
 

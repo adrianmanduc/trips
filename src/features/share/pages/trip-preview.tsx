@@ -10,6 +10,9 @@ import { shareAccessLevelSchema } from "../schema/requests";
 
 import type { Viewer } from "@/features/access/viewer";
 
+/** Stands in for a link id: a preview viewer is never resolved from, or written to, any link. */
+const PREVIEW_LINK_ID = "preview";
+
 /**
  * Preview as viewer: the trip read through the same projection a share link
  * at this level gets, for planners who manage the trip's links. The viewer is
@@ -27,7 +30,7 @@ export async function TripPreviewPage({ params }: { params: Promise<{ tripId: st
   authorize(viewer, "trip.share.manage", tripId);
 
   const asViewer: Viewer = {
-    accessLevel: level.data, kind: "link", linkId: "preview", tripId, workspaceId: viewer.workspaceId,
+    accessLevel: level.data, kind: "link", linkId: PREVIEW_LINK_ID, tripId, workspaceId: viewer.workspaceId,
   };
 
   return <TripPreview level={level.data} model={await service.getTrip(asViewer, tripId)} />;

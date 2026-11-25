@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 insert into public.workspaces (id, name) values
   ('0a000000-0000-4000-8000-000000000000', 'Workspace A'),
@@ -107,6 +107,20 @@ select ok(
   and not has_function_privilege('authenticated', 'public.share_link_update(uuid, uuid, uuid, text, public.share_access_level, boolean, text)', 'execute')
   and not has_function_privilege('anon', 'public.share_link_touch(uuid)', 'execute'),
   'browser roles cannot manage share links'
+);
+
+-- A trip holds at most 20 links; creating one locks the trip, so concurrent creates can't pass the count together.
+select lives_ok(
+  $$ select public.share_link_create('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+       ('a5000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'Link ' || n, 'highlights', '$argon2id$hash', null)
+     from generate_series(1, 20) as n $$,
+  'a trip takes 20 links'
+);
+
+select throws_ok(
+  $$ select public.share_link_create('0a000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000',
+       'a6000000-0000-4000-8000-000000000000', 'One too many', 'highlights', '$argon2id$hash', null) $$,
+  'TR422', null, 'the 21st link is refused'
 );
 
 select * from finish();

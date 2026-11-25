@@ -6,8 +6,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { SettingsCard } from "@/components/common/settings-card";
 import { Button, buttonClassName } from "@/components/ui/button";
-import { ShareLinksCard } from "@/features/share/components/share-links-card";
 import { useCountryNames } from "@/hooks/use-country-names";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
@@ -22,7 +22,8 @@ import { useCanEdit, useTripContext } from "../shell/trip-context";
 
 import { Facts } from "./day/day-parts";
 import { GuideEmpty, GuidePage } from "./guides/guide-page";
-import { SettingsCard } from "./settings-card";
+
+import type { ReactNode } from "react";
 
 /**
  * Trip settings, in Plan for viewers who may edit: the trip's details (name,
@@ -30,7 +31,7 @@ import { SettingsCard } from "./settings-card";
  * preview of what happens to each day; Export and import (the trip as a file,
  * or replacing everything in it with a file); share links; and deleting the trip.
  */
-export function SettingsView() {
+export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
   const t = useText("trips.edit.trip");
   const canEdit = useCanEdit();
   const { model, tripId } = useTripContext();
@@ -113,7 +114,7 @@ export function SettingsView() {
           </Button>
         </div>
       </SettingsCard>
-      {model.audience === "member" && <ShareLinksCard tripId={tripId} />}
+      {shareLinks}
       <SettingsCard title={t("deleteCard.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("deleteCard.description")}</p>
         <Button className="self-start" color="destructive" size="sm" variant="outline" onClick={() => setDeleting(true)}>

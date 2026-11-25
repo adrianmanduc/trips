@@ -940,7 +940,6 @@
       "full": "Everything, including prices, booking references, personal details, private notes and resources.",
       "highlights": "The plan without private details: no prices, booking references, personal details, private notes or resources."
     },
-    "on": "On",
     "offHint": "Off: the link shows as unavailable",
     "switchLabel": "{name} works",
     "lastOpened": "Last opened {when}",
@@ -1029,7 +1028,6 @@
       "description": "It may have been switched off or deleted, or the address may be wrong. Ask the person who shared it for a new link."
     },
     "lock": "Lock this trip",
-    "lockHint": "Forget the password in this browser",
-    "readOnly": "Shared with you: read-only"
+    "lockHint": "Forget the password in this browser"
   }
 }

@@ -225,7 +225,7 @@ describe("TripBottomBar", () => {
 describe("TripShell for a share-link viewer", () => {
   const linkId = "6c9a69d1-a634-470a-8f38-9ee06e670bbd";
   const asViewer = (ui: React.ReactNode, data: TripReadModel = shareableModel) => (
-    <TripFrameProvider value={{ base: `/share/${linkId}`, linkId, model: data }}>{ui}</TripFrameProvider>
+    <TripFrameProvider value={{ base: `/share/${linkId}`, menuItems: <button type="button">Lock this trip</button>, model: data }}>{ui}</TripFrameProvider>
   );
 
   it("shows the server-loaded trip without fetching it, with every link under the share link", () => {
@@ -250,14 +250,14 @@ describe("TripShell for a share-link viewer", () => {
     expect(screen.getByRole("link", { name: "Plan" }).getAttribute("href")).toBe(`/share/${linkId}/plan/days/${ids.day2}`);
   });
 
-  it("offers Lock, but no Settings or member download, under More", async () => {
+  it("offers the frame's own items (Lock), but no Settings or member download, under More", async () => {
     mocks.pathname = `/share/${linkId}/plan`;
     renderWithTrip(asViewer(<TripBottomBar layout="plan" tripId={tripId} />));
 
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     const sheet = within(await screen.findByRole("dialog"));
 
-    expect(sheet.getByRole("button", { name: "Lock this trip" }).closest("form")?.getAttribute("action")).toBe(`/share/${linkId}/lock`);
+    expect(sheet.getByRole("button", { name: "Lock this trip" })).not.toBeNull();
     expect(sheet.queryByRole("link", { name: "Settings" })).toBeNull();
     expect(sheet.queryByRole("link", { name: "Export trip file" })).toBeNull();
     expect(mocks.getTrip).not.toHaveBeenCalled();

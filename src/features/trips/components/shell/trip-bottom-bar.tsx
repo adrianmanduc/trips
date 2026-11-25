@@ -155,7 +155,16 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
             {sheet === "guides" && (
               <TripGuidesNav exclude={showToday ? GUIDES_BESIDE_TODAY : TABBED_GUIDES} layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />
             )}
-            {sheet === "more" && <TripMoreNav editable={canEdit(model)} layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />}
+            {sheet === "more" && (
+              <TripMoreNav
+                canEdit={canEdit(model)}
+                isMember={model.audience === "member"}
+                layout={layout}
+                trip={model.trip}
+                tripId={tripId}
+                onNavigate={close}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>

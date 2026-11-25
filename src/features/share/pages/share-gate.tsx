@@ -9,14 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Logo } from "@/components/ui/logo";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { getText } from "@/i18n/get-text";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { routes } from "@/utils/routes";
 
-import { createShareAccessRepository, isLinkId, resolveLinkViewer } from "../server/link-access";
+import { SHARE_PASSWORD_LIMITS } from "../schema/requests";
+import { canonicalLinkId, lookupLink, resolveLinkViewer } from "../server/link-access";
 import { isLinkOpen } from "../server/link-session";
 
 import type { UnlockFailure } from "../server/unlock";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 /** Generic on purpose: nothing about the trip, the link or whether it exists. */
 export async function shareMetadata(): Promise<Metadata> {
@@ -30,19 +31,40 @@ export async function shareMetadata(): Promise<Metadata> {
   };
 }
 
-async function GateCard({ error, linkId }: { linkId: string, error: UnlockFailure | null }) {
+const PASSWORD_FIELD_ID = "share-password";
+
+/** The gate's card: logo, an optional icon, a heading and a line of text, then the rest. */
+function GateFrame({
+  children, description, icon, title,
+}: { title: string, description: string, icon?: ReactNode, children?: ReactNode }) {
+  return (
+    <AuthShell>
+      <div className="w-full max-w-md bg-card p-0 md:rounded-2xl md:border md:border-border/80 md:p-10 md:shadow-sm">
+        <div className="flex flex-col items-center text-center">
+          <Logo className="mb-6" variant="logo" />
+          {icon}
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <p className="mt-2 text-base leading-6 text-muted-foreground">{description}</p>
+        </div>
+        {children}
+      </div>
+    </AuthShell>
+  );
+}
+
+async function PasswordGate({ error, linkId }: { linkId: string, error: UnlockFailure | null }) {
   const t = await getText("trips.viewer.gate");
 
   return (
-    <div className="w-full max-w-md bg-card p-0 md:rounded-2xl md:border md:border-border/80 md:p-10 md:shadow-sm">
-      <div className="flex flex-col items-center text-center">
-        <Logo className="mb-6" variant="logo" />
+    <GateFrame
+      description={t("description")}
+      icon={(
         <span className="mb-4 flex size-11 items-center justify-center rounded-full bg-brand-subtle text-brand-text">
           <LockKeyholeIcon aria-hidden="true" className="size-5" />
         </span>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-        <p className="mt-2 text-base leading-6 text-muted-foreground">{t("description")}</p>
-      </div>
+      )}
+      title={t("title")}
+    >
       {error && (
         <Alert className="mt-6" role="alert" variant="destructive">
           <AlertCircle aria-hidden="true" />
@@ -52,7 +74,7 @@ async function GateCard({ error, linkId }: { linkId: string, error: UnlockFailur
       {/* A plain form post: the gate works without JavaScript, and the password never lands in a URL. */}
       <form action={routes.shareUnlock(linkId)} className="mt-8 flex flex-col gap-4" method="post">
         <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium" htmlFor="share-password">{t("password")}</label>
+          <label className="text-sm font-medium" htmlFor={PASSWORD_FIELD_ID}>{t("password")}</label>
           <Input
             autoFocus
             required
@@ -61,8 +83,8 @@ async function GateCard({ error, linkId }: { linkId: string, error: UnlockFailur
             autoComplete="current-password"
             autoCorrect="off"
             className="text-base"
-            id="share-password"
-            maxLength={200}
+            id={PASSWORD_FIELD_ID}
+            maxLength={SHARE_PASSWORD_LIMITS.max}
             name="password"
             spellCheck={false}
             type="password"
@@ -70,20 +92,14 @@ async function GateCard({ error, linkId }: { linkId: string, error: UnlockFailur
         </div>
         <Button fullWidth size="lg" type="submit">{t("submit")}</Button>
       </form>
-    </div>
+    </GateFrame>
   );
 }
 
 async function Unavailable() {
   const t = await getText("trips.viewer.unavailable");
 
-  return (
-    <div className="w-full max-w-md bg-card p-0 text-center md:rounded-2xl md:border md:border-border/80 md:p-10 md:shadow-sm">
-      <Logo className="mb-6 inline-flex" variant="logo" />
-      <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-      <p className="mt-2 text-base leading-6 text-muted-foreground">{t("description")}</p>
-    </div>
-  );
+  return <GateFrame description={t("description")} title={t("title")} />;
 }
 
 const asFailure = (value: string | string[] | undefined): UnlockFailure | null =>
@@ -92,20 +108,26 @@ const asFailure = (value: string | string[] | undefined): UnlockFailure | null =
 /**
  * `/share/<linkId>`: a viewer with a valid session goes straight to the trip;
  * an open link asks for its password; anything else (unknown, off, expired,
- * deleted, malformed) gets one identical "unavailable" page.
+ * deleted, malformed) gets one identical "unavailable" page. Another spelling
+ * of a link id (upper case) is sent to its one canonical address.
  */
 export async function ShareGatePage({ params, searchParams }: PageProps<"/share/[linkId]">) {
-  const { linkId } = await params;
+  const { linkId: rawLinkId } = await params;
+  const linkId = canonicalLinkId(rawLinkId);
 
-  if (isLinkId(linkId)) {
-    if (await resolveLinkViewer(linkId)) {
-      redirect(routes.shareTravel(linkId));
-    }
-
-    if (isLinkOpen(await createShareAccessRepository(createAdminClient()).lookup(linkId))) {
-      return <AuthShell><GateCard error={asFailure((await searchParams).error)} linkId={linkId} /></AuthShell>;
-    }
+  if (!linkId) {
+    return <Unavailable />;
   }
 
-  return <AuthShell><Unavailable /></AuthShell>;
+  const error = asFailure((await searchParams).error);
+
+  if (linkId !== rawLinkId) {
+    redirect(`${routes.shareGate(linkId)}${error ? `?error=${error}` : ""}`);
+  }
+
+  if (await resolveLinkViewer(linkId)) {
+    redirect(routes.shareTravel(linkId));
+  }
+
+  return isLinkOpen(await lookupLink(linkId)) ? <PasswordGate error={error} linkId={linkId} /> : <Unavailable />;
 }

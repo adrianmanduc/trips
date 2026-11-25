@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
+import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle
@@ -16,7 +17,6 @@ import { getHttpErrorCategory } from "@/lib/http";
 import { tripMutations, useDeleteTrip } from "../../api/mutations";
 import { tripQueries } from "../../api/queries";
 
-import { FormField } from "./form-field";
 import { useBusyDialog, useLingeringItem } from "./use-dialog-guard";
 
 import type { TripListItem } from "../../types";

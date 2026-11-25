@@ -8,8 +8,7 @@ export const routes = {
   tripTravelDay: (tripId: string, sectionId: string) => `/trips/${tripId}/travel/days/${sectionId}`,
   /**
    * Opening a trip in the Travel layout: today's day while the trip is in
-   * progress, else its summary (the `travel/today` page redirects). Also the
-   * phone bar's Today tab.
+   * progress, else its summary (the `travel/today` page redirects).
    */
   tripTravel: (tripId: string) => `/trips/${tripId}/travel/today`,
   /**
@@ -27,11 +26,11 @@ export const routes = {
   /** A trip page under either base (see `tripPage` for `page`). */
   pageUnder: (base: string, layout: "plan" | "travel", page = "") => `${base}/${layout}${page ? `/${page}` : ""}`,
   /** A share link's password gate (and where its viewers land when their session ends). */
-  shareGate: (linkId: string) => `/share/${linkId}`,
-  shareUnlock: (linkId: string) => `/share/${linkId}/unlock`,
-  shareLock: (linkId: string) => `/share/${linkId}/lock`,
+  shareGate: (linkId: string) => routes.shareBase(linkId),
+  shareUnlock: (linkId: string) => `${routes.shareBase(linkId)}/unlock`,
+  shareLock: (linkId: string) => `${routes.shareBase(linkId)}/lock`,
   /** A share-link viewer opening the trip: today's day while it's in progress, else the Summary. */
-  shareTravel: (linkId: string) => `/share/${linkId}/travel/today`,
+  shareTravel: (linkId: string) => routes.pageUnder(routes.shareBase(linkId), "travel", "today"),
   /** The trip's canonical Trip JSON, as a download. */
   tripExport: (tripId: string) => `/trips/${tripId}/export`,
   /** A trip as a share-link viewer at this access level sees it (planners only). */

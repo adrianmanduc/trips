@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,7 +16,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useText } from "@/hooks/use-text";
 
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
-import { FormField } from "../list/form-field";
 
 import type { LinkValue } from "../../domain/edit/record-changes";
 import type { ReactNode } from "react";

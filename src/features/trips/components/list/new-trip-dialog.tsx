@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { CountryPicker } from "@/components/common/country-picker";
+import { FormField } from "@/components/common/form-field";
 import { TimeZonePicker } from "@/components/common/time-zone-picker";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
@@ -20,7 +21,6 @@ import { deviceTimeZone } from "@/utils/time-zones";
 import { tripMutations, useCreateTrip } from "../../api/mutations";
 import { toCreateTripRequest, validateNewTrip } from "../../domain/new-trip";
 
-import { FormField } from "./form-field";
 import { useBusyDialog } from "./use-dialog-guard";
 
 import type { NewTripValues } from "../../domain/new-trip";

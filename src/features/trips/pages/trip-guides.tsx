@@ -6,6 +6,8 @@ import { RestaurantsView } from "../components/views/guides/restaurants-view";
 import { TodosView } from "../components/views/guides/todos-view";
 import { SettingsView } from "../components/views/settings-view";
 
+import type { ReactNode } from "react";
+
 /* The trip's guide pages, the same in both layouts (`/trips/<id>/{plan,travel}/<guide>`). */
 
 export function TripItineraryPage() {
@@ -32,6 +34,7 @@ export function TripResourcesPage() {
   return <ResourcesView />;
 }
 
-export function TripSettingsPage() {
-  return <SettingsView />;
+/** Settings; `shareLinks` is the share-link card, composed in by the route so trips never depends on sharing. */
+export function TripSettingsPage({ shareLinks }: { shareLinks?: ReactNode }) {
+  return <SettingsView shareLinks={shareLinks} />;
 }

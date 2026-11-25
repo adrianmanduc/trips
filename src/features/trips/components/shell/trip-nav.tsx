@@ -12,7 +12,6 @@ import { cn } from "@/utils/styles";
 import { DayBadge } from "../views/day-badge";
 import { useDayLabel } from "../views/use-day-label";
 
-import { LockForm } from "./lock-form";
 import { useLayoutSwitch } from "./mode-switch";
 import { useTripFrame } from "./trip-frame";
 import { guidesFor } from "./trip-guides";
@@ -29,7 +28,8 @@ type NavProps = {
   onNavigate?: () => void
 };
 
-const ITEM = `
+/** One row of the trip's navigation lists (also for items added by a frame). */
+export const NAV_ITEM_CLASS = `
   relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-base transition-colors outline-none
   hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:text-sm motion-reduce:transition-none
 `;
@@ -49,7 +49,7 @@ export function TripGuidesNav({
         <li key={key}>
           <Link
             aria-current={isCurrent(page) ? "page" : undefined}
-            className={cn(ITEM, isCurrent(page) ? CURRENT : "text-foreground/80")}
+            className={cn(NAV_ITEM_CLASS, isCurrent(page) ? CURRENT : "text-foreground/80")}
             href={href(page)}
             onClick={onNavigate}
           >
@@ -78,7 +78,7 @@ export function TripDaysNav({ days, layout, onNavigate, tripId }: NavProps & { d
           <li key={day.sectionId}>
             <Link
               aria-current={isCurrent(page) ? "page" : undefined}
-              className={cn(ITEM, "py-1.5", isCurrent(page) ? CURRENT : "text-foreground/80")}
+              className={cn(NAV_ITEM_CLASS, "py-1.5", isCurrent(page) ? CURRENT : "text-foreground/80")}
               href={href(page)}
               onClick={onNavigate}
             >
@@ -108,7 +108,7 @@ export function TripSettingsLink({ layout, onNavigate, tripId }: NavProps) {
   return (
     <Link
       aria-current={isCurrent("settings") ? "page" : undefined}
-      className={cn(ITEM, isCurrent("settings") ? CURRENT : "text-foreground/80")}
+      className={cn(NAV_ITEM_CLASS, isCurrent("settings") ? CURRENT : "text-foreground/80")}
       href={href("settings")}
       onClick={onNavigate}
     >
@@ -124,7 +124,7 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
 
   return (
     // A plain link: the export route answers with a file download.
-    <a download className={cn(ITEM, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={onNavigate}>
+    <a download className={cn(NAV_ITEM_CLASS, "text-foreground/80")} href={routes.tripExport(tripId)} onClick={onNavigate}>
       <DownloadIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       {t("download")}
     </a>
@@ -132,14 +132,14 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
 }
 
 /**
- * The phone bar's More sheet: Resources, Settings (Plan only), the other
- * layout and the trip download for planners; a share-link viewer gets the
- * other layout and Lock instead.
+ * The phone bar's More sheet: Resources, Settings (Plan, for editors), the
+ * other layout, the trip download (members) and, on a framed trip, the
+ * viewer's own items (Lock).
  */
 export function TripMoreNav({
-  editable, layout, onNavigate, trip, tripId,
-}: NavProps & { trip: TripView, editable: boolean }) {
-  const linkId = useTripFrame()?.linkId;
+  canEdit, isMember, layout, onNavigate, trip, tripId,
+}: NavProps & { trip: TripView, canEdit: boolean, isMember: boolean }) {
+  const menuItems = useTripFrame()?.menuItems;
   const t = useText("trips.trip.nav");
   const { href, isCurrent } = useTripPage(tripId, layout);
   const switchHref = useLayoutSwitch(tripId, layout);
@@ -153,7 +153,7 @@ export function TripMoreNav({
         <li>
           <Link
             aria-current={isCurrent("resources") ? "page" : undefined}
-            className={cn(ITEM, isCurrent("resources") ? CURRENT : "text-foreground/80")}
+            className={cn(NAV_ITEM_CLASS, isCurrent("resources") ? CURRENT : "text-foreground/80")}
             href={href("resources")}
             onClick={onNavigate}
           >
@@ -162,27 +162,23 @@ export function TripMoreNav({
           </Link>
         </li>
       )}
-      {layout === "plan" && editable && (
+      {layout === "plan" && canEdit && (
         <li>
           <TripSettingsLink layout={layout} tripId={tripId} onNavigate={onNavigate} />
         </li>
       )}
       <li>
-        <Link className={cn(ITEM, "text-foreground/80")} href={switchHref(other)} onClick={onNavigate}>
+        <Link className={cn(NAV_ITEM_CLASS, "text-foreground/80")} href={switchHref(other)} onClick={onNavigate}>
           <OtherIcon aria-hidden="true" className={icon} />
           {t(`switchTo.${other}`)}
         </Link>
       </li>
-      {editable && (
+      {isMember && (
         <li>
           <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />
         </li>
       )}
-      {linkId && (
-        <li>
-          <LockForm className={cn(ITEM, "w-full text-foreground/80")} linkId={linkId} />
-        </li>
-      )}
+      {menuItems && <li>{menuItems}</li>}
     </ul>
   );
 }

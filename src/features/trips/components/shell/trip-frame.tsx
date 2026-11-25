@@ -11,17 +11,18 @@ import type { TripReadModel } from "../../types";
 import type { ReactNode } from "react";
 
 /**
- * How the trip's pages are served, set once by the route tree's layout:
- * `base` is where its pages live (a member's `/trips/<id>`, a share-link
- * viewer's `/share/<linkId>`), and `model` is a trip the server already
- * loaded for a share-link viewer. With a `model`, the shell never fetches the
- * trip in the browser and nothing goes into the query cache.
+ * A trip served to someone outside the workspace (a share-link viewer), set
+ * once by that route tree's layout. Member pages have no frame. `base` is
+ * where the pages live (`/share/<linkId>`); `model` is the trip the server
+ * already loaded through the viewer's projection, so the shell never fetches
+ * it in the browser and nothing goes into the query cache; `menuItems` are
+ * the viewer's own actions for the phone's More sheet (e.g. Lock), so the
+ * trip's navigation needn't know where they come from.
  */
 export type TripFrame = {
   base: string,
-  model?: TripReadModel,
-  /** A share-link viewer's link, for its Lock action. */
-  linkId?: string
+  model: TripReadModel,
+  menuItems: ReactNode
 };
 
 const TripFrameContext = createContext<TripFrame | null>(null);
@@ -30,7 +31,7 @@ export function TripFrameProvider({ children, value }: { value: TripFrame, child
   return <TripFrameContext value={value}>{children}</TripFrameContext>;
 }
 
-/** The frame, or null on member pages (which don't set one). */
+/** The frame, or null on member pages. */
 export function useTripFrame(): TripFrame | null {
   return use(TripFrameContext);
 }

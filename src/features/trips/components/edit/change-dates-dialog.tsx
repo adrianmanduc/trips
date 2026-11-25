@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import {
@@ -17,7 +18,6 @@ import { useText } from "@/hooks/use-text";
 import { tripMutations, useConfirmDateRange, usePreviewDateRange } from "../../api/mutations";
 import { toSaveError } from "../../domain/edit/save-error";
 import { validateTripDates } from "../../domain/new-trip";
-import { FormField } from "../list/form-field";
 import { useBusyDialog } from "../list/use-dialog-guard";
 import { useTripDates } from "../list/use-trip-dates";
 import { useMemberTrip } from "../shell/trip-context";

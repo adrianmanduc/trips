@@ -13,10 +13,10 @@ import type { ShareAccessLevel } from "@/features/access/permissions";
 import type { TripReadModel } from "@/features/trips/types";
 
 /**
- * The trip's Summary as a share-link viewer at `level` sees it, inside the
- * planner's own trip frame: the page's content reads the projected trip, so
- * private details, resources and edit controls appear exactly as they would
- * for that viewer.
+ * The trip's Summary as a share-link viewer at `level` sees it. Only the page
+ * content reads the projected trip (private details, resources and edit
+ * controls appear as they would for that viewer); the sidebar and phone bar
+ * around it are still the planner's own.
  */
 export function TripPreview({ level, model }: { level: ShareAccessLevel, model: TripReadModel }) {
   const t = useText("trips.share");

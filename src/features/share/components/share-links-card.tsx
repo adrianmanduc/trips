@@ -8,6 +8,7 @@ import { useFormatter } from "next-intl";
 import { useState } from "react";
 
 import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
+import { SettingsCard } from "@/components/common/settings-card";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger
@@ -15,7 +16,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toastManager } from "@/components/ui/toast";
-import { SettingsCard } from "@/features/trips/components/views/settings-card";
 import { useRequestErrorToast } from "@/hooks/use-request-error-toast";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
@@ -120,6 +120,13 @@ function LinkRow({
  * delete it, each after a confirmation. Level and password changes and
  * switching off end the link's open sessions.
  */
+/** Which dialog is open, with the link it acts on. */
+type OpenDialog =
+  | { kind: "create" }
+  | { kind: "password", link: ShareLink }
+  | { kind: "level", link: ShareLink, level: ShareAccessLevel }
+  | { kind: "delete", link: ShareLink };
+
 export function ShareLinksCard({ tripId }: { tripId: string }) {
   const t = useText("trips.share");
   const showError = useRequestErrorToast();
@@ -128,11 +135,11 @@ export function ShareLinksCard({ tripId }: { tripId: string }) {
   const update = useUpdateShareLink(tripId);
   const setPassword = useSetShareLinkPassword(tripId);
   const remove = useDeleteShareLink(tripId);
-  const [creating, setCreating] = useState(false);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [ready, setReady] = useState<{ linkId: string, password: string } | null>(null);
-  const [passwordFor, setPasswordFor] = useState<ShareLink | null>(null);
-  const [levelFor, setLevelFor] = useState<ShareLink | null>(null);
-  const [deleting, setDeleting] = useState<ShareLink | null>(null);
+  const close = () => setDialog(null);
+  const onError = (error: unknown) => showError(error);
+  const done = (title: string) => () => toastManager.add({ title, type: "success" });
 
   const body = links.isPending
     ? <Skeleton className="h-12 w-full rounded-xl" />
@@ -152,12 +159,12 @@ export function ShareLinksCard({ tripId }: { tripId: string }) {
                 key={link.id}
                 link={link}
                 toggling={update.isPending && update.variables.linkId === link.id}
-                onChangeLevel={() => setLevelFor(link)}
-                onDelete={() => setDeleting(link)}
-                onNewPassword={() => setPasswordFor(link)}
+                onChangeLevel={() => setDialog({ kind: "level", level: otherLevel(link.accessLevel), link })}
+                onDelete={() => setDialog({ kind: "delete", link })}
+                onNewPassword={() => setDialog({ kind: "password", link })}
                 onToggle={(enabled) => update.mutate({ input: { enabled }, linkId: link.id }, {
-                  onError: (error) => showError(error),
-                  onSuccess: () => toastManager.add({ title: t(enabled ? "turnedOn" : "turnedOff", { name: link.name }), type: "success" }),
+                  onError,
+                  onSuccess: done(t(enabled ? "turnedOn" : "turnedOff", { name: link.name })),
                 })}
               />
             ))}
@@ -168,7 +175,7 @@ export function ShareLinksCard({ tripId }: { tripId: string }) {
     <>
       <SettingsCard
         action={(
-          <Button color="secondary" size="sm" variant="outline" onClick={() => setCreating(true)}>
+          <Button color="secondary" size="sm" variant="outline" onClick={() => setDialog({ kind: "create" })}>
             <PlusIcon aria-hidden="true" />
             {t("add")}
           </Button>
@@ -187,63 +194,59 @@ export function ShareLinksCard({ tripId }: { tripId: string }) {
           ))}
         </div>
       </SettingsCard>
-      {/* Mounted only while open, so each new link starts with a fresh suggested password. */}
-      {creating && (
+      {dialog?.kind === "create" && (
         <CreateLinkDialog
-          open
           isPending={create.isPending}
-          onClose={() => setCreating(false)}
+          onClose={close}
           onCreate={(link) => create.mutate(link, {
-            onError: (error) => showError(error),
+            onError,
             onSuccess: ({ id }) => {
-              setCreating(false);
-              toastManager.add({ title: t("created"), type: "success" });
+              close();
+              done(t("created"))();
               setReady({ linkId: id, password: link.password });
             },
           })}
         />
       )}
-      {passwordFor && (
+      {dialog?.kind === "password" && (
         <PasswordDialog
           isPending={setPassword.isPending}
-          linkName={passwordFor.name}
-          onClose={() => setPasswordFor(null)}
-          onSave={(password) => setPassword.mutate({ linkId: passwordFor.id, password }, {
-            onError: (error) => showError(error),
+          linkName={dialog.link.name}
+          onClose={close}
+          onSave={(password) => setPassword.mutate({ linkId: dialog.link.id, password }, {
+            onError,
             onSuccess: () => {
-              setPasswordFor(null);
-              toastManager.add({ title: t("passwordSet"), type: "success" });
-              setReady({ linkId: passwordFor.id, password });
+              close();
+              done(t("passwordSet"))();
+              setReady({ linkId: dialog.link.id, password });
             },
           })}
         />
       )}
       <ReadyDialog ready={ready} onClose={() => setReady(null)} />
-      <ConfirmationDialog
-        cancelLabel={t("cancel")}
-        confirmLabel={levelFor ? t("levelConfirm.confirm", { level: t(`level.${otherLevel(levelFor.accessLevel)}`) }) : ""}
-        description={levelFor ? t(`levelConfirm.${otherLevel(levelFor.accessLevel)}`) : ""}
-        open={levelFor !== null}
-        title={levelFor ? t("levelConfirm.title", { level: t(`level.${otherLevel(levelFor.accessLevel)}`), name: levelFor.name }) : ""}
-        onConfirm={() => levelFor && update.mutate({ input: { accessLevel: otherLevel(levelFor.accessLevel) }, linkId: levelFor.id }, {
-          onError: (error) => showError(error),
-          onSuccess: () => toastManager.add({ title: t("updated"), type: "success" }),
-        })}
-        onOpenChange={(open) => !open && setLevelFor(null)}
-      />
-      <ConfirmationDialog
-        cancelLabel={t("cancel")}
-        confirmLabel={t("deleteConfirm.confirm")}
-        description={t("deleteConfirm.description")}
-        icon={<Trash2Icon aria-hidden="true" className="size-4" />}
-        open={deleting !== null}
-        title={t("deleteConfirm.title", { name: deleting?.name ?? "" })}
-        onConfirm={() => deleting && remove.mutate(deleting.id, {
-          onError: (error) => showError(error),
-          onSuccess: () => toastManager.add({ title: t("deleted"), type: "success" }),
-        })}
-        onOpenChange={(open) => !open && setDeleting(null)}
-      />
+      {dialog?.kind === "level" && (
+        <ConfirmationDialog
+          open
+          cancelLabel={t("cancel")}
+          confirmLabel={t("levelConfirm.confirm", { level: t(`level.${dialog.level}`) })}
+          description={t(`levelConfirm.${dialog.level}`)}
+          title={t("levelConfirm.title", { level: t(`level.${dialog.level}`), name: dialog.link.name })}
+          onConfirm={() => update.mutate({ input: { accessLevel: dialog.level }, linkId: dialog.link.id }, { onError, onSuccess: done(t("updated")) })}
+          onOpenChange={(open) => !open && close()}
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <ConfirmationDialog
+          open
+          cancelLabel={t("cancel")}
+          confirmLabel={t("deleteConfirm.confirm")}
+          description={t("deleteConfirm.description")}
+          icon={<Trash2Icon aria-hidden="true" className="size-4" />}
+          title={t("deleteConfirm.title", { name: dialog.link.name })}
+          onConfirm={() => remove.mutate(dialog.link.id, { onError, onSuccess: done(t("deleted")) })}
+          onOpenChange={(open) => !open && close()}
+        />
+      )}
     </>
   );
 }

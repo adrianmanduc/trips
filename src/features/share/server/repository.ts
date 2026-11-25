@@ -1,6 +1,6 @@
 import "server-only";
 
-import { mapDatabaseError } from "@/features/trips/server/repository";
+import { mapShareDatabaseError } from "./errors";
 
 import type { ShareLink } from "../types";
 import type { ShareAccessLevel } from "@/features/access/permissions";
@@ -20,7 +20,7 @@ type RpcResult = { error: { code?: string, message?: string, details?: string | 
 
 const check = ({ error }: RpcResult) => {
   if (error) {
-    throw mapDatabaseError(error);
+    throw mapShareDatabaseError(error);
   }
 };
 
@@ -50,7 +50,7 @@ export function createShareLinksRepository(client: SupabaseClient<Database>, wor
       check(await client.rpc("share_link_create", {
         ...scope,
         p_access_level: link.accessLevel,
-        // Generated types mark the argument required; the column allows null (no known author).
+        // Generated types mark every function argument required; `null` records no known author.
         p_actor: link.actor as string,
         p_link_id: link.id,
         p_name: link.name,

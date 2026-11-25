@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { FormField } from "@/components/common/form-field";
 import { TimeZonePicker } from "@/components/common/time-zone-picker";
 import { useText } from "@/hooks/use-text";
 
@@ -10,7 +11,6 @@ import {
 } from "../../domain/edit/item-changes";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 import { itemTypeSchema } from "../../schema/trip-document";
-import { FormField } from "../list/form-field";
 import { useMemberTrip } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
