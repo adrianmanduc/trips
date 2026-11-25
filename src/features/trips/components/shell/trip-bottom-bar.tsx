@@ -17,13 +17,14 @@ import { describeTripDays } from "../../domain/trip-days";
 
 import { AddUndatedDayButton } from "../edit/day-actions";
 
-import { TripProvider, canEdit } from "./trip-context";
+import { TripProvider, canEdit, useTripToday } from "./trip-context";
 import { useShellModel, useTripBase } from "./trip-frame";
 import { TripDaysNav, TripGuidesNav, TripMoreNav } from "./trip-nav";
 import { useTripPage } from "./use-trip-page";
 
 import type { TripGuide } from "./trip-guides";
 import type { TripLayout } from "./use-trip-page";
+import type { TripReadModel } from "../../types";
 import type { LucideIcon } from "lucide-react";
 
 const TAB = `
@@ -62,26 +63,32 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
  * limit; the Map (Milestone 3) must replace one rather than add a sixth.
  */
 export function TripBottomBar({ layout, tripId }: { tripId: string, layout: TripLayout }) {
-  const t = useText("trips.trip.nav");
   // Reads the trip the shell loads; never fetches, nor creates the query, on its own.
   const model = useShellModel(tripId);
+
+  return model ? <TripBottomBarFor layout={layout} model={model} tripId={tripId} /> : null;
+}
+
+function TripBottomBarFor({ layout, model: loaded, tripId }: { tripId: string, layout: TripLayout, model: TripReadModel }) {
+  const t = useText("trips.trip.nav");
   const base = useTripBase(tripId);
-  const days = useMemo(() => (model ? describeTripDays(model.trip, model.today) : []), [model]);
+  // Today as the browser has it, like the shell's (`TripProvider`).
+  const today = useTripToday(loaded);
+  const model = useMemo(() => (today === loaded.today ? loaded : { ...loaded, today }), [loaded, today]);
+  const days = useMemo(() => describeTripDays(model.trip, today), [model, today]);
   const { href, isCurrent, page } = useTripPage(tripId, layout);
   const [sheet, setSheet] = useState<"days" | "guides" | "more" | null>(null);
   const close = () => setSheet(null);
-
-  if (!model) {
-    return null;
-  }
-
-  const todaySectionId = model.today.state === "during" ? model.today.sectionId : null;
-  const showToday = layout === "travel" && model.today.state === "during";
+  const todaySectionId = today.state === "during" ? today.sectionId : null;
+  const showToday = layout === "travel" && today.state === "during";
   const onToday = Boolean(todaySectionId) && page === `days/${todaySectionId}`;
   const onDay = page.startsWith("days/") && !(showToday && onToday);
   const onMore = MORE_PAGES.some((morePage) => page === morePage || page.startsWith(`${morePage}/`));
   // A guide page other than those with their own tab or in More (Summary is a guide while Today has its tab).
   const onGuide = !page.startsWith("days/") && !onMore && page !== "todos" && (page !== "" || showToday);
+
+  // Straight to today's day; the server's `today` redirect stays for links from outside the app.
+  const todayHref = todaySectionId ? href(`days/${todaySectionId}`) : routes.pageUnder(base, "travel", "today");
 
   return (
     <>
@@ -93,7 +100,7 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
         <nav aria-label={t("label")} className="pointer-events-auto flex w-full max-w-md gap-1 rounded-full p-1.5 glass">
           {showToday
             ? (
-              <Link aria-current={onToday ? "page" : undefined} className={cn(TAB, onToday && ACTIVE)} href={routes.pageUnder(base, "travel", "today")}>
+              <Link aria-current={onToday ? "page" : undefined} className={cn(TAB, onToday && ACTIVE)} href={todayHref}>
                 <TabContent icon={SunIcon} label={t("today")} />
               </Link>
             )
@@ -140,11 +147,7 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
                 <TripDaysNav days={days} layout={layout} tripId={tripId} onNavigate={close} />
                 {/* Outside the trip shell, so the button gets the trip it adds a day to. */}
                 {layout === "plan" && canEdit(model) && (
-                  <TripProvider
-                    value={{
-                      days, layout, model, tripId,
-                    }}
-                  >
+                  <TripProvider layout={layout} model={loaded} tripId={tripId}>
                     <div className="mt-0.5">
                       <AddUndatedDayButton onDone={close} />
                     </div>

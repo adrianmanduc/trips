@@ -69,6 +69,13 @@ export function localDateAt(instant: Date, timeZone: string): string {
   return `${String(clock.year).padStart(4, "0")}-${String(clock.month).padStart(2, "0")}-${String(clock.day).padStart(2, "0")}`;
 }
 
+/** Minutes past midnight on the wall clock in `timeZone` at `instant` (08:30 → 510). */
+export function minutesNowIn(instant: Date, timeZone: string): number {
+  const clock = wallClockAt(instant.getTime(), timeZone);
+
+  return clock.hour * 60 + clock.minute;
+}
+
 export type LocalTimeResolution =
   | { kind: "exact", instant: Date }
   /** The clock went back, so this wall time happens twice (e.g. 02:30 at DST end). */

@@ -104,7 +104,7 @@ export function firstMinutes(label: string | undefined): number | null {
  * start time; an item that started on an earlier day (an overnight flight)
  * counts from its arrival.
  */
-function itemMinutes(item: Item, date: string | undefined): number | null {
+export function itemMinutes(item: Item, date: string | undefined): number | null {
   if (item.timeLabel) {
     return firstMinutes(item.timeLabel);
   }
