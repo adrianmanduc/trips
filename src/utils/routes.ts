@@ -17,7 +17,21 @@ export const routes = {
    * "accommodations", "driving", "restaurants", "todos", "resources" or
    * `days/<sectionId>`.
    */
-  tripPage: (tripId: string, layout: "plan" | "travel", page = "") => `/trips/${tripId}/${layout}${page ? `/${page}` : ""}`,
+  tripPage: (tripId: string, layout: "plan" | "travel", page = "") => routes.pageUnder(routes.tripBase(tripId), layout, page),
+  /**
+   * Where a trip's pages live: a member's `/trips/<id>`, or a share-link
+   * viewer's `/share/<linkId>`. Both trees have the same pages under it.
+   */
+  tripBase: (tripId: string) => `/trips/${tripId}`,
+  shareBase: (linkId: string) => `/share/${linkId}`,
+  /** A trip page under either base (see `tripPage` for `page`). */
+  pageUnder: (base: string, layout: "plan" | "travel", page = "") => `${base}/${layout}${page ? `/${page}` : ""}`,
+  /** A share link's password gate (and where its viewers land when their session ends). */
+  shareGate: (linkId: string) => `/share/${linkId}`,
+  shareUnlock: (linkId: string) => `/share/${linkId}/unlock`,
+  shareLock: (linkId: string) => `/share/${linkId}/lock`,
+  /** A share-link viewer opening the trip: today's day while it's in progress, else the Summary. */
+  shareTravel: (linkId: string) => `/share/${linkId}/travel/today`,
   /** The trip's canonical Trip JSON, as a download. */
   tripExport: (tripId: string) => `/trips/${tripId}/export`,
   /** A trip as a share-link viewer at this access level sees it (planners only). */

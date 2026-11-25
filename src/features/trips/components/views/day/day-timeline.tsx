@@ -12,6 +12,7 @@ import { cn } from "@/utils/styles";
 import { mapsLinkFor } from "../../../domain/maps-url";
 
 import { useOptionalTripContext } from "../../shell/trip-context";
+import { useTripBase } from "../../shell/trip-frame";
 import { GuideEditButton } from "../guides/guide-page";
 import { PrivateDetails } from "../private-details";
 
@@ -209,8 +210,9 @@ export function DayTimeline({
   const itemIds = rows.flatMap((row) => (row.row === "item" ? [row.item.id] : []));
   const t = useText("trips.trip.day");
   const trip = useOptionalTripContext();
+  const base = useTripBase(trip?.tripId ?? "");
   const optionHref: OptionHref | undefined = trip
-    ? (itemId, placeId) => `${routes.tripPage(trip.tripId, trip.layout, "restaurants")}#${mealOptionAnchor(itemId, placeId)}`
+    ? (itemId, placeId) => `${routes.pageUnder(base, trip.layout, "restaurants")}#${mealOptionAnchor(itemId, placeId)}`
     : undefined;
 
   if (rows.length === 0) {

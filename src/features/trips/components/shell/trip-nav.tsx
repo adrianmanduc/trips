@@ -12,7 +12,9 @@ import { cn } from "@/utils/styles";
 import { DayBadge } from "../views/day-badge";
 import { useDayLabel } from "../views/use-day-label";
 
+import { LockForm } from "./lock-form";
 import { useLayoutSwitch } from "./mode-switch";
+import { useTripFrame } from "./trip-frame";
 import { guidesFor } from "./trip-guides";
 import { useTripPage } from "./use-trip-page";
 
@@ -131,9 +133,13 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
 
 /**
  * The phone bar's More sheet: Resources, Settings (Plan only), the other
- * layout and the trip download.
+ * layout and the trip download for planners; a share-link viewer gets the
+ * other layout and Lock instead.
  */
-export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { trip: TripView }) {
+export function TripMoreNav({
+  editable, layout, onNavigate, trip, tripId,
+}: NavProps & { trip: TripView, editable: boolean }) {
+  const linkId = useTripFrame()?.linkId;
   const t = useText("trips.trip.nav");
   const { href, isCurrent } = useTripPage(tripId, layout);
   const switchHref = useLayoutSwitch(tripId, layout);
@@ -156,7 +162,7 @@ export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { t
           </Link>
         </li>
       )}
-      {layout === "plan" && (
+      {layout === "plan" && editable && (
         <li>
           <TripSettingsLink layout={layout} tripId={tripId} onNavigate={onNavigate} />
         </li>
@@ -167,9 +173,16 @@ export function TripMoreNav({ layout, onNavigate, trip, tripId }: NavProps & { t
           {t(`switchTo.${other}`)}
         </Link>
       </li>
-      <li>
-        <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />
-      </li>
+      {editable && (
+        <li>
+          <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />
+        </li>
+      )}
+      {linkId && (
+        <li>
+          <LockForm className={cn(ITEM, "w-full text-foreground/80")} linkId={linkId} />
+        </li>
+      )}
     </ul>
   );
 }

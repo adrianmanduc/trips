@@ -4,6 +4,7 @@ import { routes } from "@/utils/routes";
 
 import { SiteFooter } from "./site-footer";
 
+import type { Route } from "next";
 import type { ReactNode } from "react";
 
 type MemberShellProps = {
@@ -22,7 +23,9 @@ type MemberShellProps = {
    */
   mobileActions?: ReactNode,
   /** A full-width strip above the header, e.g. "Plan mode" on a trip. It scrolls away; the header then sticks. */
-  banner?: ReactNode
+  banner?: ReactNode,
+  /** Where the logo leads: home for members; a share-link viewer's own trip. */
+  logoHref?: string
 };
 
 /**
@@ -31,7 +34,7 @@ type MemberShellProps = {
  * have checked access; the shell renders no data of its own.
  */
 export function MemberShell({
-  accountActions, actions, banner, children, mobileActions,
+  accountActions, actions, banner, children, logoHref = routes.home, mobileActions,
 }: MemberShellProps) {
   return (
     // Room for a bottom bar when one is shown, so it never covers the footer.
@@ -44,8 +47,8 @@ export function MemberShell({
       {banner}
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md supports-backdrop-filter:bg-background/80">
         <div className="container mx-auto flex h-16 items-center gap-3 px-4 sm:px-5">
-          <Logo className="sm:hidden" href={routes.home} size="sm" variant="icon" />
-          <Logo className="hidden sm:inline-flex" href={routes.home} size="sm" />
+          <Logo className="sm:hidden" href={logoHref as Route} size="sm" variant="icon" />
+          <Logo className="hidden sm:inline-flex" href={logoHref as Route} size="sm" />
           <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             {actions}
             <ThemeMenu />

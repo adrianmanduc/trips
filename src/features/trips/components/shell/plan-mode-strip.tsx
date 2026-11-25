@@ -3,15 +3,11 @@
 import { MapIcon, PencilRulerIcon } from "lucide-react";
 
 import { Link } from "@/components/ui/link";
-import { useCachedQueryData } from "@/hooks/use-cached-query-data";
 import { useText } from "@/hooks/use-text";
-
-import { tripQueries } from "../../api/queries";
 
 import { useLayoutSwitch } from "./mode-switch";
 import { canEdit } from "./trip-context";
-
-import type { TripReadModel } from "../../types";
+import { useShellModel } from "./trip-frame";
 
 /**
  * A full-width strip above the site header saying you're in Plan mode, where
@@ -23,7 +19,7 @@ import type { TripReadModel } from "../../types";
 export function PlanModeStrip({ tripId }: { tripId: string }) {
   const t = useText("trips.trip.planMode");
   const switchHref = useLayoutSwitch(tripId, "plan");
-  const model = useCachedQueryData<TripReadModel>(tripQueries.detail(tripId).queryKey);
+  const model = useShellModel(tripId);
 
   return (
     <div className="border-b border-brand/25 bg-brand-subtle" role="note">

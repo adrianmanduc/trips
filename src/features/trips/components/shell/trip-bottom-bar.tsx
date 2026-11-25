@@ -9,23 +9,21 @@ import { Link } from "@/components/ui/link";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle
 } from "@/components/ui/sheet";
-import { useCachedQueryData } from "@/hooks/use-cached-query-data";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
-import { tripQueries } from "../../api/queries";
 import { describeTripDays } from "../../domain/trip-days";
 
 import { AddUndatedDayButton } from "../edit/day-actions";
 
 import { TripProvider, canEdit } from "./trip-context";
+import { useShellModel, useTripBase } from "./trip-frame";
 import { TripDaysNav, TripGuidesNav, TripMoreNav } from "./trip-nav";
 import { useTripPage } from "./use-trip-page";
 
 import type { TripGuide } from "./trip-guides";
 import type { TripLayout } from "./use-trip-page";
-import type { TripReadModel } from "../../types";
 import type { LucideIcon } from "lucide-react";
 
 const TAB = `
@@ -66,7 +64,8 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
 export function TripBottomBar({ layout, tripId }: { tripId: string, layout: TripLayout }) {
   const t = useText("trips.trip.nav");
   // Reads the trip the shell loads; never fetches, nor creates the query, on its own.
-  const model = useCachedQueryData<TripReadModel>(tripQueries.detail(tripId).queryKey);
+  const model = useShellModel(tripId);
+  const base = useTripBase(tripId);
   const days = useMemo(() => (model ? describeTripDays(model.trip, model.today) : []), [model]);
   const { href, isCurrent, page } = useTripPage(tripId, layout);
   const [sheet, setSheet] = useState<"days" | "guides" | "more" | null>(null);
@@ -94,7 +93,7 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
         <nav aria-label={t("label")} className="pointer-events-auto flex w-full max-w-md gap-1 rounded-full p-1.5 glass">
           {showToday
             ? (
-              <Link aria-current={onToday ? "page" : undefined} className={cn(TAB, onToday && ACTIVE)} href={routes.tripTravel(tripId)}>
+              <Link aria-current={onToday ? "page" : undefined} className={cn(TAB, onToday && ACTIVE)} href={routes.pageUnder(base, "travel", "today")}>
                 <TabContent icon={SunIcon} label={t("today")} />
               </Link>
             )
@@ -156,7 +155,7 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
             {sheet === "guides" && (
               <TripGuidesNav exclude={showToday ? GUIDES_BESIDE_TODAY : TABBED_GUIDES} layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />
             )}
-            {sheet === "more" && <TripMoreNav layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />}
+            {sheet === "more" && <TripMoreNav editable={canEdit(model)} layout={layout} trip={model.trip} tripId={tripId} onNavigate={close} />}
           </div>
         </SheetContent>
       </Sheet>

@@ -752,7 +752,25 @@ only. Passwords are hashed with argon2id (`@node-rs/argon2`). Routes:
 last opened, Copy link, ⋯ Change level / New password / Delete with confirmations); New link suggests
 a readable passphrase (editable) and shows the link and password once. Preview as Full trip /
 Highlights (`plan/preview/<level>`) shows the Summary through the viewer projection inside the
-planner's frame; slice 2 replaces it with the full viewer pages.
+planner's frame.
+**Slice 2 (done): the gate, viewer session and viewer pages.** `/share/<linkId>` asks for the password
+of an open link and shows one identical "unavailable" page for anything else (unknown, off, expired,
+deleted, malformed), with generic metadata. `POST /share/<linkId>/unlock` (a plain form post) counts
+the attempt in `share_attempts` per link + HMAC-hashed source (10 / 15 min), per link (60 / h) and
+site-wide (2000 / h), verifies with argon2id (a decoy hash for unknown links), sets the
+`trips_share` cookie (HMAC-SHA256 with a key derived from `SHARE_LINK_SECRET`; claims link, trip,
+level, revision, expiry; `HttpOnly; Secure; SameSite=Lax; Path=/share/<linkId>; Max-Age=7d`),
+records last opened and opens `travel/today`. `POST …/lock` clears it. `resolveLinkViewer` accepts a
+session only while the link is on, unexpired and at the session's revision and level.
+`/share/<linkId>/{plan,travel}/…` re-export the member pages (no Settings or Preview);
+`ShareTripLayout` loads the trip on the server through the viewer projection and passes it in a
+`TripFrame` (base path + model), so `TripShell`, the phone bar and the Plan strip never fetch or
+cache it, and every link stays under `/share/<linkId>` (`useTripPage` builds from the frame's
+base). Viewers get no "All trips", account menu, Settings, member export, edit controls or to-do
+ticking; Lock sits in the header and the More sheet; a Highlights `resources` URL is a 404.
+`next.config.ts` sets `X-Robots-Tag: noindex, nofollow` and `Cache-Control: private, no-store` on
+`/share/:path*` (Next sends its own stricter no-store for dynamic pages). The preview stays a
+Summary-only view for now.
 - **Settings → Share links** (admins, `trip.share.manage`): list the trip's links with name, access
   level, enabled state and last used; create a link (name, access level `Full trip` or `Highlights`,
   password), copy its URL, rotate its password, change its access level, disable or delete it. The

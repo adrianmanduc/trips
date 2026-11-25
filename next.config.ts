@@ -23,6 +23,16 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  // Shared trips and their gate are never indexed or cached (handlers set the same headers).
+  headers: async () => [
+    {
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Cache-Control", value: "private, no-store" },
+      ],
+      source: "/share/:path*",
+    },
+  ],
 };
 
 export default withNextIntl(nextConfig);

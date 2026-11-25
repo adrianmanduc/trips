@@ -27,6 +27,15 @@ export async function createTripsContext() {
   };
 }
 
+/**
+ * The trip service for one workspace, for viewers resolved elsewhere (a
+ * share-link viewer, by the share feature). Use-cases still authorize the
+ * viewer: a link only ever reaches its own trip.
+ */
+export function createTripServiceFor(workspaceId: string) {
+  return createTripService({ repository: createTripsRepository(createAdminClient(), workspaceId) });
+}
+
 /** Shared `routeHandler` options for member trip routes: their context and error mapping. */
 export const memberTripRoute = { createContext: createTripsContext, mapError: toApiError } as const;
 

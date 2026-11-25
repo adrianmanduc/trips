@@ -7,12 +7,13 @@ import {
 
 import { RICH_TRIP_IDS as ids } from "../../fixtures/rich-trip";
 import {
-  httpError, memberModel as model, renderWithTrip, richTrip as trip
+  httpError, memberModel as model, renderWithTrip, shareableModel, richTrip as trip
 } from "../../fixtures/trip-test-utils";
 import { SummaryView } from "../views/summary-view";
 
 import { ModeSwitch } from "./mode-switch";
 import { TripBottomBar } from "./trip-bottom-bar";
+import { TripFrameProvider } from "./trip-frame";
 import { TripShell } from "./trip-shell";
 
 import type { TripReadModel } from "../../types";
@@ -218,5 +219,47 @@ describe("TripBottomBar", () => {
     const bar = screen.getByRole("navigation", { name: "Trip" });
     expect(within(bar).getByRole("button", { name: "Days" }).className).toContain("text-foreground");
     expect(within(bar).getByRole("link", { name: "Summary" }).getAttribute("aria-current")).toBeNull();
+  });
+});
+
+describe("TripShell for a share-link viewer", () => {
+  const linkId = "6c9a69d1-a634-470a-8f38-9ee06e670bbd";
+  const asViewer = (ui: React.ReactNode, data: TripReadModel = shareableModel) => (
+    <TripFrameProvider value={{ base: `/share/${linkId}`, linkId, model: data }}>{ui}</TripFrameProvider>
+  );
+
+  it("shows the server-loaded trip without fetching it, with every link under the share link", () => {
+    mocks.pathname = `/share/${linkId}/travel`;
+    // Nothing cached: a fetch would be needed if the shell ignored the frame's trip.
+    renderWithTrip(asViewer(<TripShell layout="travel" tripId={tripId}><p>Page body</p></TripShell>));
+
+    const nav = screen.getByRole("navigation", { name: "Trip" });
+    expect(screen.getByText("Page body")).not.toBeNull();
+    expect(mocks.getTrip).not.toHaveBeenCalled();
+    expect(within(nav).getByRole("link", { name: /Lake day/ }).getAttribute("href")).toBe(`/share/${linkId}/travel/days/${ids.day2}`);
+    expect(within(nav).queryAllByRole("link").every((link) => link.getAttribute("href")?.startsWith(`/share/${linkId}/`))).toBe(true);
+    // No list of trips to go back to, and Highlights has no Resources.
+    expect(screen.queryByRole("link", { name: "All trips" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Resources" })).toBeNull();
+  });
+
+  it("switches layouts within the share link", () => {
+    mocks.pathname = `/share/${linkId}/travel/days/${ids.day2}`;
+    renderWithTrip(asViewer(<ModeSwitch layout="travel" tripId={tripId} />));
+
+    expect(screen.getByRole("link", { name: "Plan" }).getAttribute("href")).toBe(`/share/${linkId}/plan/days/${ids.day2}`);
+  });
+
+  it("offers Lock, but no Settings or member download, under More", async () => {
+    mocks.pathname = `/share/${linkId}/plan`;
+    renderWithTrip(asViewer(<TripBottomBar layout="plan" tripId={tripId} />));
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const sheet = within(await screen.findByRole("dialog"));
+
+    expect(sheet.getByRole("button", { name: "Lock this trip" }).closest("form")?.getAttribute("action")).toBe(`/share/${linkId}/lock`);
+    expect(sheet.queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(sheet.queryByRole("link", { name: "Export trip file" })).toBeNull();
+    expect(mocks.getTrip).not.toHaveBeenCalled();
   });
 });

@@ -1010,5 +1010,26 @@
       "full": "This is the trip as Full trip viewers see it: read-only, with every private detail.",
       "back": "Back to Settings"
     }
+  },
+  "viewer": {
+    "metaTitle": "Shared trip",
+    "metaDescription": "A trip shared with you. Enter its password to open it.",
+    "gate": {
+      "title": "A trip shared with you",
+      "description": "Enter the password you were given to open it. It stays open in this browser for 7 days.",
+      "password": "Password",
+      "submit": "Open trip",
+      "errors": {
+        "password": "That password didn't work. Check it and try again.",
+        "throttled": "Too many tries. Wait a few minutes, then try again."
+      }
+    },
+    "unavailable": {
+      "title": "This link isn't available",
+      "description": "It may have been switched off or deleted, or the address may be wrong. Ask the person who shared it for a new link."
+    },
+    "lock": "Lock this trip",
+    "lockHint": "Forget the password in this browser",
+    "readOnly": "Shared with you: read-only"
   }
 }

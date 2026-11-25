@@ -15,6 +15,7 @@ import { describeTripDays } from "../../domain/trip-days";
 import { AddUndatedDayButton } from "../edit/day-actions";
 
 import { TripProvider, canEdit } from "./trip-context";
+import { useTripFrame } from "./trip-frame";
 import {
   TripDaysNav, TripGuidesNav, TripSettingsLink
 } from "./trip-nav";
@@ -22,6 +23,7 @@ import { TripLoadFailed, TripNotFound, TripShellSkeleton } from "./trip-shell-st
 import { useTripPage } from "./use-trip-page";
 
 import type { TripLayout } from "./use-trip-page";
+import type { TripReadModel } from "../../types";
 import type { ReactNode } from "react";
 
 type TripShellProps = {
@@ -31,20 +33,24 @@ type TripShellProps = {
 };
 
 /**
- * Frame of every trip page in both layouts: loads the trip from React Query
- * (prefetched on the server or fetched here, per `appConfig.dataLoading.trip`),
- * handles loading, missing and failed states once, and lays out a sticky
- * sidebar (guides, then days) beside the content on desktop. Pages read the
- * trip with `useTripContext`.
+ * Frame of every trip page in both layouts. A member's trip loads from React
+ * Query (prefetched on the server or fetched here, per
+ * `appConfig.dataLoading.trip`), with loading, missing and failed states
+ * handled once. A share-link viewer's trip comes from the server through the
+ * `TripFrame`, so nothing is fetched or cached in the browser. Lays out a
+ * sticky sidebar (guides, then days) beside the content on desktop. Pages
+ * read the trip with `useTripContext`.
  */
-export function TripShell({ children, layout, tripId }: TripShellProps) {
-  const t = useText("trips.trip.nav");
+export function TripShell(props: TripShellProps) {
+  const frameModel = useTripFrame()?.model;
+
+  return frameModel ? <TripShellFrame {...props} model={frameModel} /> : <QueriedTripShell {...props} />;
+}
+
+function QueriedTripShell({ children, layout, tripId }: TripShellProps) {
   const {
     data: model, error, isError, isFetching, isPending, refetch
   } = useQuery(tripQueries.detail(tripId));
-  const days = useMemo(() => (model ? describeTripDays(model.trip, model.today) : []), [model]);
-  const { href, page } = useTripPage(tripId, layout);
-  const onSummary = page === "";
 
   if (isPending) {
     return <TripShellSkeleton />;
@@ -55,6 +61,19 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
       ? <TripNotFound />
       : <TripLoadFailed isRetrying={isFetching} onRetry={() => void refetch()} />;
   }
+
+  return <TripShellFrame layout={layout} model={model} tripId={tripId}>{children}</TripShellFrame>;
+}
+
+function TripShellFrame({
+  children, layout, model, tripId,
+}: TripShellProps & { model: TripReadModel }) {
+  const t = useText("trips.trip.nav");
+  const days = useMemo(() => describeTripDays(model.trip, model.today), [model]);
+  const { href, page } = useTripPage(tripId, layout);
+  const onSummary = page === "";
+  // Share-link viewers have no list of trips to go back to.
+  const isMember = model.audience === "member";
 
   return (
     <TripProvider value={{ days, layout, model, tripId }}>
@@ -75,18 +94,20 @@ export function TripShell({ children, layout, tripId }: TripShellProps) {
         </nav>
         {/* The content column; a map panel can sit beside it later (Milestone 3). */}
         <div className="min-w-0">
-          <Link
-            className={`
-              touch-target relative -ms-1 mb-5 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground
-              transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring
-              motion-reduce:transition-none
-            `}
-            href={onSummary ? routes.home : href("")}
-          >
-            <ChevronLeftIcon aria-hidden="true" className="size-4 shrink-0" />
-            {/* One level up: the summary goes back to the trips; any other page back to the trip's summary. */}
-            <span className="truncate">{onSummary ? t("allTrips") : model.trip.title}</span>
-          </Link>
+          {(!onSummary || isMember) && (
+            <Link
+              className={`
+                touch-target relative -ms-1 mb-5 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground
+                transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring
+                motion-reduce:transition-none
+              `}
+              href={onSummary ? routes.home : href("")}
+            >
+              <ChevronLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+              {/* One level up: the summary goes back to the trips; any other page back to the trip's summary. */}
+              <span className="truncate">{onSummary ? t("allTrips") : model.trip.title}</span>
+            </Link>
+          )}
           {children}
         </div>
       </div>
