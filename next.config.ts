@@ -11,15 +11,23 @@ const withNextIntl = createNextIntlPlugin({
       "./messages/en/auth.json",
       "./messages/en/common.json",
       "./messages/en/countries.json",
+      "./messages/en/offline.json",
       "./messages/en/theme-playground.json",
       "./messages/en/trips.json",
     ],
   },
 });
 
+/**
+ * One id per build, so the offline service worker is re-registered (and drops
+ * older build files) after each deploy: Vercel's commit, else the build time.
+ */
+const buildId = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? Date.now().toString(36);
+
 const nextConfig: NextConfig = {
   // `pnpm dev:local` builds into .next-local so it can run beside `pnpm dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  env: { NEXT_PUBLIC_BUILD_ID: buildId },
   reactCompiler: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
@@ -45,6 +53,14 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "private, no-store" },
       ],
       source: "/share/:path*",
+    },
+    {
+      // The offline service worker: always checked for a new version, never served stale.
+      headers: [
+        { key: "Cache-Control", value: "no-cache" },
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+      ],
+      source: "/sw.js",
     },
   ],
 };

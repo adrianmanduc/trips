@@ -18,7 +18,7 @@ import { useCanEdit, useTripContext } from "../../shell/trip-context";
 import { AddRowButton } from "../day/day-extras";
 import { Chip } from "../day/day-parts";
 import { TodoList } from "../todo-list";
-import { useTripToday } from "../use-trip-today";
+import { useTodoDate } from "../use-todo-date";
 
 import {
   GuideAddButton, GuideEditButton, GuideEmpty, GuidePage
@@ -44,7 +44,7 @@ export function TodosView() {
   const progressId = useId();
   const { todoCategories, todos } = model.trip;
   const [hideDone, setHideDone] = useStoredFlag(localStorageKeys.todosHideDone);
-  const today = useTripToday();
+  const today = useTodoDate();
   const progress = progressOf(todos);
   const soon = dueSoon(todos, today);
   const shown = (list: typeof todos) => (hideDone ? list.filter((todo) => todo.status !== "done") : list);

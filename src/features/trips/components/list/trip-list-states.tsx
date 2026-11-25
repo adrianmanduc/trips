@@ -1,7 +1,6 @@
 "use client";
 
 import { CloudAlertIcon, RotateCwIcon, WifiOffIcon } from "lucide-react";
-import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
@@ -76,21 +75,6 @@ function ProblemIcon({ icon: Icon }: { icon: typeof CloudAlertIcon }) {
       <Icon className="size-6" strokeWidth={1.75} />
     </span>
   );
-}
-
-const subscribeToConnection = (onChange: () => void) => {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-};
-
-/** Whether the browser reports a connection; true while rendering on the server. */
-export function useIsOnline() {
-  return useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);
 }
 
 /** No connection: nothing to do but wait; the list loads by itself once it is back. */

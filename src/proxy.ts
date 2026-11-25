@@ -51,5 +51,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|manifest.webmanifest|favicon.ico|icon.svg|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // The offline service worker (`/sw.js`) is a public static file: never redirected to sign-in.
+  matcher: ["/((?!_next/static|_next/image|manifest.webmanifest|favicon.ico|icon.svg|robots.txt|sitemap.xml|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

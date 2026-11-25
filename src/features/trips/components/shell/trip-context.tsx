@@ -3,6 +3,7 @@
 import { createContext, use, useMemo } from "react";
 
 import { useClientNow } from "@/hooks/use-client-now";
+import { useIsOnline } from "@/hooks/use-is-online";
 
 import { resolveTripDay, tripDayInput } from "../../domain/current-day";
 import { describeTripDays } from "../../domain/trip-days";
@@ -79,11 +80,24 @@ export function canEdit(model: TripReadModel): boolean {
   return model.audience === "member";
 }
 
-/** Edit controls show only in the Plan layout, and only to viewers who may edit. */
+/**
+ * Edit controls show only in the Plan layout, only to viewers who may edit,
+ * and only with a connection: offline, a saved page is for reading (the
+ * offline banner says why), so no change can fail half-way.
+ */
 export function useCanEdit(): boolean {
   const { layout, model } = useTripContext();
+  const isOnline = useIsOnline();
 
-  return layout === "plan" && canEdit(model);
+  return layout === "plan" && canEdit(model) && isOnline;
+}
+
+/** Whether ticking to-dos is possible now: for viewers who may tick, and with a connection. */
+export function useCanTickTodos(): boolean {
+  const { model } = useTripContext();
+  const isOnline = useIsOnline();
+
+  return canTickTodos(model) && isOnline;
 }
 
 /** The open trip, or null outside `TripShell` (for parts also shown on their own, e.g. a timeline). */

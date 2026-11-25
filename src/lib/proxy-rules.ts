@@ -29,6 +29,8 @@ function isSignInRoute(pathname: string) {
 function isPublicRoute(pathname: string, isDevelopment: boolean) {
   return (
     pathname === routes.home ||
+    // The offline fallback page: static, no trip data, kept by the service worker at install.
+    pathname === routes.offline ||
     isSignInRoute(pathname) ||
     pathname.startsWith(routePrefixes.authApi) ||
     pathname === routePrefixes.share.slice(0, -1) ||

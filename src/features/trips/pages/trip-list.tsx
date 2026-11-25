@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { MemberShell } from "@/components/layout/member-shell";
 import { appConfig } from "@/config";
 import { AccountMenu } from "@/features/auth/components/account-menu";
+import { offlineAccountTag } from "@/lib/offline-account";
 import { PrefetchBoundary } from "@/lib/react-query-server";
 
 import { tripQueries } from "../api/queries";
@@ -17,7 +18,7 @@ import { createTripsContext } from "../server/context";
  * prefetch, so a failure falls back to loading in the browser instead of the
  * error page.
  */
-function PrefetchedTripList() {
+function PrefetchedTripList({ offlineTag }: { offlineTag: string }) {
   return (
     <PrefetchBoundary
       prefetch={async (queryClient) => {
@@ -29,7 +30,7 @@ function PrefetchedTripList() {
         await queryClient.prefetchQuery({ queryFn: () => service.listTrips(viewer), queryKey: tripQueries.list().queryKey });
       }}
     >
-      <TripListView />
+      <TripListView offlineTag={offlineTag} />
     </PrefetchBoundary>
   );
 }
@@ -39,14 +40,15 @@ function PrefetchedTripList() {
  * delete. `appConfig.dataLoading.tripList` decides who loads the list: the
  * server while rendering (streamed behind a skeleton) or the browser.
  */
-export function TripListPage({ email }: { email: string }) {
+export function TripListPage({ email, userId }: { email: string, userId: string }) {
+  const offlineTag = offlineAccountTag(userId);
   const list = appConfig.dataLoading.tripList === "server"
     ? (
       <Suspense fallback={<TripListSkeleton />}>
-        <PrefetchedTripList />
+        <PrefetchedTripList offlineTag={offlineTag} />
       </Suspense>
     )
-    : <TripListView />;
+    : <TripListView offlineTag={offlineTag} />;
 
   return (
     <TripDialogsProvider>

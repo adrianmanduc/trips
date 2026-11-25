@@ -173,6 +173,7 @@ describe("TripBottomBar", () => {
     expect(within(dialog).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/settings`);
     expect(within(dialog).getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
     expect(within(dialog).getByRole("link", { name: "Export trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
+    expect(within(dialog).getByRole("button", { name: /Save for offline/ })).not.toBeNull();
   });
 
   it("lists only the guides the bar does not already reach", async () => {

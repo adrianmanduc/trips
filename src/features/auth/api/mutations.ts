@@ -2,6 +2,7 @@ import { mutationOptions } from "@tanstack/react-query";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { clearOfflineData } from "@/lib/offline";
 import { SessionStorage } from "@/lib/storage";
 import { routes } from "@/utils/routes";
 
@@ -38,6 +39,9 @@ export function useSignOut() {
 
   return useMutation({
     ...authMutations.signOut(),
+    // Trip pages kept for offline reading hold the whole trip: they go on any
+    // attempt to sign out, even one that fails (e.g. offline), not only a successful one.
+    onMutate: () => clearOfflineData(),
     onSuccess: () => {
       queryClient.clear();
       // Unsaved edit drafts live in this tab's session storage and may hold private

@@ -3,7 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRightIcon, CloudAlertIcon, RotateCwIcon } from "lucide-react";
 
+import { OfflineMarker } from "@/components/common/offline-marker";
 import { Button } from "@/components/ui/button";
+import { useIsOnline } from "@/hooks/use-is-online";
 import { useText } from "@/hooks/use-text";
 
 import { tripQueries } from "../../api/queries";
@@ -12,9 +14,7 @@ import { groupTrips } from "../../domain/trip-list";
 import { TripCard } from "./trip-card";
 import { TripListActions } from "./trip-dialogs";
 import { TripListSkeleton } from "./trip-list-skeleton";
-import {
-  EmptyState, LoadErrorState, OfflineState, useIsOnline
-} from "./trip-list-states";
+import { EmptyState, LoadErrorState, OfflineState } from "./trip-list-states";
 
 import type { TripPhase } from "../../domain/trip-list";
 
@@ -39,7 +39,7 @@ function ListFrame({ children }: { children: React.ReactNode }) {
  * the server or leaves it to the browser (`appConfig.dataLoading`). The page
  * wraps it in a `TripDialogsProvider`, which owns the dialogs.
  */
-export function TripListView() {
+export function TripListView({ offlineTag }: { offlineTag?: string }) {
   const t = useText("trips.list");
   const {
     data: trips, fetchStatus, isError, isFetching, isPending, isRefetchError, refetch
@@ -65,6 +65,8 @@ export function TripListView() {
 
   return (
     <div>
+      {/* The list loaded: the offline worker may keep this page for this account. */}
+      {offlineTag && <OfflineMarker value={offlineTag} />}
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
         {!isEmpty && <TripListActions className="hidden gap-2 sm:flex" />}

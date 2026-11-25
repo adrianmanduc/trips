@@ -1,3 +1,4 @@
+import { OFFLINE_CLEAR, OfflineMarker } from "@/components/common/offline-marker";
 import { ThemeMenu } from "@/components/common/theme-menu";
 import { SiteFooter } from "@/components/layout/site-footer";
 
@@ -36,6 +37,8 @@ export function AuthShell({ children }: AuthShellProps) {
           }}
         />
       </div>
+      {/* Sign-in and no-access screens: nobody may read a trip here, so offline copies go. */}
+      <OfflineMarker value={OFFLINE_CLEAR} />
       <ThemeMenu className="absolute top-4 right-4 z-20" />
       <div className="relative z-10 flex w-full flex-1 items-center justify-center">
         {children}

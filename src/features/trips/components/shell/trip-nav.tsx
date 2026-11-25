@@ -9,6 +9,7 @@ import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
+import { SaveOfflineButton } from "../offline/trip-offline";
 import { DayBadge } from "../views/day-badge";
 import { useDayLabel } from "../views/use-day-label";
 
@@ -182,6 +183,11 @@ export function TripMoreNav({
           {t(`switchTo.${other}`)}
         </Link>
       </li>
+      {isMember && (
+        <li>
+          <SaveOfflineButton trip={trip} tripId={tripId} />
+        </li>
+      )}
       {isMember && (
         <li>
           <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />

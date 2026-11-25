@@ -14,12 +14,12 @@ import { cn } from "@/utils/styles";
 
 import { useSetTodoStatus } from "../../api/mutations";
 import { isOverdue } from "../../domain/todo-progress";
-import { canTickTodos, useTripContext } from "../shell/trip-context";
+import { useCanTickTodos, useTripContext } from "../shell/trip-context";
 import { useTripPage } from "../shell/use-trip-page";
 
 import { GuideEditButton } from "./guides/guide-page";
 import { useDayLabel } from "./use-day-label";
-import { useTripToday } from "./use-trip-today";
+import { useTodoDate } from "./use-todo-date";
 
 import type { TripView } from "../../domain/trip-days";
 import type { TodoStatus } from "../../schema/trip-document";
@@ -29,7 +29,7 @@ type Todo = TripView["todos"][number];
 function TodoText({ todo }: { todo: Todo }) {
   const t = useText("trips.trip.day.todo");
   const dates = useCalendarDates();
-  const today = useTripToday();
+  const today = useTodoDate();
   const done = todo.status === "done";
   const overdue = isOverdue(todo, today);
 
@@ -121,10 +121,10 @@ function ReadOnlyTodo({ todo }: { todo: Todo }) {
 export function TodoList({ onEdit, showDay = false, todos }: { todos: Todo[], showDay?: boolean, onEdit?: (todoId: string) => void }) {
   const t = useText("trips.trip.day.todo");
   const tEdit = useText("trips.edit.todo");
-  const { days, layout, model, tripId } = useTripContext();
+  const { days, layout, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
   const labelOf = useDayLabel();
-  const tickable = canTickTodos(model);
+  const tickable = useCanTickTodos();
 
   return (
     <ul className="flex flex-col">

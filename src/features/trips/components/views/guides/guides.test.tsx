@@ -136,6 +136,16 @@ describe("TodosView", () => {
       .toBe(`/trips/${tripId}/plan/days/${ids.day1}#todos`);
   });
 
+  it("offline, says the trip is a saved copy and offers no ticks or edits", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    renderGuide(<TodosView />, { page: "todos" });
+
+    expect(screen.getByRole("status").textContent).toMatch(/You're offline\. Showing the trip as saved .*Changes need a connection\./);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add to-do/ })).toBeNull();
+    onLine.mockRestore();
+  });
+
   it("ticks a task here as the same record the day page shows", async () => {
     mocks.setTodoStatus.mockResolvedValueOnce({ completedAt: "2030-03-01T08:00:00Z", id: ids.dayTodo, status: "done", version: 2 });
     const guide = renderGuide(<TodosView />, { page: "todos" });

@@ -1,3 +1,4 @@
+import { OFFLINE_CLEAR, OfflineMarker } from "@/components/common/offline-marker";
 import { ThemeMenu } from "@/components/common/theme-menu";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,8 @@ export async function SignedOutHomePage() {
         />
       </div>
 
+      {/* Nobody is signed in: offline copies of trip pages go. */}
+      <OfflineMarker value={OFFLINE_CLEAR} />
       <ThemeMenu className="absolute top-4 right-4" />
 
       <h1 className="sr-only">{brand.name}</h1>

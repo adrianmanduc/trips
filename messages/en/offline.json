@@ -1,0 +1,19 @@
+{
+  "banner": "You're offline. Showing the trip as saved {when}. Changes need a connection.",
+  "bannerUndated": "You're offline. Showing the trip as last saved on this device. Changes need a connection.",
+  "save": "Save for offline",
+  "saveHint": "Keep every Travel page of this trip on this device, to open without a signal",
+  "savedAt": "Saved {when}",
+  "saving": "Saving {done, number} of {total, number}…",
+  "saved": "Saved for offline",
+  "savedDescription": "{count, plural, one {# page} other {# pages}} you can open without a signal on this device.",
+  "partial": "Saved {saved, number} of {total, number} pages",
+  "partialDescription": "Some pages didn't save. Try again with a better connection.",
+  "quota": "There isn't enough storage on this device to save the trip.",
+  "unavailable": "This browser can't save pages for offline use.",
+  "page": {
+    "title": "This page isn't saved for offline",
+    "description": "You're offline, and this page wasn't saved on this device. Go back to a page you've opened before, or use Save for offline on a trip next time you have a connection.",
+    "home": "Go to my trips"
+  }
+}

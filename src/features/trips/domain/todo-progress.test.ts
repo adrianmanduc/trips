@@ -30,4 +30,9 @@ describe("todo progress", () => {
     expect(dueSoon(todos, today).map((todo) => todo.id)).toEqual(["overdue", "soon", "edge"]);
     expect(dueSoon(todos, today, 1).map((todo) => todo.id)).toEqual(["overdue"]);
   });
+
+  it("marks nothing overdue or due while today is unknown (an undated trip before the browser's clock)", () => {
+    expect(isOverdue({ dueDate: "2000-01-01", status: "open" }, null)).toBe(false);
+    expect(dueSoon([{ dueDate: "2000-01-01", status: "open" }], null)).toEqual([]);
+  });
 });

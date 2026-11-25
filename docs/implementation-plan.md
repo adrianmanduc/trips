@@ -62,8 +62,8 @@ trip-update and decision notes map to **notes with a kind** (`tip`, `warning`, `
   (supabase-js cannot hold a transaction). Browser code keeps going through `/api/...`.
 - **Ticking a to-do** is an optimistic update: the checkbox flips at once, the request runs in the
   background, and a failure rolls it back with a retry toast. It is last-write-wins (no revision
-  check) and records who completed it and when. Full offline use (queueing changes with no signal)
-  is **not** in v1; it can be a later PWA phase.
+  check) and records who completed it and when. Reading a trip offline is in v1 (see "On the
+  road", slice 3); queueing changes made with no signal is **not**, and can be a later PWA phase.
 
 ## Access model
 
@@ -863,7 +863,25 @@ overdue or due within 7 days of today on the trip's clock (`domain/todo-progress
 task whose due date has passed reads "Overdue · was due …" wherever it's listed. Viewers get the
 same read-only. **Slice 2 (done): Now / Next on today's timeline** and today worked out in the
 browser (described under WP7).
-**Slice 3: offline reading** for members (service worker, "Save for offline").
+**Slice 3 (done): offline reading** for members. A hand-written service worker (`public/sw.js`, no
+dependency, registered per build as `/sw.js?v=<build id>` in production from the member trip shell)
+fetches the trip list (`/`) and Travel pages network-first: the page streams to the browser as
+usual and a copy is kept in the background; with no connection it serves the kept copy, or
+`/offline` (a static public page) for a page never kept. A page is kept only if it carries the
+member's account marker (`OfflineMarker`, rendered once the trip or list has loaded, with a hashed
+account tag), so failed loads, error screens and skeletons are never kept, and one account's pages
+are kept at a time (another account's page deletes them). Sign-in, no-access and the signed-out
+home carry a `clear` marker that deletes every kept page, so a session that ends any way (expiry,
+removal, a failed sign-out) leaves nothing readable; sign-out also clears them on any attempt.
+Build files and icons are cache-first per build; the current and previous builds' files are kept.
+**Save for offline** (More on phones, the desktop sidebar) keeps the trip list and every Travel
+page of the trip at once, with progress, always finishing (a worker that goes quiet ends the save
+with what was kept), and remembers when on this device. Offline, a banner says the trip is a saved
+copy and ticks and edit controls are off, so no change fails half-way. Plan pages, share links,
+the API, downloads and previews are never kept; a page that answers 404 is dropped.
+Changes made offline are not queued; that stays a later phase. Verified by the worker's rule and
+behaviour tests (`src/lib/offline-worker*.test.ts`); the in-app browser can't run service workers,
+so the end-to-end check is on a phone (WP12: Add to Home Screen, airplane mode).
 
 ### WP11 — End-to-end acceptance (after WP9, WP10)
 - Playwright against a production build + local Supabase with seeded admin sessions and synthetic

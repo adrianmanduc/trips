@@ -10,7 +10,7 @@ export async function HomePage() {
   const access = await getMemberAccess(await createClient());
 
   if (access.status === "member") {
-    return <TripListPage email={access.email} />;
+    return <TripListPage email={access.email} userId={access.userId} />;
   }
 
   if (access.status === "forbidden") {

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeftIcon } from "lucide-react";
 
+import { OfflineMarker } from "@/components/common/offline-marker";
 import { Link } from "@/components/ui/link";
 import { useText } from "@/hooks/use-text";
 import { getHttpErrorCategory } from "@/lib/http";
@@ -10,6 +11,7 @@ import { routes } from "@/utils/routes";
 
 import { tripQueries } from "../../api/queries";
 import { AddUndatedDayButton } from "../edit/day-actions";
+import { SaveOfflineButton, TripOfflineSupport } from "../offline/trip-offline";
 
 import { TripProvider, canEdit, useTripContext } from "./trip-context";
 import { useTripFrame } from "./trip-frame";
@@ -26,7 +28,13 @@ import type { ReactNode } from "react";
 type TripShellProps = {
   tripId: string,
   layout: TripLayout,
-  children: ReactNode
+  children: ReactNode,
+  /**
+   * A member's account tag for the offline service worker, written into the
+   * page once the trip has loaded so the worker may keep it for that account.
+   * Absent for share-link viewers and previews: nothing of theirs is kept.
+   */
+  offlineTag?: string
 };
 
 /**
@@ -44,7 +52,9 @@ export function TripShell(props: TripShellProps) {
   return frameModel ? <TripShellFrame {...props} model={frameModel} /> : <QueriedTripShell {...props} />;
 }
 
-function QueriedTripShell({ children, layout, tripId }: TripShellProps) {
+function QueriedTripShell({
+  children, layout, offlineTag, tripId,
+}: TripShellProps) {
   const {
     data: model, error, isError, isFetching, isPending, refetch
   } = useQuery(tripQueries.detail(tripId));
@@ -59,17 +69,21 @@ function QueriedTripShell({ children, layout, tripId }: TripShellProps) {
       : <TripLoadFailed isRetrying={isFetching} onRetry={() => void refetch()} />;
   }
 
-  return <TripShellFrame layout={layout} model={model} tripId={tripId}>{children}</TripShellFrame>;
+  return <TripShellFrame layout={layout} model={model} offlineTag={offlineTag} tripId={tripId}>{children}</TripShellFrame>;
 }
 
 function TripShellFrame({
-  children, layout, model, tripId,
+  children, layout, model, offlineTag, tripId,
 }: TripShellProps & { model: TripReadModel }) {
-  return <TripProvider layout={layout} model={model} tripId={tripId}><TripShellLayout>{children}</TripShellLayout></TripProvider>;
+  return (
+    <TripProvider layout={layout} model={model} tripId={tripId}>
+      <TripShellLayout offlineTag={offlineTag}>{children}</TripShellLayout>
+    </TripProvider>
+  );
 }
 
 /** The sidebar and content column, reading the trip (and the browser's today) from `TripProvider`. */
-function TripShellLayout({ children }: { children: ReactNode }) {
+function TripShellLayout({ children, offlineTag }: { children: ReactNode, offlineTag?: string }) {
   const t = useText("trips.trip.nav");
   const {
     days, layout, model, tripId,
@@ -88,6 +102,7 @@ function TripShellLayout({ children }: { children: ReactNode }) {
         <div className="flex flex-col gap-0.5">
           <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />
           {layout === "plan" && canEdit(model) && <TripSettingsLink layout={layout} tripId={tripId} />}
+          {isMember && <SaveOfflineButton trip={model.trip} tripId={tripId} />}
         </div>
         <section aria-labelledby="trip-nav-days">
           <h2 className="mb-1.5 px-2.5 text-sm font-semibold text-muted-foreground" id="trip-nav-days">{t("days")}</h2>
@@ -111,6 +126,8 @@ function TripShellLayout({ children }: { children: ReactNode }) {
             <span className="truncate">{onSummary ? t("allTrips") : model.trip.title}</span>
           </Link>
         )}
+        {isMember && offlineTag && <OfflineMarker value={offlineTag} />}
+        {isMember && <TripOfflineSupport />}
         {children}
       </div>
     </div>

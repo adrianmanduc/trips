@@ -1,6 +1,8 @@
 export const routes = {
   home: "/",
   signIn: "/sign-in",
+  /** Shown by the service worker for a page that wasn't saved, when there's no connection. */
+  offline: "/offline",
   devThemePlayground: "/dev/theme-playground",
   /** A trip in the Plan layout (its summary). */
   tripPlan: (tripId: string) => `/trips/${tripId}/plan`,

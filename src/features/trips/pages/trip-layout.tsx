@@ -6,6 +6,7 @@ import { appConfig } from "@/config";
 import { AccountMenu } from "@/features/auth/components/account-menu";
 import { NoAccessPage } from "@/features/auth/pages/no-access";
 import { getMemberAccess } from "@/features/auth/server/context";
+import { offlineAccountTag } from "@/lib/offline-account";
 import { PrefetchBoundary } from "@/lib/react-query-server";
 import { createClient } from "@/lib/supabase/server";
 import { routes } from "@/utils/routes";
@@ -52,7 +53,7 @@ export async function TripLayout({ children, layout, tripId }: TripLayoutProps) 
     notFound();
   }
 
-  const shell = <TripShell layout={layout} tripId={tripId}>{children}</TripShell>;
+  const shell = <TripShell layout={layout} offlineTag={offlineAccountTag(access.userId)} tripId={tripId}>{children}</TripShell>;
 
   return (
     <TripChrome accountActions={<AccountMenu email={access.email} />} layout={layout} tripId={tripId}>

@@ -6,6 +6,7 @@ import { vi } from "vitest";
 
 import commonMessages from "../../../../messages/en/common.json";
 import countriesMessages from "../../../../messages/en/countries.json";
+import offlineMessages from "../../../../messages/en/offline.json";
 import tripsMessages from "../../../../messages/en/trips.json";
 import { tripQueries } from "../api/queries";
 import { projectShareable } from "../domain/project-trip";
@@ -46,7 +47,9 @@ export function renderWithTrip(ui: ReactNode, { model }: { model?: TripReadModel
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider
         locale="en"
-        messages={{ common: commonMessages, countries: countriesMessages, trips: tripsMessages }}
+        messages={{
+          common: commonMessages, countries: countriesMessages, offline: offlineMessages, trips: tripsMessages,
+        }}
         timeZone="UTC"
       >
         {ui}
