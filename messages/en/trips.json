@@ -535,6 +535,7 @@
     "linkUrl": "Address",
     "link": "Link",
     "addLink": "Add a link",
+    "linksShared": "Highlights share links show these links too; keep booking confirmations under Booking.",
     "item": {
       "addTitle": "Add to the timeline",
       "editTitle": "Edit entry",

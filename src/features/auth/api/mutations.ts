@@ -2,6 +2,7 @@ import { mutationOptions } from "@tanstack/react-query";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { SessionStorage } from "@/lib/storage";
 import { routes } from "@/utils/routes";
 
 import { signInWithGoogle, signOut } from "./service";
@@ -39,6 +40,9 @@ export function useSignOut() {
     ...authMutations.signOut(),
     onSuccess: () => {
       queryClient.clear();
+      // Unsaved edit drafts live in this tab's session storage and may hold private
+      // details (booking references, personal details): they go with the session.
+      SessionStorage.clear();
       // A full page load so server components re-render without the session.
       window.location.assign(routes.home);
     },

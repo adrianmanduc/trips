@@ -56,6 +56,7 @@ function createStorage(kind: "localStorage" | "sessionStorage") {
 }
 
 export const LocalStorage = createStorage("localStorage");
+export const SessionStorage = createStorage("sessionStorage");
 
 export const localStorageKeys = {
   reactQueryDevTools: "reactQueryDevTools",

@@ -33,6 +33,7 @@ import type { TripAccommodation } from "../../schema/trip-document";
  */
 export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClose: () => void }) {
   const t = useText("trips.edit.hotel");
+  const tEdit = useText("trips.edit");
   const dates = useCalendarDates();
   const { days, model, tripId } = useMemberTrip();
   const versionOf = useRecordVersion();
@@ -130,6 +131,7 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
                 />
                 <LinksField
                   error={problem === "linkInvalid" ? t("linkInvalid") : undefined}
+                  hint={tEdit("linksShared")}
                   label={t("links")}
                   values={values.links}
                   onChange={(links) => set("links", links)}
@@ -143,6 +145,8 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
                   <TextField multiline label={t("facilities")} rows={2} {...text("facilities")} />
                 </FieldGroup>
                 <FieldGroup title={t("booking")}>
+                  {/* These sit next to Links, which Highlights do show: say which side they are on. */}
+                  <p className="-mt-2 text-sm text-muted-foreground">{t("bookingHint")}</p>
                   <TextField label={t("statusNote")} {...text("statusNote")} />
                   <DateInputField label={t("freeCancellationUntil")} {...text("freeCancellationUntil")} />
                   <TextField

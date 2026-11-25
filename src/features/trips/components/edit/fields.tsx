@@ -93,8 +93,8 @@ export type { LinkValue } from "../../domain/edit/record-changes";
 
 /** Links as label + address rows: edit, reorder, remove, add. Rows without an address are dropped on save. */
 export function LinksField({
-  error, label, onChange, values,
-}: { label: string, values: LinkValue[], onChange: (values: LinkValue[]) => void, error?: string }) {
+  error, hint, label, onChange, values,
+}: { label: string, values: LinkValue[], onChange: (values: LinkValue[]) => void, error?: string, hint?: string }) {
   const tPlace = useText("trips.edit.place");
   const max = TRIP_DOCUMENT_LIMITS.links;
   const t = useText("trips.edit");
@@ -107,6 +107,7 @@ export function LinksField({
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
+      {hint && <p className="-mt-1 text-sm text-muted-foreground">{hint}</p>}
       {values.map((link, index) => (
         <div key={rows.keys[index]} className="flex items-start gap-1">
           <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

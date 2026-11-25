@@ -30,6 +30,7 @@ type RentalEndKey = "pickUp" | "dropOff";
  */
 export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, onClose: () => void }) {
   const t = useText("trips.edit.rental");
+  const tEdit = useText("trips.edit");
   const { days, model, tripId } = useTripContext();
   const versionOf = useRecordVersion();
   const statusOptions = useBookingStatusOptions();
@@ -106,7 +107,7 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
                 {placeFor("pickUp")}
                 {placeFor("dropOff")}
                 <TextField multiline label={t("notes")} {...text("notes")} />
-                <LinksField error={errorFor("linkInvalid")} label={t("links")} values={values.links} onChange={(links) => set("links", links)} />
+                <LinksField error={errorFor("linkInvalid")} hint={tEdit("linksShared")} label={t("links")} values={values.links} onChange={(links) => set("links", links)} />
                 <FieldGroup title={t("booking")}>
                   <SelectField
                     hint={t("bookingHint")}
