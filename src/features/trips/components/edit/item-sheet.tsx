@@ -39,6 +39,7 @@ function TimeZoneFields({
   endZone, onChange, startZone,
 }: { startZone: string, endZone: string, onChange: (startZone: string, endZone: string) => void }) {
   const t = useText("trips.edit.item");
+  // Split only while the zones differ, so the box always matches what's saved.
   const [split, setSplit] = useState(() => Boolean(endZone) && endZone !== startZone);
 
   return (
@@ -65,7 +66,11 @@ function TimeZoneFields({
         onCheckedChange={(checked) => {
           setSplit(Boolean(checked));
 
-          if (!checked) {
+          // Ticking saves the end's zone (the start's for now) so the end picker shows a real
+          // value; unticking writes only when the end really was in another zone.
+          if (checked) {
+            onChange(startZone, endZone || startZone);
+          } else if (endZone && endZone !== startZone) {
             onChange(startZone, startZone);
           }
         }}
@@ -155,7 +160,7 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
               <TextField multiline label={t("description")} value={values.description} onChange={(value) => set("description", value)} />
               <MoreDetails
                 filled={filledCount([
-                  values.priority, values.location, values.googlePlaceId, values.links, values.startDate, values.startTime,
+                  values.priority, values.location, values.googlePlaceId, values.links.map((link) => link.url), values.startDate, values.startTime,
                   values.endDate, values.endTime, values.accommodationId, values.drivingPlanId,
                 ])}
                 hasError={problem === "linkInvalid" || problem === "endWithoutStart"}

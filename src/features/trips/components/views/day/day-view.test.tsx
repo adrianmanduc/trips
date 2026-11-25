@@ -365,6 +365,34 @@ describe("DayView timeline editing", () => {
     expect(sheet.getByLabelText("Location")).not.toBeNull();
   });
 
+  it("opens More details on a blocked Save, focuses the bad link and stays open while it's fixed", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Lunch" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    const more = sheet.getByRole("button", { name: /More details/ });
+    fireEvent.click(more);
+    fireEvent.click(sheet.getByRole("button", { name: "Add a link" }));
+    // A blank row isn't counted: it's dropped on save.
+    fireEvent.click(more);
+    expect(more.textContent).not.toMatch(/filled/);
+    fireEvent.click(more);
+    const address = sheet.getByLabelText("Address");
+    fireEvent.change(address, { target: { value: "www.example.com" } });
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(more.getAttribute("aria-controls")).toBeNull();
+
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(more.getAttribute("aria-expanded")).toBe("true"));
+    const bad = sheet.getByLabelText("Address");
+    await waitFor(() => expect(document.activeElement).toBe(bad));
+    fireEvent.change(bad, { target: { value: "https://www.example.com" } });
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(sheet.getByLabelText("Address")).toBe(bad);
+  });
+
   it("marks required fields up front and, after a blocked Save, focuses the first problem", async () => {
     const day = renderDay(ids.day1, { layout: "plan", model: editable });
 

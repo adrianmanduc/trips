@@ -162,7 +162,7 @@ export function DriveSheet({ onClose, planId }: { planId: string | null, onClose
                 <StopsField added={newPlaces} showErrors={showErrors} stops={values.stops} onAddPlace={addPlace} onChange={(stops) => set("stops", stops)} />
               </FieldGroup>
               <MoreDetails
-                filled={filledCount([values.distance, values.originPlaceId, values.destinationPlaceId, values.notes, values.links])}
+                filled={filledCount([values.distance, values.originPlaceId, values.destinationPlaceId, values.notes, values.links.map((link) => link.url)])}
                 hasError={problem === "linkInvalid"}
               >
                 <TextField hint={t("distanceHint")} label={t("distance")} {...text("distance")} />

@@ -12,6 +12,7 @@ import { rebaseValue, rebaseValues } from "../../domain/edit/rebase";
 import { useTripContext } from "../shell/trip-context";
 
 import { EditSheet } from "./edit-sheet";
+import { BlockedSaveContext } from "./fields";
 import { PrivateDetailsField } from "./private-details-field";
 import { useEditDraft } from "./use-edit-draft";
 import { useRecordVersion, useSaveTripChanges } from "./use-save-trip-changes";
@@ -172,22 +173,24 @@ export function RecordSheet<T>({
     >
       {/* `contents`: a handle for focusing problems, without a box of its own in the sheet's layout. */}
       <div ref={fieldsRef} className="contents">
-        {children({
-          addPlace: (place) => draft.set((current) => ({ ...current, newPlaces: [...current.newPlaces, place] })),
-          newPlaces: draft.value.newPlaces,
-          showErrors: tried,
-          set: (key, value) => draft.set((current) => ({ ...current, values: { ...current.values, [key]: value } })),
-          values,
-        })}
-        {withPrivate && (
-          <PrivateDetailsField
-            defaultCurrency={lastCurrency(sensitive)}
-            showErrors={tried}
-            standalone={privateOnly}
-            values={privateDetails}
-            onChange={(next) => draft.set((current) => ({ ...current, privateDetails: next }))}
-          />
-        )}
+        <BlockedSaveContext value={blocked}>
+          {children({
+            addPlace: (place) => draft.set((current) => ({ ...current, newPlaces: [...current.newPlaces, place] })),
+            newPlaces: draft.value.newPlaces,
+            showErrors: tried,
+            set: (key, value) => draft.set((current) => ({ ...current, values: { ...current.values, [key]: value } })),
+            values,
+          })}
+          {withPrivate && (
+            <PrivateDetailsField
+              defaultCurrency={lastCurrency(sensitive)}
+              showErrors={tried}
+              standalone={privateOnly}
+              values={privateDetails}
+              onChange={(next) => draft.set((current) => ({ ...current, privateDetails: next }))}
+            />
+          )}
+        </BlockedSaveContext>
       </div>
     </EditSheet>
   );

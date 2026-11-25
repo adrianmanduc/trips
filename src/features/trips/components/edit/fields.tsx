@@ -3,7 +3,9 @@
 import {
   ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, XIcon
 } from "lucide-react";
-import { useId, useState } from "react";
+import {
+  createContext, useContext, useId, useState
+} from "react";
 
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
+import { isHttpUrl } from "../../domain/edit/record-changes";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 
 import type { LinkValue } from "../../domain/edit/record-changes";
@@ -97,6 +100,9 @@ export function LinksField({
   const t = useText("trips.edit");
   const setRow = (index: number, patch: Partial<LinkValue>) => onChange(values.map((link, at) => (at === index ? { ...link, ...patch } : link)));
   const rows = useRowKeys(values.length);
+  const errorId = useId();
+  // With an error, the addresses that caused it are marked, so a blocked Save can focus the first.
+  const invalidAt = (link: LinkValue) => Boolean(error) && link.url.trim() !== "" && !isHttpUrl(link.url);
 
   return (
     <div className="flex flex-col gap-2">
@@ -112,6 +118,8 @@ export function LinksField({
               onChange={(event) => setRow(index, { label: event.target.value })}
             />
             <Input
+              aria-describedby={invalidAt(link) ? errorId : undefined}
+              aria-invalid={invalidAt(link) || undefined}
               aria-label={t("linkUrl")}
               className="text-base sm:text-sm"
               inputMode="url"
@@ -135,7 +143,7 @@ export function LinksField({
           />
         </div>
       ))}
-      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      {error && <p className="text-sm text-destructive" id={errorId} role="alert">{error}</p>}
       {values.length < max
         ? (
           <Button
@@ -234,18 +242,34 @@ export function FieldGroup({ children, title }: { title: string, children: React
   );
 }
 
-/** How many of these form values hold something (text, a choice, a list entry, a ticked box). */
-export function filledCount(values: readonly unknown[]): number {
-  return values.filter((value) => (Array.isArray(value)
-    ? value.length > 0
-    : typeof value === "string" ? value.trim() !== "" : Boolean(value))).length;
+function hasContent(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(hasContent);
+  }
+
+  return typeof value === "string" ? value.trim() !== "" : Boolean(value);
 }
+
+/**
+ * How many of these form values hold something (text, a choice, a ticked box,
+ * a list with a non-blank entry). Pass links as their addresses: rows without
+ * one are dropped on save.
+ */
+export function filledCount(values: readonly unknown[]): number {
+  return values.filter(hasContent).length;
+}
+
+/**
+ * Bumped by the record sheet on each Save that stops on a problem, so every
+ * More details holding one opens again, even one the user had closed.
+ */
+export const BlockedSaveContext = createContext(0);
 
 /**
  * The rarer fields of a sheet, folded away so a quick edit sees only the
  * common ones. Closed by default, saying how many of its fields are filled;
- * it opens by itself when one of them has a problem (`hasError`), so Save
- * never fails on something hidden.
+ * it opens by itself when one of them has a problem (`hasError`) and on each
+ * blocked Save, so Save never fails on something hidden.
  */
 export function MoreDetails({
   children, filled, hasError = false, icon, label, summary,
@@ -262,20 +286,31 @@ export function MoreDetails({
 }) {
   const t = useText("trips.edit");
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const isOpen = open || hasError;
+  const blockedSaves = useContext(BlockedSaveContext);
+  const [isOpen, setOpen] = useState(hasError);
+  // Opens when a problem appears or a Save is blocked on one, then stays open: fixing the
+  // field must not fold it away mid-typing, and the user can still close it by hand.
+  const [seen, setSeen] = useState({ blockedSaves, hasError });
+
+  if (seen.blockedSaves !== blockedSaves || seen.hasError !== hasError) {
+    setSeen({ blockedSaves, hasError });
+
+    if (hasError) {
+      setOpen(true);
+    }
+  }
 
   return (
     <section className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-4">
       <button
-        aria-controls={id}
+        aria-controls={isOpen ? id : undefined}
         aria-expanded={isOpen}
         className={`
           -mx-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-start text-sm font-semibold outline-none
           hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring
         `}
         type="button"
-        onClick={() => setOpen(!isOpen)}
+        onClick={() => setOpen((open) => !open)}
       >
         <ChevronRightIcon
           aria-hidden="true"

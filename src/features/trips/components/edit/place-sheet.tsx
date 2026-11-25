@@ -78,7 +78,7 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
               />
               <TextField multiline hint={t("notesHint")} label={t("notes")} {...text("notes")} />
               <MoreDetails
-                filled={filledCount([values.locality, values.mealTypes, values.address, values.googlePlaceId, values.links])}
+                filled={filledCount([values.locality, values.mealTypes, values.address, values.googlePlaceId, values.links.map((link) => link.url)])}
                 hasError={problem === "linkInvalid"}
               >
                 <TextField hint={t("localityHint")} label={t("locality")} {...text("locality")} />

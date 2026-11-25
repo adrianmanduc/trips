@@ -98,7 +98,7 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
               {end("dropOff")}
               <MoreDetails
                 filled={filledCount([
-                  values.vehicle, values.pickUpPlaceId, values.dropOffPlaceId, values.notes, values.links, values.status, values.reservationUrl,
+                  values.vehicle, values.pickUpPlaceId, values.dropOffPlaceId, values.notes, values.links.map((link) => link.url), values.status, values.reservationUrl,
                 ])}
                 hasError={problem === "linkInvalid" || problem === "reservationInvalid"}
               >

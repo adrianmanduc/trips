@@ -109,7 +109,7 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
               />
               <MoreDetails
                 filled={filledCount([
-                  values.area, values.checkInWindow, values.checkOutWindow, values.placeId, values.links, values.breakfast, values.kitchen,
+                  values.area, values.checkInWindow, values.checkOutWindow, values.placeId, values.links.map((link) => link.url), values.breakfast, values.kitchen,
                   values.parking, values.facilities, values.statusNote, values.freeCancellationUntil, values.reservationUrl, values.note,
                 ])}
                 hasError={problem === "linkInvalid" || problem === "reservationInvalid"}
