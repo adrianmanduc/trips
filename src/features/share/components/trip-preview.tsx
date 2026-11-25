@@ -5,7 +5,6 @@ import { ChevronLeftIcon, EyeIcon } from "lucide-react";
 import { Link } from "@/components/ui/link";
 import { TripProvider, useTripContext } from "@/features/trips/components/shell/trip-context";
 import { SummaryView } from "@/features/trips/components/views/summary-view";
-import { describeTripDays } from "@/features/trips/domain/trip-days";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 
@@ -45,7 +44,7 @@ export function TripPreview({ level, model }: { level: ShareAccessLevel, model: 
         </Link>
       </div>
       {/* Travel, as viewers open it; it has no edit controls for anyone. */}
-      <TripProvider value={{ days: describeTripDays(model.trip, model.today), layout: "travel", model, tripId }}>
+      <TripProvider layout="travel" model={model} tripId={tripId}>
         <SummaryView />
       </TripProvider>
     </div>

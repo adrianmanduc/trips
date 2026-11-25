@@ -4,7 +4,6 @@ import {
 } from "vitest";
 
 import { TripProvider } from "@/features/trips/components/shell/trip-context";
-import { describeTripDays } from "@/features/trips/domain/trip-days";
 import {
   memberModel, renderWithTrip, richTrip, shareableModel
 } from "@/features/trips/fixtures/trip-test-utils";
@@ -18,7 +17,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => `/trips/${richTrip.id}/pl
 /** The planner's own trip frame around the preview, as the Plan layout provides it. */
 function renderPreview(level: "full" | "highlights", model: TripReadModel) {
   renderWithTrip(
-    <TripProvider value={{ days: describeTripDays(richTrip, memberModel.today), layout: "plan", model: memberModel, tripId: richTrip.id }}>
+    <TripProvider layout="plan" model={memberModel} tripId={richTrip.id}>
       <TripPreview level={level} model={model} />
     </TripProvider>,
   );

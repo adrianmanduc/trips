@@ -10,6 +10,7 @@ import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
 import { mapsLinkFor } from "../../../domain/maps-url";
+import { timelineRowKey } from "../../../domain/now-next";
 
 import { useOptionalTripContext } from "../../shell/trip-context";
 import { useTripBase } from "../../shell/trip-frame";
@@ -19,6 +20,7 @@ import { PrivateDetails } from "../private-details";
 import { Chip, ExternalLink } from "./day-parts";
 
 import type { CarEvent, DayTimelineEntry, DayTimelineRow } from "../../../domain/day-detail";
+import type { NowAndNext } from "../../../domain/now-next";
 import type { TripItem } from "../../../schema/trip-document";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -60,12 +62,50 @@ function dotClass(item: DayTimelineEntry["item"]): string {
   return item.priority === "optional" ? "border-2 border-timeline-spine bg-card" : "bg-timeline-dot";
 }
 
+/** Whether an entry is the one under way or the next to start (today's timeline in Travel). */
+type Mark = "now" | "next";
+
+/** The element id of a timeline entry, which "Jump to now" scrolls to. */
+export const timelineEntryId = (key: string) => `timeline-${key}`;
+
+/**
+ * What a marked entry adds: an id to jump to, focusable from script only,
+ * and `aria-current="time"` on the one under way.
+ */
+const markProps = (key: string, mark: Mark | undefined) => (mark
+  ? { "aria-current": mark === "now" ? ("time" as const) : undefined, id: timelineEntryId(key), tabIndex: -1 }
+  : {});
+
+/** Marked entries scroll clear of the pinned day bar and show where focus landed. */
+const MARKABLE = "scroll-mt-28 outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card";
+
+/** The Now dot: Sky, with a soft halo. */
+const NOW_DOT = "bg-brand ring-brand/30";
+
+/** "Now" or "Next", beside the entry's time. */
+function MarkChip({ mark }: { mark: Mark }) {
+  const t = useText("trips.trip.day.nowNext");
+
+  return (
+    <Chip className={mark === "now" ? "bg-brand text-brand-foreground" : "border border-brand/30 text-brand-text"}>
+      {t(mark)}
+    </Chip>
+  );
+}
+
 /** A meal option's link to its row on the Restaurants page, when the timeline is inside a trip. */
 type OptionHref = (itemId: string, placeId: string) => string;
 
 function TimelineEntry({
-  controls, dim = false, entry, onEditNote, optionHref,
-}: { entry: DayTimelineEntry, dim?: boolean, controls?: ReactNode, onEditNote?: (noteId: string) => void, optionHref?: OptionHref }) {
+  controls, dim = false, entry, mark, onEditNote, optionHref,
+}: {
+  entry: DayTimelineEntry,
+  dim?: boolean,
+  mark?: Mark,
+  controls?: ReactNode,
+  onEditNote?: (noteId: string) => void,
+  optionHref?: OptionHref
+}) {
   const t = useText("trips.trip.day");
   const tNote = useText("trips.edit.note");
   const { item, notes, places } = entry;
@@ -73,16 +113,20 @@ function TimelineEntry({
   const time = timeOf(item);
 
   return (
-    <li className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && "opacity-60")}>
-      <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", dotClass(item))} />
+    <li
+      className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && mark !== "now" && "opacity-60", mark && MARKABLE)}
+      {...markProps(item.id, mark)}
+    >
+      <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", mark === "now" ? NOW_DOT : dotClass(item))} />
       {/* Editing controls share the time row, so the title keeps the full width on a phone. */}
-      {(time || item.priority || controls) && (
+      {(time || item.priority || controls || mark) && (
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
           {time && (
             <span className="rounded-md border border-brand/20 bg-brand-subtle px-2 py-0.5 text-xs font-semibold text-brand-text tabular-nums">
               {time}
             </span>
           )}
+          {mark && <MarkChip mark={mark} />}
           {item.priority && <Chip className={PRIORITY_CHIP[item.priority]}>{t(`priority.${item.priority}`)}</Chip>}
           {controls && <div className="-my-1.5 ms-auto -me-2 flex shrink-0 gap-1">{controls}</div>}
         </div>
@@ -150,21 +194,22 @@ function TimelineEntry({
 }
 
 /** A rental car's pick-up or drop-off, placed on the day's timeline among the items. */
-function CarEntry({ event }: { event: CarEvent }) {
+function CarEntry({ event, mark }: { event: CarEvent, mark?: Mark }) {
   const t = useText("trips.trip.day.car");
   const { end, kind, place, rental } = event;
   const where = end.location ?? place?.name;
   const what = [rental.vehicle, rental.company].filter(Boolean).join(" · ");
 
   return (
-    <li className="relative ps-6 pb-6 last:pb-1">
-      <span aria-hidden="true" className="absolute inset-s-[-7px] top-1 size-3 rounded-full bg-foreground/70 ring-4 ring-card" />
+    <li className={cn("relative ps-6 pb-6 last:pb-1", mark && MARKABLE)} {...markProps(`${rental.id}-${kind}`, mark)}>
+      <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", mark === "now" ? NOW_DOT : "bg-foreground/70")} />
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
         {end.time && (
           <span className="rounded-md border border-brand/20 bg-brand-subtle px-2 py-0.5 text-xs font-semibold text-brand-text tabular-nums">
             {end.time}
           </span>
         )}
+        {mark && <MarkChip mark={mark} />}
         <Chip className="bg-muted text-foreground">{t(kind)}</Chip>
       </div>
       <h3 className="flex items-start gap-2 font-semibold wrap-anywhere">
@@ -195,13 +240,15 @@ export function hasFadeableEntries(rows: DayTimelineRow[]): boolean {
  * The day's plan in order, on a spine: time badge, priority, title, places,
  * notes and links, with rental car pick-ups and drop-offs placed among them.
  * With `highlightMustSees`, flexible and optional entries fade so must-sees,
- * bookings and fixed steps stand out.
+ * bookings and fixed steps stand out. `marks` flags what is on now and next
+ * (today's timeline in Travel).
  */
 export function DayTimeline({
-  controlsFor, highlightMustSees = false, onEditNote, rows,
+  controlsFor, highlightMustSees = false, marks, onEditNote, rows,
 }: {
   rows: DayTimelineRow[],
   highlightMustSees?: boolean,
+  marks?: NowAndNext | null,
   /** Plan editors: buttons for an entry (edit, move), by its position among the day's entries. */
   controlsFor?: (itemId: string, index: number, count: number) => ReactNode,
   /** Plan editors: opens a note on an entry. */
@@ -214,6 +261,16 @@ export function DayTimeline({
   const optionHref: OptionHref | undefined = trip
     ? (itemId, placeId) => `${routes.pageUnder(base, trip.layout, "restaurants")}#${mealOptionAnchor(itemId, placeId)}`
     : undefined;
+
+  const markOf = (row: DayTimelineRow): Mark | undefined => {
+    const key = timelineRowKey(row);
+
+    if (marks?.now === key) {
+      return "now";
+    }
+
+    return marks?.next === key ? "next" : undefined;
+  };
 
   if (rows.length === 0) {
     return <p className="text-muted-foreground">{t("emptyTimeline")}</p>;
@@ -228,11 +285,12 @@ export function DayTimeline({
             controls={controlsFor?.(row.item.id, itemIds.indexOf(row.item.id), itemIds.length)}
             dim={highlightMustSees && Boolean(row.item.priority && FADED_PRIORITIES.has(row.item.priority))}
             entry={row}
+            mark={markOf(row)}
             optionHref={optionHref}
             onEditNote={onEditNote}
           />
         )
-        : <CarEntry key={`${row.rental.id}-${row.kind}`} event={row} />))}
+        : <CarEntry key={timelineRowKey(row)} event={row} mark={markOf(row)} />))}
     </ol>
   );
 }

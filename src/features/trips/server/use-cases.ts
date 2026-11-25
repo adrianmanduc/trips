@@ -5,7 +5,7 @@ import { actorOf, permissionsOf } from "@/features/access/viewer";
 
 import { daysBetween, eachDate } from "@/utils/calendar-dates";
 
-import { resolveTripDay } from "../domain/current-day";
+import { resolveTripDay, tripDayInput } from "../domain/current-day";
 import { planDateRangeChange } from "../domain/date-range";
 import { localDateAt } from "../domain/local-time";
 import { VIEWER_SNAPSHOT_FORMAT, parseTripDocument, parseTripDocumentValue } from "../domain/parse-trip-document";
@@ -29,7 +29,7 @@ import type { StoredTripSnapshot, TripsRepository } from "./repository";
 import type { NextTripWindow } from "../domain/date-range";
 import type { CreateTripRequest } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
-import type { TodoStatus, TripDocument, TripTravelWindow } from "../schema/trip-document";
+import type { TodoStatus, TripDocument } from "../schema/trip-document";
 import type {
   DateRangePreview,
   ImportPreview,
@@ -134,19 +134,8 @@ export function createTripService({
     return snapshot;
   }
 
-  function todayOf(trip: {
-    timeZone: string,
-    travelWindow?: TripTravelWindow,
-    sections: readonly { id: string, date?: string }[]
-  }) {
-    const window = trip.travelWindow && "startDate" in trip.travelWindow ? trip.travelWindow : null;
-
-    return resolveTripDay({
-      endDate: window?.endDate ?? null,
-      sections: trip.sections.map((section) => ({ date: section.date ?? null, id: section.id })),
-      startDate: window?.startDate ?? null,
-      timeZone: trip.timeZone,
-    }, now());
+  function todayOf(trip: Parameters<typeof tripDayInput>[0]) {
+    return resolveTripDay(tripDayInput(trip), now());
   }
 
   /**

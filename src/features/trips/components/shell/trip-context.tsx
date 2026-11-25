@@ -1,10 +1,17 @@
 "use client";
 
-import { createContext, use } from "react";
+import { createContext, use, useMemo } from "react";
+
+import { useClientNow } from "@/hooks/use-client-now";
+
+import { resolveTripDay, tripDayInput } from "../../domain/current-day";
+import { describeTripDays } from "../../domain/trip-days";
 
 import type { TripLayout } from "./use-trip-page";
+import type { TripDayState } from "../../domain/current-day";
 import type { TripDay } from "../../domain/trip-days";
 import type { TripReadModel } from "../../types";
+import type { ReactNode } from "react";
 
 export type TripContextValue = {
   tripId: string,
@@ -15,7 +22,44 @@ export type TripContextValue = {
 
 const TripContext = createContext<TripContextValue | null>(null);
 
-export const TripProvider = TripContext;
+/** How often the browser works "today" out again: each minute, so it moves on at midnight. */
+const TODAY_INTERVAL_MS = 60_000;
+
+/**
+ * Where today falls in the trip, worked out in the browser so it moves on at
+ * midnight while the page stays open and a page saved earlier still finds
+ * today. Until the page has mounted it is the server's `model.today`, so the
+ * first render matches the server's HTML.
+ */
+export function useTripToday(model: TripReadModel): TripDayState {
+  const now = useClientNow(TODAY_INTERVAL_MS);
+  const step = now?.getTime() ?? null;
+  const { today, trip } = model;
+
+  return useMemo(
+    () => (step === null ? today : resolveTripDay(tripDayInput(trip), new Date(step))),
+    [step, today, trip],
+  );
+}
+
+/**
+ * Hands the open trip to its pages. "Today" (`model.today` and each day's
+ * `isToday`) is the browser's, from `useTripToday`.
+ */
+export function TripProvider({
+  children, layout, model: loaded, tripId,
+}: { tripId: string, layout: TripLayout, model: TripReadModel, children: ReactNode }) {
+  const today = useTripToday(loaded);
+  const value = useMemo(() => {
+    const model = today === loaded.today ? loaded : { ...loaded, today };
+
+    return {
+      days: describeTripDays(model.trip, today), layout, model, tripId,
+    };
+  }, [layout, loaded, today, tripId]);
+
+  return <TripContext value={value}>{children}</TripContext>;
+}
 
 /**
  * Whether this viewer may tick tasks (`todo.setStatus`). Workspace members

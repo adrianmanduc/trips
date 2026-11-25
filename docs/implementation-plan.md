@@ -247,8 +247,11 @@ this. UI components never contain validation, projection, data access or authori
 every new feature:** if a person can do it in the UI, it exists as a service use-case with a typed
 input schema first, so the MCP adapter can call it without new business logic.
 
-"Today" is computed on the server by `resolveTripDay` from the trip's IANA time zone, never from the
-phone's clock or time zone, so it is correct before you land and identical for web and MCP.
+"Today" is computed by `resolveTripDay` from the trip's IANA time zone, never from the phone's time
+zone, so it is correct before you land and identical for web and MCP. The server computes it for
+redirects, MCP and the first render; in the browser `TripProvider` works it out again from the
+device clock each minute (`useClientNow`, after mount so hydration matches), so it moves on at
+midnight and a page saved earlier still finds today.
 
 One view model, two layouts: views take `{ trip: TripView, layout: "plan" | "travel", can, basePath }`,
 where `can(permission)` comes from the viewer's permissions. Link viewers only ever receive a
@@ -582,6 +585,15 @@ Guides sheet); outside the trip the Days sheet says why there is no today. A day
 has a "Highlight must-sees" switch (remembered per browser) that fades flexible and optional
 entries.
 
+**Now / Next (done, on the road slice 2):** on today's day in Travel (members and share-link
+viewers), the timeline marks the entry under way ("Now", ringed dot, `aria-current="time"`) and the
+next one to start ("Next"), with a **Jump to now** / **Jump to next** button that scrolls the entry
+into view and focuses it (no smooth scroll with reduced motion). The page still opens at the top.
+`domain/now-next.ts` (`nowAndNext`) ends an entry at the second time in its label, else its end
+time, else the next timed entry's start; untimed entries are skipped; an entry with its own zone (a
+flight) is read on that zone's clock. It updates every minute, only after mount. The phone bar's
+Today tab links straight to today's day; `/travel/today` stays for links from outside.
+
 - **Plan and Travel are layouts, not permissions.** The same view components render both; the
   layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode
   switch in the header keeps the current page. This WP builds both layouts read-only plus to-do
@@ -849,7 +861,8 @@ Trip To-dos opens with "N of M to-dos done" and a progress bar, a "Hide done" sw
 this device (`useStoredFlag`, LocalStorage `todosHideDone`), and a "Due soon" card listing open tasks
 overdue or due within 7 days of today on the trip's clock (`domain/todo-progress.ts`). An open
 task whose due date has passed reads "Overdue · was due …" wherever it's listed. Viewers get the
-same read-only. **Slice 2: Now / Next on today's timeline** and today worked out in the browser.
+same read-only. **Slice 2 (done): Now / Next on today's timeline** and today worked out in the
+browser (described under WP7).
 **Slice 3: offline reading** for members (service worker, "Save for offline").
 
 ### WP11 — End-to-end acceptance (after WP9, WP10)

@@ -34,8 +34,15 @@ const notFoundError = () => httpError(404);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
   mocks.pathname = `/trips/${tripId}/plan`;
 });
+
+/** Sets the browser's clock, which "today" is worked out from once mounted. */
+const setClock = (iso: string) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+};
 
 describe("TripShell", () => {
   it("shows the trip's guides and days beside the page", () => {
@@ -185,13 +192,16 @@ describe("TripBottomBar", () => {
         dayNumber: 2, exactMatch: true, sectionId: ids.day2, state: "during", today: "2030-03-02"
       },
     };
+    // 09:00 on 2 March 2030 in Auckland.
+    setClock("2030-03-01T20:00:00Z");
     mocks.pathname = `/trips/${tripId}/travel/days/${ids.day2}`;
     renderWith(<TripBottomBar layout="travel" tripId={tripId} />, { data: during });
 
     const bar = screen.getByRole("navigation", { name: "Trip" });
     const today = within(bar).getByRole("link", { name: "Today" });
 
-    expect(today.getAttribute("href")).toBe(`/trips/${tripId}/travel/today`);
+    // Straight to today's day, not through the server's redirect.
+    expect(today.getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
     expect(today.getAttribute("aria-current")).toBe("page");
     expect(within(bar).queryByRole("link", { name: "Summary" })).toBeNull();
 
@@ -201,6 +211,8 @@ describe("TripBottomBar", () => {
 
   it("keeps Summary in Plan, and explains in Days why there is no Today before the trip", async () => {
     const before: TripReadModel = { ...model, today: { daysUntilStart: 12, state: "before", today: "2030-02-17" } };
+    // Noon on 17 February 2030 in Auckland.
+    setClock("2030-02-16T23:00:00Z");
     renderWith(<TripBottomBar layout="plan" tripId={tripId} />, { data: before });
 
     expect(within(screen.getByRole("navigation", { name: "Trip" })).getByRole("link", { name: "Summary" })).not.toBeNull();

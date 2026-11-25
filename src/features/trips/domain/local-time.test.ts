@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { addDays, daysBetween, eachDate, isRealDate } from "@/utils/calendar-dates";
 
-import { isValidTimeZone, localDateAt, resolveLocalTime } from "./local-time";
+import {
+  isValidTimeZone, localDateAt, minutesNowIn, resolveLocalTime
+} from "./local-time";
 
 describe("dates", () => {
   it("accepts real dates only", () => {
@@ -53,5 +55,13 @@ describe("local time", () => {
     const result = resolveLocalTime("2027-04-04", "02:30", "Pacific/Auckland");
 
     expect(result.kind).toBe("ambiguous");
+  });
+
+  it("reads minutes past midnight on the zone's clock, across clock changes", () => {
+    // 20:30 UTC on 24 January is 09:30 the next morning in Auckland (NZDT, +13).
+    expect(minutesNowIn(new Date("2027-01-24T20:30:00Z"), "Pacific/Auckland")).toBe(570);
+    expect(minutesNowIn(new Date("2027-01-24T20:30:00Z"), "Australia/Sydney")).toBe(450);
+    // After clocks go back on 4 April 2027 Auckland is +12: 22:00 UTC is 10:00.
+    expect(minutesNowIn(new Date("2027-04-04T22:00:00Z"), "Pacific/Auckland")).toBe(600);
   });
 });

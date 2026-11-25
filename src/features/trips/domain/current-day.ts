@@ -22,6 +22,22 @@ export type TripDayState =
    */
   | { state: "during", today: string, dayNumber: number, sectionId: string | null, exactMatch: boolean };
 
+/** The fields `resolveTripDay` needs, from a trip document or the shareable view. */
+export function tripDayInput(trip: {
+  timeZone: string,
+  travelWindow?: { month: number, year?: number } | { startDate: string, endDate: string },
+  sections: readonly { id: string, date?: string }[]
+}): TripDayInput {
+  const window = trip.travelWindow && "startDate" in trip.travelWindow ? trip.travelWindow : null;
+
+  return {
+    endDate: window?.endDate ?? null,
+    sections: trip.sections.map((section) => ({ date: section.date ?? null, id: section.id })),
+    startDate: window?.startDate ?? null,
+    timeZone: trip.timeZone,
+  };
+}
+
 /**
  * Where "today" falls in a trip. "Today" is the calendar date in the trip's
  * own time zone, never the device's, so it is right before you land and the

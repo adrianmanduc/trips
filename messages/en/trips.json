@@ -235,6 +235,12 @@
       },
       "options": "{count, plural, one {# option} other {# options}}",
       "emptyTimeline": "Nothing planned for this day yet.",
+      "nowNext": {
+        "now": "Now",
+        "next": "Next",
+        "jumpToNow": "Jump to now",
+        "jumpToNext": "Jump to next"
+      },
       "noteKind": {
         "note": "Note",
         "tip": "Tip",
