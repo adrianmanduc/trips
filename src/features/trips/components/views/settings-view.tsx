@@ -14,6 +14,7 @@ import { routes } from "@/utils/routes";
 
 import { ChangeDatesDialog } from "../edit/change-dates-dialog";
 
+import { SnapshotsCard } from "../edit/snapshots-card";
 import { TripDetailsSheet } from "../edit/trip-details-sheet";
 import { DeleteTripDialog } from "../list/delete-trip-dialog";
 import { ImportTripDialog } from "../list/import-trip-dialog";
@@ -29,7 +30,8 @@ import type { ReactNode } from "react";
  * Trip settings, in Plan for viewers who may edit: the trip's details (name,
  * summary, countries, time zone, rental car); its dates, changed through a
  * preview of what happens to each day; Export and import (the trip as a file,
- * or replacing everything in it with a file); share links; and deleting the trip.
+ * or replacing everything in it with a file); snapshots to go back to; share
+ * links; and deleting the trip.
  */
 export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
   const t = useText("trips.edit.trip");
@@ -114,6 +116,7 @@ export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
           </Button>
         </div>
       </SettingsCard>
+      {model.audience === "member" && <SnapshotsCard tripId={tripId} />}
       {shareLinks}
       <SettingsCard title={t("deleteCard.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("deleteCard.description")}</p>

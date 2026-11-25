@@ -52,7 +52,21 @@ export const deleteTripRequestSchema = z.strictObject({
   expectedRevision: revision,
 });
 
+/** At most this long, like the database's check. */
+export const SNAPSHOT_NAME_MAX = 80;
+
+export const saveSnapshotRequestSchema = z.strictObject({
+  name: z.string().trim().max(SNAPSHOT_NAME_MAX)
+    .optional(),
+});
+
+export const restoreSnapshotRequestSchema = z.strictObject({
+  expectedRevision: revision,
+});
+
 export type CreateTripRequest = z.infer<typeof createTripRequestSchema>;
+export type SaveSnapshotRequest = z.infer<typeof saveSnapshotRequestSchema>;
+export type RestoreSnapshotRequest = z.infer<typeof restoreSnapshotRequestSchema>;
 export type ImportConfirmRequest = z.infer<typeof importConfirmRequestSchema>;
 export type ImportIntoTripRequest = z.infer<typeof importIntoTripRequestSchema>;
 export type DuplicateTripRequest = z.infer<typeof duplicateTripRequestSchema>;

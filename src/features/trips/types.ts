@@ -54,6 +54,34 @@ export type ImportPreview =
   | { ok: true, summary: TripDocumentSummary, upgradedFrom: number | null }
   | { ok: false, issues: TripDocumentIssue[] };
 
+/**
+ * Why a snapshot exists: saved by hand (`manual`, kept until deleted) or
+ * automatically before a change that rewrites a lot at once.
+ */
+export const TRIP_SNAPSHOT_KINDS = ["manual", "before_import", "before_dates", "before_restore", "before_mcp"] as const;
+
+export type TripSnapshotKind = (typeof TRIP_SNAPSHOT_KINDS)[number];
+
+/** A saved version of a trip, as its planners see it in Settings. */
+export type TripSnapshotListItem = {
+  id: string,
+  kind: TripSnapshotKind,
+  name: string | null,
+  createdAt: string,
+  /** Saved by the person asking (otherwise by another member, or automatically for them). */
+  byYou: boolean
+};
+
+/** What restoring a snapshot would bring back, next to the trip as it is now. */
+export type RestorePreview = {
+  snapshot: TripDocumentSummary,
+  current: TripDocumentSummary,
+  /** The snapshot's older Trip JSON version, upgraded on the way in; null when current. */
+  upgradedFrom: number | null,
+  /** Restore with this revision; a concurrent edit makes the preview stale. */
+  revision: number
+};
+
 export type DateRangePreview = Omit<DateRangePlan, "order"> & {
   /** Confirm with this revision; a concurrent edit makes the preview stale. */
   revision: number

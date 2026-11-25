@@ -538,6 +538,56 @@ describe("trip service against the database", () => {
     // Both trips started from the same fixture, so the other one still has its original title.
     expect((await exportOf(otherId)).title).toBe(before.title);
     expect(normalizeIds({ ...after, id: file.id, slug: file.slug })).toEqual(normalizeIds(file));
+    // What was there is saved first, and only once (the refused attempt saved nothing).
+    expect((await service.listSnapshots(member, tripId)).map((snapshot) => snapshot.kind)).toEqual(["before_import"]);
+  });
+
+  it("restores a snapshot with the same ids and today's ticks, and undoes that from the snapshot saved first", async () => {
+    const tripId = await importRichTrip();
+    const revisionOf = async () => {
+      const model = await service.getTrip(member, tripId);
+
+      return model.audience === "member" ? model.revision : 0;
+    };
+    // Ticks stay as they are now, so compare everything else.
+    const withoutTicks = (trip: TripDocument) => ({
+      ...trip,
+      todos: trip.todos.map(({ completedAt: _completedAt, status: _status, ...todo }) => todo),
+    });
+
+    const { id: snapshotId } = await service.saveSnapshot(member, tripId, { name: "Before edits" });
+    const saved = await exportOf(tripId);
+    const [day] = saved.sections;
+    const openTodo = saved.todos.find((todo) => todo.status !== "done");
+
+    if (!openTodo) {
+      throw new Error("The fixture needs an open to-do");
+    }
+
+    await service.applyChanges(member, tripId, {
+      changes: [{ entity: "section", fields: { title: "Edited after the snapshot" }, id: day.id, op: "update" }],
+      expectedRevision: null,
+    });
+    await service.setTodoStatus(member, tripId, openTodo.id, "done");
+    const edited = await exportOf(tripId);
+
+    await expect(service.restoreSnapshot(member, tripId, snapshotId, (await revisionOf()) - 1)).rejects.toMatchObject({ kind: "conflict" });
+    await service.restoreSnapshot(member, tripId, snapshotId, await revisionOf());
+    const restored = await exportOf(tripId);
+
+    expect(withoutTicks(restored)).toEqual(withoutTicks(saved));
+    expect(restored.sections[0]).toMatchObject({ id: day.id, title: day.title });
+    expect(restored.todos.find((todo) => todo.id === openTodo.id)?.status).toBe("done");
+
+    const snapshots = await service.listSnapshots(member, tripId);
+    expect(snapshots.map(({ byYou, kind, name }) => ({ byYou, kind, name }))).toEqual([
+      { byYou: true, kind: "before_restore", name: null },
+      { byYou: true, kind: "manual", name: "Before edits" },
+    ]);
+
+    await service.restoreSnapshot(member, tripId, snapshots[0].id, await revisionOf());
+
+    expect(withoutTicks(await exportOf(tripId))).toEqual(withoutTicks(edited));
   });
 
   it("refuses a change set the database would refuse, before writing", async () => {

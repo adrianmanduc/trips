@@ -6,11 +6,14 @@ import {
   confirmDateRange,
   confirmImport,
   createTrip,
+  deleteSnapshot,
   deleteTrip,
   duplicateTrip,
   importIntoTrip,
   previewDateRange,
   previewImport,
+  restoreSnapshot,
+  saveSnapshot,
   setTodoStatus,
 } from "./service";
 
@@ -21,6 +24,7 @@ import type {
   DuplicateTripRequest,
   ImportConfirmRequest,
   ImportIntoTripRequest,
+  SaveSnapshotRequest,
 } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus } from "../schema/trip-document";
@@ -133,6 +137,39 @@ export function useConfirmDateRange() {
   const invalidate = useInvalidateTrips();
 
   return useMutation({ ...tripMutations.confirmDateRange(), onSettled: (_data, _error, { tripId }) => invalidate(tripId) });
+}
+
+/** Saves the trip as it is now; the list refreshes either way. */
+export function useSaveSnapshot(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: SaveSnapshotRequest) => saveSnapshot(tripId, input),
+    mutationKey: ["trips", "snapshots", "save"],
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tripQueries.snapshots(tripId).queryKey }),
+  });
+}
+
+export function useDeleteSnapshot(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (snapshotId: string) => deleteSnapshot(tripId, snapshotId),
+    mutationKey: ["trips", "snapshots", "delete"],
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tripQueries.snapshots(tripId).queryKey }),
+  });
+}
+
+/** Replaces the trip with a saved version; the trip (and its snapshot list) refetch either way. */
+export function useRestoreSnapshot(tripId: string) {
+  const invalidate = useInvalidateTrips();
+
+  return useMutation({
+    mutationFn: ({ expectedRevision, snapshotId }: { snapshotId: string, expectedRevision: number }) =>
+      restoreSnapshot(tripId, snapshotId, { expectedRevision }),
+    mutationKey: ["trips", "snapshots", "restore"],
+    onSettled: () => invalidate(tripId),
+  });
 }
 
 export function useDeleteTrip() {

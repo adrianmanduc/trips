@@ -503,6 +503,27 @@ export type Database = {
           }
         ]
       },
+      trip_snapshots: {
+        Row: {
+          created_at: string, created_by: string | null, document: NonNullable<Json>, id: string, kind: string, name: string | null, schema_version: number, trip_id: string, trip_revision: number
+        },
+        ComputedFields: never,
+        Insert: {
+          created_at?: string, created_by?: string | null, document: NonNullable<Json>, id?: string, kind: string, name?: string | null, schema_version: number, trip_id: string, trip_revision: number
+        },
+        Update: {
+          created_at?: string, created_by?: string | null, document?: NonNullable<Json>, id?: string, kind?: string, name?: string | null, schema_version?: number, trip_id?: string, trip_revision?: number
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_snapshots_trip_id_fkey",
+            columns: ["trip_id"],
+            isOneToOne: false,
+            referencedRelation: "trips",
+            referencedColumns: ["id"]
+          }
+        ]
+      },
       trip_todo_categories: {
         Row: {
           created_at: string, id: string, is_urgent: boolean, sort_order: number, subtitle: string | null, title: string, trip_id: string, updated_at: string, version: number
@@ -690,6 +711,17 @@ export type Database = {
       { Args: { p_actor: string, p_status: Database["public"]["Enums"]["todo_status"], p_todo_id: string, p_trip_id: string, p_workspace_id: string }, Returns: Json },
       trip_snapshot:
       { Args: { p_trip_id: string, p_workspace_id: string }, Returns: Json },
+      trip_snapshot_delete:
+      { Args: { p_snapshot_id: string, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
+      trip_snapshot_get:
+      { Args: { p_snapshot_id: string, p_trip_id: string, p_workspace_id: string }, Returns: Json },
+      trip_snapshot_save:
+      { Args: { p_actor: string, p_document: Json, p_expected_revision: number, p_keep_snapshot_id?: string, p_kind: string, p_name: string, p_snapshot_id: string, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
+      trip_snapshots_list:
+      { Args: { p_trip_id: string, p_workspace_id: string },
+        Returns: {
+          created_at: string, created_by: string, id: string, kind: string, name: string, trip_revision: number
+        }[] },
       trip_validate:
       { Args: { p_trip_id: string }, Returns: undefined }
     },

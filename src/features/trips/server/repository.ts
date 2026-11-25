@@ -5,8 +5,8 @@ import { Logger } from "@/lib/logger";
 import { TripError } from "./errors";
 
 import type { TripChangeOperation, TripSnapshot } from "./persistence/trip-snapshot";
-import type { TodoStatus } from "../schema/trip-document";
-import type { TodoStatusResult, TripListRow } from "../types";
+import type { TodoStatus, TripDocument } from "../schema/trip-document";
+import type { TodoStatusResult, TripListRow, TripSnapshotKind } from "../types";
 import type { Database, Json } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -29,6 +29,11 @@ export function mapDatabaseError(error: DatabaseError): Error {
     case "TR409":
       return conflictOf(error.details ?? "");
     case "TR422":
+      // A full snapshot list is its own case, so the app can say what to do about it.
+      if (error.details === "too_many_snapshots") {
+        return TripError.invalid("too_many_snapshots");
+      }
+
       // Our functions put only table/column names in `details`.
       return TripError.invalid("invalid_change", error.details ?? undefined);
     case "23503":
@@ -95,6 +100,16 @@ export type StoredTripSnapshot = TripSnapshot & {
   revision: number,
   /** Record versions by id, for optimistic single-record edits. */
   versions: Record<string, number>
+};
+
+/** A saved version as listed; `createdBy` stays on the server. */
+export type StoredTripSnapshotRow = {
+  id: string,
+  kind: TripSnapshotKind,
+  name: string | null,
+  createdBy: string | null,
+  createdAt: string,
+  tripRevision: number
 };
 
 const VERSIONED_KEYS = [
@@ -260,6 +275,57 @@ export function createTripsRepository(client: SupabaseClient<Database>, workspac
         p_expected_revision: sqlNull(expectedRevision),
         p_trip_id: tripId,
         p_workspace_id: workspaceId,
+      }));
+    },
+
+    /** The trip's saved versions, newest first, without their documents. */
+    async listSnapshots(tripId: string): Promise<StoredTripSnapshotRow[]> {
+      const rows = unwrap(await client.rpc("trip_snapshots_list", { p_trip_id: tripId, p_workspace_id: workspaceId }));
+
+      return (rows ?? []).map((row) => ({
+        createdAt: row.created_at,
+        createdBy: row.created_by,
+        id: row.id,
+        kind: row.kind as TripSnapshotKind,
+        name: row.name,
+        tripRevision: row.trip_revision,
+      }));
+    },
+
+    /** One saved version's Trip JSON document, unparsed (it may be an older schema version). */
+    async getSnapshotDocument(tripId: string, snapshotId: string): Promise<unknown> {
+      return unwrap(await client.rpc("trip_snapshot_get", {
+        p_snapshot_id: snapshotId, p_trip_id: tripId, p_workspace_id: workspaceId,
+      }));
+    },
+
+    /** Saves a version of the trip, only while the trip is still at `expectedRevision`. */
+    async saveSnapshot(tripId: string, input: {
+      id: string,
+      kind: TripSnapshotKind,
+      name: string | null,
+      document: TripDocument,
+      expectedRevision: number,
+      actorId: string | null,
+      /** An automatic snapshot pruning must not remove (the one being restored). */
+      keepSnapshotId: string | null
+    }): Promise<void> {
+      unwrap(await client.rpc("trip_snapshot_save", {
+        p_actor: sqlNull(input.actorId),
+        p_document: input.document as unknown as Json,
+        p_expected_revision: input.expectedRevision,
+        p_keep_snapshot_id: sqlNull(input.keepSnapshotId),
+        p_kind: input.kind,
+        p_name: sqlNull(input.name),
+        p_snapshot_id: input.id,
+        p_trip_id: tripId,
+        p_workspace_id: workspaceId,
+      }));
+    },
+
+    async deleteSnapshot(tripId: string, snapshotId: string): Promise<void> {
+      unwrap(await client.rpc("trip_snapshot_delete", {
+        p_snapshot_id: snapshotId, p_trip_id: tripId, p_workspace_id: workspaceId,
       }));
     },
 

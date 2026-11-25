@@ -827,13 +827,30 @@ and moves to WP11's Playwright suite.
   resources URL returns the same not-found page as any unknown page); Highlights pages contain no
   access-level name, "hidden"/"private" wording, empty sections or counts that include hidden items.
 
+### Trip snapshots (done, between WP10 and WP11)
+Saved versions of a trip to go back to, on demand rather than a full history. Members save one from
+**Settings → Snapshots** (optional name; at most 20 per trip, kept until deleted), and one is saved
+automatically before importing a file over the trip, changing its dates and restoring (the newest
+10 automatic ones are kept, plus the one being restored; `before_mcp` is reserved for MCP edits).
+An automatic snapshot is saved only once the change passed every check, so refused changes leave
+none. A snapshot stores the trip's Trip JSON document with its schema version (`trip_snapshots`,
+migrations `20261125200000` and `20261125204500`), so old snapshots restore through the document
+upgrade steps. Restore shows the snapshot next to the trip as it is now, then replaces everything at
+the compared revision with record ids kept (day URLs keep working) and to-do ticks as they are now
+(matched by id, or by title after an import gave new ids); the trip as it was is saved first, so a
+restore can be undone. Snapshots keep private details deleted from the trip later; Settings says
+so, and deleting the snapshot removes them. Listing, saving and deleting need `trip.edit` and `trip.viewPrivate`; restoring also needs
+`trip.delete`. Verified by `06_snapshots.test.sql`, the use-case and card tests and a restore round
+trip in `trips.int.test.ts`.
+
 ### WP11 — End-to-end acceptance (after WP9, WP10)
 - Playwright against a production build + local Supabase with seeded admin sessions and synthetic
   trips (`e2e/`, `pnpm test:e2e`). Two projects: **mobile (iPhone-size, touch) runs first and is the
   release gate**, desktop second. Cover every row of the handoff's acceptance table that is still in
   scope: admin access and non-admin denial, trip management, duplication, modes as layouts (edit
   controls only in the admin Plan layout; to-do ticks in both admin layouts; direct write calls
-  rejected for link viewers), JSON import errors and round trip, every day section and guide, to-do
+  rejected for link viewers), JSON import errors and round trip, saving and restoring a snapshot
+  (and undoing the restore), every day section and guide, to-do
   edit from both surfaces and after a date-range move, share-link access for **both access levels**
   (wrong/correct password, throttle, lock, expiry, rotation, disable, level change, direct URL),
   redaction per level, both themes.

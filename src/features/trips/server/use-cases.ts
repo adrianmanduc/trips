@@ -33,9 +33,12 @@ import type { TodoStatus, TripDocument, TripTravelWindow } from "../schema/trip-
 import type {
   DateRangePreview,
   ImportPreview,
+  RestorePreview,
   TodoStatusResult,
   TripListItem,
   TripReadModel,
+  TripSnapshotKind,
+  TripSnapshotListItem,
 } from "../types";
 import type { Viewer } from "@/features/access/viewer";
 
@@ -62,6 +65,49 @@ function assertValidSnapshot(snapshot: TripSnapshot): void {
   }
 
   assertSnapshotConstraints(snapshot);
+}
+
+/** Snapshots hold the whole trip, private details included. */
+function authorizeSnapshots(viewer: Viewer, tripId: string) {
+  authorize(viewer, "trip.edit", tripId);
+  authorize(viewer, "trip.viewPrivate", tripId);
+}
+
+/** Restoring replaces everything, as importing a file over the trip does. */
+function authorizeRestore(viewer: Viewer, tripId: string) {
+  authorizeSnapshots(viewer, tripId);
+  authorize(viewer, "trip.delete", tripId);
+}
+
+const titleKey = (title: string) => title.trim().toLocaleLowerCase();
+
+/**
+ * To-dos keep the ticks they have now (done or open, when and by whom):
+ * restoring a plan shouldn't undo what people have already done. A to-do is
+ * the same one by id, or else by title: importing a file gives every record a
+ * new id, so undoing an import can only recognise its to-dos by name. Each
+ * current to-do lends its tick to at most one restored to-do.
+ */
+function withCurrentTicks(restored: TripSnapshot, current: TripSnapshot): TripSnapshot {
+  const byId = new Map(current.todos.map((todo) => [todo.id, todo]));
+  const restoredIds = new Set(restored.todos.map((todo) => todo.id));
+  const byTitle = new Map<string, TripSnapshot["todos"]>();
+
+  // Only to-dos no restored one claims by id can be matched by title.
+  for (const todo of current.todos.filter((candidate) => !restoredIds.has(candidate.id))) {
+    byTitle.set(titleKey(todo.title), [...byTitle.get(titleKey(todo.title)) ?? [], todo]);
+  }
+
+  return {
+    ...restored,
+    todos: restored.todos.map((todo) => {
+      const tick = byId.get(todo.id) ?? byTitle.get(titleKey(todo.title))?.shift();
+
+      return tick
+        ? { ...todo, completed_at: tick.completed_at, completed_by: tick.completed_by, status: tick.status }
+        : todo;
+    }),
+  };
 }
 
 /** Only a moved-on trip revision is worth a retry; other conflicts would fail the same way again. */
@@ -107,13 +153,15 @@ export function createTripService({
    * Validates `build(snapshot)` against the current trip, then writes it at
    * the revision it was validated against. With `expectedRevision` null (a
    * single-record edit), a concurrent write retries once on a fresh read;
-   * otherwise a changed trip is stale.
+   * otherwise a changed trip is stale. `beforeWrite` runs once the change
+   * passed every check, right before it's written (e.g. to save a snapshot).
    */
   async function writeOperations(
     viewer: Viewer,
     tripId: string,
     expectedRevision: number | null,
     build: (snapshot: StoredTripSnapshot) => TripChangeOperation[],
+    beforeWrite?: (snapshot: StoredTripSnapshot) => Promise<void>,
   ): Promise<number> {
     for (let attempt = 0; ; attempt += 1) {
       const snapshot = await loadSnapshot(tripId);
@@ -124,6 +172,7 @@ export function createTripService({
 
       const operations = build(snapshot);
       assertValidSnapshot(applyOperations(snapshot, operations, snapshot.versions));
+      await beforeWrite?.(snapshot);
 
       try {
         return await repository.applyChanges(tripId, snapshot.revision, operations, actorOf(viewer));
@@ -179,6 +228,47 @@ export function createTripService({
     const tripId = await repository.createFromSnapshot(snapshot, operationKey, kind, actorOf(viewer));
 
     return { tripId };
+  }
+
+  /**
+   * Saves the trip as it is before a change that rewrites a lot at once, so
+   * the change can be undone from Settings. Only at the revision the person
+   * confirmed: if the trip moved on, the change itself would be stale too.
+   */
+  async function snapshotBefore(
+    viewer: Viewer,
+    tripId: string,
+    kind: Exclude<TripSnapshotKind, "manual">,
+    expectedRevision: number,
+    current?: StoredTripSnapshot,
+    keepSnapshotId: string | null = null,
+  ) {
+    const snapshot = current ?? await loadSnapshot(tripId);
+
+    if (snapshot.revision !== expectedRevision) {
+      throw TripError.stale();
+    }
+
+    await repository.saveSnapshot(tripId, {
+      actorId: actorOf(viewer),
+      document: snapshotToDocument(snapshot),
+      expectedRevision,
+      id: newId(),
+      keepSnapshotId,
+      kind,
+      name: null,
+    });
+  }
+
+  /** A snapshot's document, upgraded to the current Trip JSON version and checked. */
+  async function loadSnapshotDocument(tripId: string, snapshotId: string) {
+    const result = parseTripDocumentValue(await repository.getSnapshotDocument(tripId, snapshotId));
+
+    if (!result.ok) {
+      throw TripError.invalid("invalid_snapshot", undefined, result.issues);
+    }
+
+    return result;
   }
 
   async function sectionOf(viewer: Viewer, tripId: string, sectionId: string | null) {
@@ -332,6 +422,7 @@ export function createTripService({
       const { document: fresh } = remapTripIds(result.document, newId);
       const snapshot = documentToSnapshot({ ...fresh, id: tripId });
       assertSnapshotConstraints(snapshot);
+      await snapshotBefore(viewer, tripId, "before_import", expectedRevision);
       const revision = await repository.replaceFromSnapshot(tripId, expectedRevision, snapshot, actorOf(viewer));
 
       return { revision };
@@ -392,8 +483,14 @@ export function createTripService({
       authorize(viewer, "trip.edit", tripId);
       assertValidWindow(next);
 
-      const revision = await writeOperations(viewer, tripId, expectedRevision, (snapshot) =>
-        dateRangeOperations(planDateRangeChange(snapshot.sections, next, { newDayTitle, newSectionId: newId }), next));
+      // The trip as it was is saved only once the new dates passed every check.
+      const revision = await writeOperations(
+        viewer,
+        tripId,
+        expectedRevision,
+        (snapshot) => dateRangeOperations(planDateRangeChange(snapshot.sections, next, { newDayTitle, newSectionId: newId }), next),
+        (snapshot) => snapshotBefore(viewer, tripId, "before_dates", expectedRevision, snapshot),
+      );
 
       return { revision };
     },
@@ -411,6 +508,94 @@ export function createTripService({
       const document = snapshotToDocument(await loadSnapshot(tripId));
 
       return { document, filename: `${document.slug}.trip.json` };
+    },
+
+    /** The trip's saved versions, newest first. They hold private details, so editors who may see those. */
+    async listSnapshots(viewer: Viewer, tripId: string): Promise<TripSnapshotListItem[]> {
+      authorizeSnapshots(viewer, tripId);
+      const actor = actorOf(viewer);
+
+      return (await repository.listSnapshots(tripId)).map(({
+        createdAt, createdBy, id, kind, name
+      }) => ({
+        byYou: createdBy !== null && createdBy === actor, createdAt, id, kind, name,
+      }));
+    },
+
+    /** Saves the trip as it is now. A concurrent edit just means the newer version is saved. */
+    async saveSnapshot(viewer: Viewer, tripId: string, input: { name?: string }) {
+      authorizeSnapshots(viewer, tripId);
+      const id = newId();
+
+      for (let attempt = 0; ; attempt += 1) {
+        const snapshot = await loadSnapshot(tripId);
+
+        try {
+          await repository.saveSnapshot(tripId, {
+            actorId: actorOf(viewer),
+            document: snapshotToDocument(snapshot),
+            expectedRevision: snapshot.revision,
+            id,
+            keepSnapshotId: null,
+            kind: "manual",
+            name: input.name?.trim() || null,
+          });
+
+          return { id };
+        } catch (error) {
+          if (attempt === 0 && isStaleRevision(error)) {
+            continue;
+          }
+
+          throw error;
+        }
+      }
+    },
+
+    async deleteSnapshot(viewer: Viewer, tripId: string, snapshotId: string) {
+      authorizeSnapshots(viewer, tripId);
+      await repository.deleteSnapshot(tripId, snapshotId);
+    },
+
+    /** What restoring would bring back, next to the trip as it is now. */
+    async previewRestore(viewer: Viewer, tripId: string, snapshotId: string): Promise<RestorePreview> {
+      authorizeRestore(viewer, tripId);
+
+      const { document, upgradedFrom } = await loadSnapshotDocument(tripId, snapshotId);
+      const current = await loadSnapshot(tripId);
+
+      return {
+        current: summarizeTripDocument(snapshotToDocument(current)),
+        revision: current.revision,
+        snapshot: summarizeTripDocument(document),
+        upgradedFrom,
+      };
+    },
+
+    /**
+     * Replaces everything in the trip with a saved version, only at the
+     * revision the person confirmed. Records keep their ids (so links to days
+     * still work), to-do ticks stay as they are now, and the trip as it was is
+     * saved first, so a restore can itself be undone.
+     */
+    async restoreSnapshot(viewer: Viewer, tripId: string, snapshotId: string, expectedRevision: number) {
+      authorizeRestore(viewer, tripId);
+
+      const { document } = await loadSnapshotDocument(tripId, snapshotId);
+      const current = await loadSnapshot(tripId);
+
+      if (current.revision !== expectedRevision) {
+        throw TripError.stale();
+      }
+
+      const restored = withCurrentTicks(documentToSnapshot({ ...document, id: tripId }), current);
+      // Every check before the trip as it is gets saved, so a refused restore leaves no snapshot behind.
+      assertValidSnapshot(restored);
+      // The restored snapshot stays: the one saved now never pushes it out of the automatic ten.
+      await snapshotBefore(viewer, tripId, "before_restore", expectedRevision, current, snapshotId);
+      const revision = await repository.replaceFromSnapshot(tripId, expectedRevision, restored, actorOf(viewer));
+
+      return { revision };
     },
 
     /**

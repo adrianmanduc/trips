@@ -7,15 +7,19 @@ import type {
   DuplicateTripRequest,
   ImportConfirmRequest,
   ImportIntoTripRequest,
+  RestoreSnapshotRequest,
+  SaveSnapshotRequest,
 } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus } from "../schema/trip-document";
 import type {
   DateRangePreview,
   ImportPreview,
+  RestorePreview,
   TodoStatusResult,
   TripListItem,
   TripReadModel,
+  TripSnapshotListItem,
 } from "../types";
 
 type Envelope<T> = { data: T };
@@ -83,4 +87,32 @@ export async function confirmDateRange(tripId: string, input: DateRangeConfirmRe
 
 export async function deleteTrip(tripId: string, expectedRevision: number): Promise<void> {
   await browserHttpClient.delete(tripPath(tripId), { data: { expectedRevision } });
+}
+
+const snapshotsPath = (tripId: string) => `${tripPath(tripId)}/snapshots`;
+const snapshotPath = (tripId: string, snapshotId: string) => `${snapshotsPath(tripId)}/${encodeURIComponent(snapshotId)}`;
+
+export async function listSnapshots(tripId: string): Promise<TripSnapshotListItem[]> {
+  const { data } = await browserHttpClient.get<Envelope<TripSnapshotListItem[]>>(snapshotsPath(tripId));
+  return data.data;
+}
+
+export async function saveSnapshot(tripId: string, input: SaveSnapshotRequest): Promise<{ id: string }> {
+  const { data } = await browserHttpClient.post<Envelope<{ id: string }>>(snapshotsPath(tripId), input);
+  return data.data;
+}
+
+export async function deleteSnapshot(tripId: string, snapshotId: string): Promise<void> {
+  await browserHttpClient.delete(snapshotPath(tripId, snapshotId));
+}
+
+export async function previewRestore(tripId: string, snapshotId: string): Promise<RestorePreview> {
+  const { data } = await browserHttpClient.get<Envelope<RestorePreview>>(`${snapshotPath(tripId, snapshotId)}/preview`);
+  return data.data;
+}
+
+/** Replaces everything in the trip with the saved version; 409 if the trip changed since `expectedRevision`. */
+export async function restoreSnapshot(tripId: string, snapshotId: string, input: RestoreSnapshotRequest): Promise<{ revision: number }> {
+  const { data } = await browserHttpClient.post<Envelope<{ revision: number }>>(`${snapshotPath(tripId, snapshotId)}/restore`, input);
+  return data.data;
 }

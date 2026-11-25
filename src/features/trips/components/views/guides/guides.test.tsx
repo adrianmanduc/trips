@@ -414,12 +414,12 @@ describe("SettingsView export and import", () => {
     fireEvent.change(input, { target: { files: [new File(["{\"schemaVersion\":4}"], "lisbon.trip.json", { type: "application/json" })] } });
 
     expect(await dialog.findByText("Lisbon weekend")).not.toBeNull();
-    expect(dialog.getByText(/will be lost and can't be recovered/)).not.toBeNull();
+    expect(dialog.getByText(/saved as a snapshot first/)).not.toBeNull();
     const replace = dialog.getByRole("button", { name: "Replace trip" });
 
     // Nothing is replaced until the person says they understand.
     expect(replace.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be lost/ }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be replaced/ }));
     fireEvent.click(replace);
 
     await waitFor(() => expect(mocks.importIntoTrip).toHaveBeenCalledWith(tripId, { document: "{\"schemaVersion\":4}", expectedRevision: 1 }));
@@ -463,7 +463,7 @@ describe("SettingsView export and import", () => {
     const dialog = within(await screen.findByRole("dialog"));
     pickFile("lisbon.trip.json");
     await dialog.findByText("Lisbon weekend");
-    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be lost/ }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be replaced/ }));
     fireEvent.click(dialog.getByRole("button", { name: "Replace trip" }));
 
     // The first try was at the revision the dialog opened with; it's refused, and nothing is resent on its own.
@@ -473,7 +473,7 @@ describe("SettingsView export and import", () => {
 
     // Choosing the latest version needs a fresh "I understand".
     fireEvent.click(dialog.getByRole("button", { name: "Replace the latest version instead" }));
-    const checkbox = dialog.getByRole("checkbox", { name: /current content will be lost/ });
+    const checkbox = dialog.getByRole("checkbox", { name: /current content will be replaced/ });
 
     expect(checkbox.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(checkbox);
@@ -490,12 +490,12 @@ describe("SettingsView export and import", () => {
     const dialog = within(await screen.findByRole("dialog"));
     pickFile("first.trip.json");
     await dialog.findByText("Lisbon weekend");
-    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be lost/ }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: /current content will be replaced/ }));
     pickFile("second.trip.json");
     await dialog.findByText(/second.trip.json/);
     await dialog.findByText("Lisbon weekend");
 
-    expect(dialog.getByRole("checkbox", { name: /current content will be lost/ }).getAttribute("aria-checked")).toBe("false");
+    expect(dialog.getByRole("checkbox", { name: /current content will be replaced/ }).getAttribute("aria-checked")).toBe("false");
     expect(dialog.getByRole("button", { name: "Replace trip" }).hasAttribute("disabled")).toBe(true);
   });
 

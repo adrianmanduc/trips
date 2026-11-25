@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toastManager } from "@/components/ui/toast";
-import { useCountryNames } from "@/hooks/use-country-names";
 import { useRequestErrorToast } from "@/hooks/use-request-error-toast";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
@@ -22,23 +21,16 @@ import {
 import { toSaveError } from "../../domain/edit/save-error";
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 
+import { TripSummaryCard } from "./trip-summary-card";
 import { useBusyDialog } from "./use-dialog-guard";
-import { useTripDates } from "./use-trip-dates";
 
 import type { TripDocumentIssue } from "../../domain/document-issues";
-import type { TripDocumentSummary } from "../../domain/summary";
 import type { ImportPreview } from "../../types";
 
 const MAX_FILE_MEGABYTES = TRIP_DOCUMENT_LIMITS.maxBytes / (1024 * 1024);
 
 /** Issues shown before "and N more"; the rest add little. */
 const SHOWN_ISSUES = 8;
-
-const COUNT_KEYS = [
-  "days", "undatedSections", "items", "places", "accommodations", "drivingPlans", "carRentals", "todos", "notes",
-  "resources",
-  "privateDetails",
-] as const satisfies readonly (keyof TripDocumentSummary)[];
 
 type Picked = { name: string, text: string };
 
@@ -68,36 +60,6 @@ function IssueList({ issues }: { issues: TripDocumentIssue[] }) {
         ))}
       </ul>
       {hidden > 0 && <p className="mt-2 text-sm text-muted-foreground">{t("moreIssues", { count: hidden })}</p>}
-    </div>
-  );
-}
-
-function SummaryCard({ summary }: { summary: TripDocumentSummary }) {
-  const t = useText("trips.import");
-  const formatDates = useTripDates();
-  const countryName = useCountryNames();
-  const window = summary.travelWindow;
-
-  return (
-    <div className="rounded-lg border border-border bg-muted/40 p-4">
-      <p className="text-sm font-medium text-muted-foreground">{t("previewTitle")}</p>
-      <p className="mt-1 text-lg font-semibold wrap-anywhere">{summary.title}</p>
-      <p className="text-muted-foreground">
-        {formatDates({
-          endDate: window && "endDate" in window ? window.endDate : null,
-          startDate: window && "startDate" in window ? window.startDate : null,
-          windowMonth: window && "month" in window ? window.month : null,
-          windowYear: window && "month" in window ? window.year ?? null : null,
-        })}
-      </p>
-      {summary.countries.length > 0 && (
-        <p className="text-sm text-foreground/80">{summary.countries.map(countryName).join(", ")}</p>
-      )}
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        {COUNT_KEYS.filter((key) => summary[key] > 0).map((key) => (
-          <li key={key}>{t(`counts.${key}`, { count: summary[key] })}</li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -226,7 +188,7 @@ function ImportTripForm({ into, onClose }: { onClose: () => void, into?: ImportT
           </p>
         )}
         {result && !result.ok && <IssueList issues={result.issues} />}
-        {result?.ok && <SummaryCard summary={result.summary} />}
+        {result?.ok && <TripSummaryCard label={t("previewTitle")} summary={result.summary} />}
         {result?.ok && result.upgradedFrom !== null && (
           <p className="text-sm text-muted-foreground">{t("upgraded")}</p>
         )}
