@@ -97,7 +97,7 @@ function PasswordField({ draft, showErrors }: { draft: ReturnType<typeof usePass
   );
 }
 
-/** Choosing what a link shows: two cards that say plainly what each level reveals. */
+/** Choosing what a link shows: two full-width rows that say plainly what each level reveals. */
 function LevelChoice({ onChange, value }: { value: ShareAccessLevel, onChange: (level: ShareAccessLevel) => void }) {
   const t = useText("trips.share");
   const name = useId();
@@ -105,7 +105,7 @@ function LevelChoice({ onChange, value }: { value: ShareAccessLevel, onChange: (
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{t("create.level")}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="flex flex-col gap-2">
         {SHARE_LEVELS.map((level) => (
           <label
             key={level}

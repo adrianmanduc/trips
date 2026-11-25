@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CopyIcon, EyeIcon, KeyRoundIcon, Link2Icon, MoreHorizontalIcon, PlusIcon, ShieldCheckIcon, Trash2Icon
 } from "lucide-react";
-import { useFormatter } from "next-intl";
+import { useFormatter, useNow } from "next-intl";
 import { useState } from "react";
 
 import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
@@ -52,11 +52,13 @@ function LinkRow({
 }) {
   const t = useText("trips.share");
   const format = useFormatter();
+  // "Last opened 5 minutes ago" moves on while Settings stays open.
+  const now = useNow({ updateInterval: 60_000 });
   const copy = useCopy();
   const status = !link.enabled
     ? t("offHint")
     : link.lastUsedAt
-      ? t("lastOpened", { when: format.relativeTime(new Date(link.lastUsedAt)) })
+      ? t("lastOpened", { when: format.relativeTime(new Date(link.lastUsedAt), now) })
       : t("neverOpened");
 
   return (
@@ -184,10 +186,18 @@ export function ShareLinksCard({ tripId }: { tripId: string }) {
       >
         <p className="max-w-prose text-sm text-muted-foreground">{t("description")}</p>
         {body}
-        {/* What each level shows, before sending a link. */}
+        {/* What each level shows, before sending a link; a new tab keeps Settings open. */}
         <div className="flex flex-wrap gap-2">
           {SHARE_LEVELS.map((level) => (
-            <Button key={level} color="secondary" href={routes.tripPreview(tripId, level)} size="sm" variant="ghost">
+            <Button
+              key={level}
+              color="secondary"
+              href={routes.tripPreview(tripId, level)}
+              rel="noopener"
+              size="sm"
+              target="_blank"
+              variant="outline"
+            >
               <EyeIcon aria-hidden="true" />
               {t("preview", { level: t(`level.${level}`) })}
             </Button>

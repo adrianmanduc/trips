@@ -42,7 +42,9 @@ describe("ShareLinksCard", () => {
     expect(await screen.findByText("Parents")).not.toBeNull();
     expect(screen.getByText("Highlights")).not.toBeNull();
     expect(screen.getByText("Not opened yet")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Preview as Full trip" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/preview/full`);
+    const preview = screen.getByRole("link", { name: "Preview as Full trip" });
+    expect(preview.getAttribute("href")).toBe(`/trips/${tripId}/plan/preview/full`);
+    expect(preview.getAttribute("target")).toBe("_blank");
   });
 
   it("creates a Highlights link with a suggested password and shows that password once", async () => {
