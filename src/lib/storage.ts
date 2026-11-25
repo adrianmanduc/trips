@@ -60,4 +60,6 @@ export const SessionStorage = createStorage("sessionStorage");
 
 export const localStorageKeys = {
   reactQueryDevTools: "reactQueryDevTools",
+  /** Trip To-dos: hide tasks that are done. A display preference, no trip data. */
+  todosHideDone: "todosHideDone",
 } as const;

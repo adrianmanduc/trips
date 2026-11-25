@@ -843,6 +843,15 @@ so, and deleting the snapshot removes them. Listing, saving and deleting need `t
 `trip.delete`. Verified by `06_snapshots.test.sql`, the use-case and card tests and a restore round
 trip in `trips.int.test.ts`.
 
+### On the road (in progress, before WP11)
+Three slices from the UI/UX review, for using the app during the trip. **Slice 1 (done): To-dos.**
+Trip To-dos opens with "N of M to-dos done" and a progress bar, a "Hide done" switch remembered on
+this device (`useStoredFlag`, LocalStorage `todosHideDone`), and a "Due soon" card listing open tasks
+overdue or due within 7 days of today on the trip's clock (`domain/todo-progress.ts`). An open
+task whose due date has passed reads "Overdue · was due …" wherever it's listed. Viewers get the
+same read-only. **Slice 2: Now / Next on today's timeline** and today worked out in the browser.
+**Slice 3: offline reading** for members (service worker, "Save for offline").
+
 ### WP11 — End-to-end acceptance (after WP9, WP10)
 - Playwright against a production build + local Supabase with seeded admin sessions and synthetic
   trips (`e2e/`, `pnpm test:e2e`). Two projects: **mobile (iPhone-size, touch) runs first and is the

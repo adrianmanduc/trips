@@ -13,11 +13,13 @@ import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
 import { useSetTodoStatus } from "../../api/mutations";
+import { isOverdue } from "../../domain/todo-progress";
 import { canTickTodos, useTripContext } from "../shell/trip-context";
 import { useTripPage } from "../shell/use-trip-page";
 
 import { GuideEditButton } from "./guides/guide-page";
 import { useDayLabel } from "./use-day-label";
+import { useTripToday } from "./use-trip-today";
 
 import type { TripView } from "../../domain/trip-days";
 import type { TodoStatus } from "../../schema/trip-document";
@@ -27,13 +29,19 @@ type Todo = TripView["todos"][number];
 function TodoText({ todo }: { todo: Todo }) {
   const t = useText("trips.trip.day.todo");
   const dates = useCalendarDates();
+  const today = useTripToday();
   const done = todo.status === "done";
+  const overdue = isOverdue(todo, today);
 
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className={cn("wrap-anywhere", done && "text-muted-foreground line-through decoration-muted-foreground/60")}>{todo.title}</span>
       {todo.details && <span className="text-sm wrap-anywhere text-muted-foreground">{todo.details}</span>}
-      {todo.dueDate && !done && <span className="text-sm text-muted-foreground">{t("due", { date: dates.date(todo.dueDate) })}</span>}
+      {todo.dueDate && !done && (
+        <span className={cn("text-sm", overdue ? "font-medium text-destructive" : "text-muted-foreground")}>
+          {t(overdue ? "overdue" : "due", { date: dates.date(todo.dueDate) })}
+        </span>
+      )}
     </span>
   );
 }

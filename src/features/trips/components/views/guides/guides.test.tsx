@@ -151,6 +151,60 @@ describe("TodosView", () => {
     expect(guide.queryByRole("checkbox")).toBeNull();
     expect(guide.queryByText("Confirm the boat time")).toBeNull();
   });
+
+  describe("progress and due dates", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      localStorage.clear();
+    });
+
+    /** The visa task is due 1 Feb 2030 and open; the flights are done. */
+    const at = (instant: string) => vi.useFakeTimers({ now: new Date(instant), toFake: ["Date"] });
+
+    it("says how many tasks are done, with a progress bar", () => {
+      const guide = renderGuide(<TodosView />, { page: "todos" });
+
+      expect(guide.getByText("1 of 3 to-dos done")).not.toBeNull();
+      expect(guide.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
+    });
+
+    it("hides done tasks on request and remembers it on this device", () => {
+      const guide = renderGuide(<TodosView />, { page: "todos" });
+
+      expect(guide.getByText("Book the flights")).not.toBeNull();
+      fireEvent.click(guide.getByRole("switch", { name: "Hide done" }));
+
+      expect(guide.queryByText("Book the flights")).toBeNull();
+      expect(localStorage.getItem("todosHideDone")).toBe("true");
+
+      cleanup();
+      const again = renderGuide(<TodosView />, { page: "todos" });
+      expect(again.queryByText("Book the flights")).toBeNull();
+      expect(again.getByRole("switch", { name: "Hide done" }).getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("lists open tasks due within a week first, and none when nothing is due", () => {
+      at("2030-01-28T12:00:00Z");
+      const guide = renderGuide(<TodosView />, { page: "todos" });
+      const soon = within(guide.getByRole("region", { name: "Due soon" }));
+
+      expect(soon.getByText("Apply for the visa")).not.toBeNull();
+      expect(soon.queryByText("Confirm the boat time")).toBeNull();
+
+      cleanup();
+      at("2030-01-01T12:00:00Z");
+      expect(renderGuide(<TodosView />, { page: "todos" }).queryByRole("region", { name: "Due soon" })).toBeNull();
+    });
+
+    it("marks an open task overdue once its date has passed", () => {
+      at("2030-02-05T12:00:00Z");
+      const guide = renderGuide(<TodosView />, { page: "todos" });
+
+      expect(guide.getAllByText(/^Overdue · was due/).length).toBeGreaterThan(0);
+      // No plain "Due …" line is left for it (the "Due soon" heading aside).
+      expect(guide.queryByText(/^Due (?!soon)/)).toBeNull();
+    });
+  });
 });
 
 describe("ResourcesView", () => {

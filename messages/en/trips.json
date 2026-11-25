@@ -256,6 +256,7 @@
         "done": "Done",
         "open": "Open",
         "due": "Due {date}",
+        "overdue": "Overdue · was due {date}",
         "tickFailed": "Couldn't update the to-do",
         "retry": "Try again",
         "onDay": "Day {number, number} · {title}"
@@ -349,7 +350,11 @@
         "left": "{count, plural, =0 {All done} one {# to do} other {# to do}}",
         "other": "Other to-dos",
         "title": "To-dos",
-        "urgent": "Urgent"
+        "urgent": "Urgent",
+        "progress": "{done, number} of {total, plural, one {# to-do} other {# to-dos}} done",
+        "hideDone": "Hide done",
+        "dueSoon": "Due soon",
+        "dueSoonHint": "Overdue or due in the next 7 days."
       },
       "driving": {
         "copied": "Stops copied",
