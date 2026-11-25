@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { FormField } from "@/components/common/form-field";
 import { TimeZonePicker } from "@/components/common/time-zone-picker";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useText } from "@/hooks/use-text";
 
 import {
@@ -15,7 +16,7 @@ import { useMemberTrip } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
-  DateInputField, FieldGroup, LinksField, SelectField, TextField, TimeInputField
+  DateInputField, FieldGroup, LinksField, MoreDetails, SelectField, TextField, TimeInputField, filledCount
 } from "./fields";
 import { PlaceListField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
@@ -28,6 +29,51 @@ import type { TripItem } from "../../schema/trip-document";
 
 const PRIORITIES = ["must", "flexible", "optional", "booked"] as const;
 
+/**
+ * The zone of an entry's exact times: one zone for both ends, or, for a
+ * flight that lands in another zone, a zone for each end. "Arrives in a
+ * different time zone" splits them; unticking it puts the end back in the
+ * start's zone.
+ */
+function TimeZoneFields({
+  endZone, onChange, startZone,
+}: { startZone: string, endZone: string, onChange: (startZone: string, endZone: string) => void }) {
+  const t = useText("trips.edit.item");
+  const [split, setSplit] = useState(() => Boolean(endZone) && endZone !== startZone);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {split
+        ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label={t("startTimeZone")}>
+              {(control) => <TimeZonePicker {...control} value={startZone} onChange={(zone) => onChange(zone, endZone || startZone)} />}
+            </FormField>
+            <FormField label={t("endTimeZone")}>
+              {(control) => <TimeZonePicker {...control} value={endZone || startZone} onChange={(zone) => onChange(startZone, zone)} />}
+            </FormField>
+          </div>
+        )
+        : (
+          <FormField hint={t("timeZoneHint")} label={t("timeZone")}>
+            {(control) => <TimeZonePicker {...control} value={startZone} onChange={(zone) => onChange(zone, zone)} />}
+          </FormField>
+        )}
+      <Checkbox
+        checked={split}
+        label={t("otherArrivalZone")}
+        onCheckedChange={(checked) => {
+          setSplit(Boolean(checked));
+
+          if (!checked) {
+            onChange(startZone, startZone);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
 type ItemSheetProps = {
   /** The day the entry is on (or is added to). */
   sectionId: string,
@@ -37,9 +83,11 @@ type ItemSheetProps = {
 };
 
 /**
- * Adds or edits one timeline entry. The time comes first, so changing a time
- * takes two taps from the day. Places are the venue, or a meal slot's
- * options in order. "Day" moves the entry to the end of another day.
+ * Adds or edits one timeline entry: when, what, its places (the venue, or a
+ * meal slot's options in order) and details up front, so changing a time
+ * takes two taps from the day. Type, priority, location, links, exact times
+ * and the entry's day, hotel and drive are under More details ("Day" moves
+ * the entry to the end of another day).
  */
 export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
   const t = useText("trips.edit.item");
@@ -88,27 +136,12 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
             <>
               <TextField hint={t("timeHint")} label={t("time")} value={values.timeLabel} onChange={(value) => set("timeLabel", value)} />
               <TextField
+                required
                 error={problem === "titleRequired" ? t("titleRequired") : undefined}
                 label={t("title")}
                 value={values.title}
                 onChange={(value) => set("title", value)}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField
-                  label={t("type")}
-                  options={itemTypeSchema.options.map((type) => ({ label: t(`types.${type}`), value: type }))}
-                  value={values.type}
-                  onChange={(value) => set("type", value as ItemValues["type"])}
-                />
-                <SelectField
-                  label={t("priority")}
-                  noneLabel={t("noPriority")}
-                  options={PRIORITIES.map((priority) => ({ label: tDay(`priority.${priority}`), value: priority }))}
-                  value={values.priority}
-                  onChange={(value) => set("priority", value)}
-                />
-              </div>
-              <TextField multiline label={t("description")} value={values.description} onChange={(value) => set("description", value)} />
               <PlaceListField
                 added={newPlaces}
                 hint={values.type === "meal" ? t("optionsHint") : t("placesHint")}
@@ -119,81 +152,89 @@ export function ItemSheet({ itemId, onClose, sectionId }: ItemSheetProps) {
                 onAddPlace={addPlace}
                 onChange={(placeIds) => set("placeIds", placeIds)}
               />
-              <FieldGroup title={t("whereTitle")}>
-                <TextField hint={t("locationHint")} label={t("location")} value={values.location} onChange={(value) => set("location", value)} />
-                <TextField hint={t("googlePlaceIdHint")} label={t("googlePlaceId")} value={values.googlePlaceId} onChange={(value) => set("googlePlaceId", value)} />
-              </FieldGroup>
-              <LinksField
-                error={problem === "linkInvalid" ? t("linkInvalid") : undefined}
-                label={t("links")}
-                values={values.links}
-                onChange={(links) => set("links", links)}
-              />
-              <FieldGroup title={t("exactTimes")}>
-                <p className="-mt-2 text-sm text-muted-foreground">{t("exactTimesHint")}</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <DateInputField label={t("startDate")} value={values.startDate} onChange={setTime("startDate")} />
-                  <TimeInputField label={t("startTime")} value={values.startTime} onChange={setTime("startTime")} />
-                  <DateInputField label={t("endDate")} value={values.endDate} onChange={setTime("endDate")} />
-                  <TimeInputField
-                    error={problem === "endWithoutStart" ? t("endWithoutStart") : undefined}
-                    label={t("endTime")}
-                    value={values.endTime}
-                    onChange={setTime("endTime")}
+              <TextField multiline label={t("description")} value={values.description} onChange={(value) => set("description", value)} />
+              <MoreDetails
+                filled={filledCount([
+                  values.priority, values.location, values.googlePlaceId, values.links, values.startDate, values.startTime,
+                  values.endDate, values.endTime, values.accommodationId, values.drivingPlanId,
+                ])}
+                hasError={problem === "linkInvalid" || problem === "endWithoutStart"}
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <SelectField
+                    label={t("type")}
+                    options={itemTypeSchema.options.map((type) => ({ label: t(`types.${type}`), value: type }))}
+                    value={values.type}
+                    onChange={(value) => set("type", value as ItemValues["type"])}
+                  />
+                  <SelectField
+                    label={t("priority")}
+                    noneLabel={t("noPriority")}
+                    options={PRIORITIES.map((priority) => ({ label: tDay(`priority.${priority}`), value: priority }))}
+                    value={values.priority}
+                    onChange={(value) => set("priority", value)}
                   />
                 </div>
-                {(values.startTime || values.endTime) && (values.endTimeZone && values.endTimeZone !== values.startTimeZone
-                  ? (
-                    // A flight across zones: start and end each keep their own zone.
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <FormField label={t("startTimeZone")}>
-                        {(control) => <TimeZonePicker {...control} value={values.startTimeZone || model.trip.timeZone} onChange={setTime("startTimeZone")} />}
-                      </FormField>
-                      <FormField label={t("endTimeZone")}>
-                        {(control) => <TimeZonePicker {...control} value={values.endTimeZone} onChange={setTime("endTimeZone")} />}
-                      </FormField>
-                    </div>
-                  )
-                  : (
-                    <FormField hint={t("timeZoneHint")} label={t("timeZone")}>
-                      {(control) => (
-                        <TimeZonePicker
-                          {...control}
-                          value={values.startTimeZone || model.trip.timeZone}
-                          onChange={(zone) => {
-                            set("startTimeZone", zone);
-                            set("endTimeZone", zone);
-                          }}
-                        />
-                      )}
-                    </FormField>
-                  ))}
-              </FieldGroup>
-              <FieldGroup title={t("connections")}>
-                <SelectField
-                  hint={t("dayHint")}
-                  label={t("day")}
-                  options={dayOptions}
-                  value={values.sectionId}
-                  onChange={(value) => set("sectionId", value)}
+                <FieldGroup title={t("whereTitle")}>
+                  <TextField hint={t("locationHint")} label={t("location")} value={values.location} onChange={(value) => set("location", value)} />
+                  <TextField hint={t("googlePlaceIdHint")} label={t("googlePlaceId")} value={values.googlePlaceId} onChange={(value) => set("googlePlaceId", value)} />
+                </FieldGroup>
+                <LinksField
+                  error={problem === "linkInvalid" ? t("linkInvalid") : undefined}
+                  label={t("links")}
+                  values={values.links}
+                  onChange={(links) => set("links", links)}
                 />
-                <SelectField
-                  label={t("hotel")}
-                  noneLabel={t("none")}
-                  options={model.trip.accommodations.map((hotel) => ({ label: hotel.name, value: hotel.id }))}
-                  value={values.accommodationId}
-                  onChange={(value) => set("accommodationId", value)}
-                />
-                {model.trip.rentsCar && (
+                <FieldGroup title={t("exactTimes")}>
+                  <p className="-mt-2 text-sm text-muted-foreground">{t("exactTimesHint")}</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <DateInputField label={t("startDate")} value={values.startDate} onChange={setTime("startDate")} />
+                    <TimeInputField label={t("startTime")} value={values.startTime} onChange={setTime("startTime")} />
+                    <DateInputField label={t("endDate")} value={values.endDate} onChange={setTime("endDate")} />
+                    <TimeInputField
+                      error={problem === "endWithoutStart" ? t("endWithoutStart") : undefined}
+                      label={t("endTime")}
+                      value={values.endTime}
+                      onChange={setTime("endTime")}
+                    />
+                  </div>
+                  {(values.startTime || values.endTime) && (
+                    <TimeZoneFields
+                      endZone={values.endTimeZone}
+                      startZone={values.startTimeZone || model.trip.timeZone}
+                      onChange={(startZone, endZone) => {
+                        set("startTimeZone", startZone);
+                        set("endTimeZone", endZone);
+                      }}
+                    />
+                  )}
+                </FieldGroup>
+                <FieldGroup title={t("connections")}>
                   <SelectField
-                    label={t("drive")}
-                    noneLabel={t("none")}
-                    options={model.trip.drivingPlans.map((plan) => ({ label: plan.title, value: plan.id }))}
-                    value={values.drivingPlanId}
-                    onChange={(value) => set("drivingPlanId", value)}
+                    hint={t("dayHint")}
+                    label={t("day")}
+                    options={dayOptions}
+                    value={values.sectionId}
+                    onChange={(value) => set("sectionId", value)}
                   />
-                )}
-              </FieldGroup>
+                  <SelectField
+                    label={t("hotel")}
+                    noneLabel={t("none")}
+                    options={model.trip.accommodations.map((hotel) => ({ label: hotel.name, value: hotel.id }))}
+                    value={values.accommodationId}
+                    onChange={(value) => set("accommodationId", value)}
+                  />
+                  {model.trip.rentsCar && (
+                    <SelectField
+                      label={t("drive")}
+                      noneLabel={t("none")}
+                      options={model.trip.drivingPlans.map((plan) => ({ label: plan.title, value: plan.id }))}
+                      value={values.drivingPlanId}
+                      onChange={(value) => set("drivingPlanId", value)}
+                    />
+                  )}
+                </FieldGroup>
+              </MoreDetails>
             </>
           );
         }}

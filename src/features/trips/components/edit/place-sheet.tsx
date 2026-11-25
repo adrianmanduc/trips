@@ -13,7 +13,7 @@ import { useTripContext } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
-  FieldGroup, LinksField, SelectField, TextField, TextListField
+  LinksField, MoreDetails, SelectField, TextField, TextListField, filledCount
 } from "./fields";
 import { RecordSheet } from "./record-sheet";
 import { useRecordVersion } from "./use-save-trip-changes";
@@ -61,37 +61,38 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
 
           return (
             <>
-              <TextField error={problem === "nameRequired" ? t("nameRequired") : undefined} label={t("name")} {...text("name")} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField
-                  label={t("kind")}
-                  options={placeKindSchema.options.map((kind) => ({ label: t(`kinds.${kind}`), value: kind }))}
-                  value={values.kind}
-                  onChange={(value) => set("kind", value as PlaceValues["kind"])}
-                />
-                <TextField hint={t("localityHint")} label={t("locality")} {...text("locality")} />
-              </div>
-              {(values.kind === "restaurant" || values.kind === "cafe" || values.mealTypes.length > 0) && (
-                <TextListField
-                  addLabel={t("addMeal")}
-                  label={t("mealTypes")}
-                  max={TRIP_DOCUMENT_LIMITS.mealTypes}
-                  placeholder={t("mealPlaceholder")}
-                  values={values.mealTypes}
-                  onChange={(mealTypes) => set("mealTypes", mealTypes)}
-                />
-              )}
+              <TextField required error={problem === "nameRequired" ? t("nameRequired") : undefined} label={t("name")} {...text("name")} />
+              <SelectField
+                label={t("kind")}
+                options={placeKindSchema.options.map((kind) => ({ label: t(`kinds.${kind}`), value: kind }))}
+                value={values.kind}
+                onChange={(value) => set("kind", value as PlaceValues["kind"])}
+              />
+              <TextField
+                error={problem === "mapsLinkInvalid" ? t("mapsLinkInvalid") : undefined}
+                hint={t("mapsLinkHint")}
+                inputMode="url"
+                label={t("mapsLink")}
+                placeholder="https://"
+                {...text("mapsUrl")}
+              />
               <TextField multiline hint={t("notesHint")} label={t("notes")} {...text("notes")} />
-              <FieldGroup title={t("where")}>
+              <MoreDetails
+                filled={filledCount([values.locality, values.mealTypes, values.address, values.googlePlaceId, values.links])}
+                hasError={problem === "linkInvalid"}
+              >
+                <TextField hint={t("localityHint")} label={t("locality")} {...text("locality")} />
+                {(values.kind === "restaurant" || values.kind === "cafe" || values.mealTypes.length > 0) && (
+                  <TextListField
+                    addLabel={t("addMeal")}
+                    label={t("mealTypes")}
+                    max={TRIP_DOCUMENT_LIMITS.mealTypes}
+                    placeholder={t("mealPlaceholder")}
+                    values={values.mealTypes}
+                    onChange={(mealTypes) => set("mealTypes", mealTypes)}
+                  />
+                )}
                 <TextField multiline label={t("address")} rows={2} {...text("address")} />
-                <TextField
-                  error={problem === "mapsLinkInvalid" ? t("mapsLinkInvalid") : undefined}
-                  hint={t("mapsLinkHint")}
-                  inputMode="url"
-                  label={t("mapsLink")}
-                  placeholder="https://"
-                  {...text("mapsUrl")}
-                />
                 <TextField hint={t("googlePlaceIdHint")} label={t("googlePlaceId")} {...text("googlePlaceId")} />
                 <LinksField
                   error={problem === "linkInvalid" ? t("linkInvalid") : undefined}
@@ -99,7 +100,7 @@ export function PlaceSheet({ onClose, placeId }: { placeId: string | null, onClo
                   values={values.links}
                   onChange={(links) => set("links", links)}
                 />
-              </FieldGroup>
+              </MoreDetails>
             </>
           );
         }}

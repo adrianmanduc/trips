@@ -15,7 +15,7 @@ import { useMemberTrip } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
-  DateInputField, FieldGroup, LinksField, SelectField, TextField
+  DateInputField, FieldGroup, LinksField, MoreDetails, SelectField, TextField, filledCount
 } from "./fields";
 import { PlaceSelectField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
@@ -26,8 +26,9 @@ import type { HotelValues } from "../../domain/edit/guide-changes";
 import type { TripAccommodation } from "../../schema/trip-document";
 
 /**
- * Adds or edits a hotel with every detail: dates and check-in times, where it
- * is, what's included, and the private booking details. Its dates can also
+ * Adds or edits a hotel: its name, dates, address and booking status up
+ * front; check-in times, area, place, links, what's included and the rest of
+ * the booking under More details; private details last. Its dates can also
  * set it as the hotel of each night of the stay.
  */
 export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClose: () => void }) {
@@ -80,30 +81,44 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
 
           return (
             <>
-              <TextField error={problem === "nameRequired" ? t("nameRequired") : undefined} label={t("name")} {...text("name")} />
-              <TextField hint={t("areaHint")} label={t("area")} {...text("area")} />
-              <FieldGroup title={t("stay")}>
+              <TextField required error={problem === "nameRequired" ? t("nameRequired") : undefined} label={t("name")} {...text("name")} />
+              <div className="grid grid-cols-2 gap-3">
+                <DateInputField label={t("checkIn")} {...text("checkIn")} />
+                <DateInputField
+                  error={problem === "checkOutBeforeCheckIn" ? t("checkOutBeforeCheckIn") : undefined}
+                  label={t("checkOut")}
+                  {...text("checkOut")}
+                />
+              </div>
+              {nights.length > 0 && (
+                <Checkbox
+                  checked={values.assignNights}
+                  description={nights.map((night) => (night.date ? dates.day(night.date) : "")).filter(Boolean).join(", ")}
+                  label={t("assignNights", { count: nights.length })}
+                  onCheckedChange={(checked) => set("assignNights", Boolean(checked))}
+                />
+              )}
+              <TextField multiline label={t("address")} rows={2} {...text("address")} />
+              <SelectField
+                hint={t("bookingHint")}
+                label={t("status")}
+                noneLabel={t("notSet")}
+                options={statusOptions}
+                value={values.status}
+                onChange={(value) => set("status", value)}
+              />
+              <MoreDetails
+                filled={filledCount([
+                  values.area, values.checkInWindow, values.checkOutWindow, values.placeId, values.links, values.breakfast, values.kitchen,
+                  values.parking, values.facilities, values.statusNote, values.freeCancellationUntil, values.reservationUrl, values.note,
+                ])}
+                hasError={problem === "linkInvalid" || problem === "reservationInvalid"}
+              >
+                <TextField hint={t("areaHint")} label={t("area")} {...text("area")} />
                 <div className="grid grid-cols-2 gap-3">
-                  <DateInputField label={t("checkIn")} {...text("checkIn")} />
-                  <DateInputField
-                    error={problem === "checkOutBeforeCheckIn" ? t("checkOutBeforeCheckIn") : undefined}
-                    label={t("checkOut")}
-                    {...text("checkOut")}
-                  />
                   <TextField hint={t("checkInWindowHint")} label={t("checkInWindow")} {...text("checkInWindow")} />
                   <TextField hint={t("checkOutWindowHint")} label={t("checkOutWindow")} {...text("checkOutWindow")} />
                 </div>
-                {nights.length > 0 && (
-                  <Checkbox
-                    checked={values.assignNights}
-                    description={nights.map((night) => (night.date ? dates.day(night.date) : "")).filter(Boolean).join(", ")}
-                    label={t("assignNights", { count: nights.length })}
-                    onCheckedChange={(checked) => set("assignNights", Boolean(checked))}
-                  />
-                )}
-              </FieldGroup>
-              <FieldGroup title={t("where")}>
-                <TextField multiline label={t("address")} rows={2} {...text("address")} />
                 <PlaceSelectField
                   added={newPlaces}
                   hint={t("placeHint")}
@@ -119,35 +134,27 @@ export function HotelSheet({ hotelId, onClose }: { hotelId: string | null, onClo
                   values={values.links}
                   onChange={(links) => set("links", links)}
                 />
-              </FieldGroup>
-              <FieldGroup title={t("included")}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label={t("breakfast")} {...text("breakfast")} />
-                  <TextField label={t("kitchen")} {...text("kitchen")} />
-                </div>
-                <TextField multiline label={t("parking")} rows={2} {...text("parking")} />
-                <TextField multiline label={t("facilities")} rows={2} {...text("facilities")} />
-              </FieldGroup>
-              <FieldGroup title={t("booking")}>
-                <p className="-mt-2 text-sm text-muted-foreground">{t("bookingHint")}</p>
-                <SelectField
-                  label={t("status")}
-                  noneLabel={t("notSet")}
-                  options={statusOptions}
-                  value={values.status}
-                  onChange={(value) => set("status", value)}
-                />
-                <TextField label={t("statusNote")} {...text("statusNote")} />
-                <DateInputField label={t("freeCancellationUntil")} {...text("freeCancellationUntil")} />
-                <TextField
-                  error={problem === "reservationInvalid" ? t("reservationInvalid") : undefined}
-                  inputMode="url"
-                  label={t("reservationUrl")}
-                  placeholder="https://"
-                  {...text("reservationUrl")}
-                />
-                <TextField multiline label={t("note")} {...text("note")} />
-              </FieldGroup>
+                <FieldGroup title={t("included")}>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField label={t("breakfast")} {...text("breakfast")} />
+                    <TextField label={t("kitchen")} {...text("kitchen")} />
+                  </div>
+                  <TextField multiline label={t("parking")} rows={2} {...text("parking")} />
+                  <TextField multiline label={t("facilities")} rows={2} {...text("facilities")} />
+                </FieldGroup>
+                <FieldGroup title={t("booking")}>
+                  <TextField label={t("statusNote")} {...text("statusNote")} />
+                  <DateInputField label={t("freeCancellationUntil")} {...text("freeCancellationUntil")} />
+                  <TextField
+                    error={problem === "reservationInvalid" ? t("reservationInvalid") : undefined}
+                    inputMode="url"
+                    label={t("reservationUrl")}
+                    placeholder="https://"
+                    {...text("reservationUrl")}
+                  />
+                  <TextField multiline label={t("note")} {...text("note")} />
+                </FieldGroup>
+              </MoreDetails>
             </>
           );
         }}

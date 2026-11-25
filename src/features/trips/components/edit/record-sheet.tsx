@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useText } from "@/hooks/use-text";
 
@@ -96,6 +96,17 @@ export function RecordSheet<T>({
   });
   const saver = useSaveTripChanges();
   const [tried, setTried] = useState(false);
+  // Bumped by each Save that stops on a problem, to bring the first one into view.
+  const [blocked, setBlocked] = useState(0);
+  const fieldsRef = useRef<HTMLDivElement>(null);
+
+  // After a blocked Save (and once folded sections have opened on their errors), focus the
+  // first field with a problem: on a phone it may be far above or below what's on screen.
+  useEffect(() => {
+    if (blocked > 0) {
+      fieldsRef.current?.querySelector<HTMLElement>("[aria-invalid=\"true\"]")?.focus();
+    }
+  }, [blocked]);
 
   // A deleted record's draft (it may hold private details) is dropped, not kept for later.
   useEffect(() => {
@@ -133,6 +144,7 @@ export function RecordSheet<T>({
     setTried(true);
 
     if (invalid || missing) {
+      setBlocked((count) => count + 1);
       return;
     }
 
@@ -158,22 +170,25 @@ export function RecordSheet<T>({
       onDiscard={draft.discard}
       onSave={() => void save()}
     >
-      {children({
-        addPlace: (place) => draft.set((current) => ({ ...current, newPlaces: [...current.newPlaces, place] })),
-        newPlaces: draft.value.newPlaces,
-        showErrors: tried,
-        set: (key, value) => draft.set((current) => ({ ...current, values: { ...current.values, [key]: value } })),
-        values,
-      })}
-      {withPrivate && (
-        <PrivateDetailsField
-          defaultCurrency={lastCurrency(sensitive)}
-          showErrors={tried}
-          standalone={privateOnly}
-          values={privateDetails}
-          onChange={(next) => draft.set((current) => ({ ...current, privateDetails: next }))}
-        />
-      )}
+      {/* `contents`: a handle for focusing problems, without a box of its own in the sheet's layout. */}
+      <div ref={fieldsRef} className="contents">
+        {children({
+          addPlace: (place) => draft.set((current) => ({ ...current, newPlaces: [...current.newPlaces, place] })),
+          newPlaces: draft.value.newPlaces,
+          showErrors: tried,
+          set: (key, value) => draft.set((current) => ({ ...current, values: { ...current.values, [key]: value } })),
+          values,
+        })}
+        {withPrivate && (
+          <PrivateDetailsField
+            defaultCurrency={lastCurrency(sensitive)}
+            showErrors={tried}
+            standalone={privateOnly}
+            values={privateDetails}
+            onChange={(next) => draft.set((current) => ({ ...current, privateDetails: next }))}
+          />
+        )}
+      </div>
     </EditSheet>
   );
 }

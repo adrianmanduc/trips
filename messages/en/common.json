@@ -29,7 +29,8 @@
   "form": {
     "submit": "Submit",
     "cancel": "Cancel",
-    "genericError": "Something went wrong. Please try again."
+    "genericError": "Something went wrong. Please try again.",
+    "required": "Required"
   },
   "apiErrors": {
     "badRequest": "Please check the information and try again.",

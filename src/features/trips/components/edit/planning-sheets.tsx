@@ -68,6 +68,7 @@ export function BookingSheet({ bookingId, onClose, sectionId }: { sectionId: str
           return (
             <>
               <TextField
+                required
                 error={problem === "nameRequired" ? t("nameRequired") : undefined}
                 hint={t("nameHint")}
                 label={t("name")}
@@ -171,6 +172,7 @@ export function NoteSheet({
           <>
             <TextField
               multiline
+              required
               error={showErrors && noteProblem(values) ? t("textRequired") : undefined}
               label={t("text")}
               rows={4}
@@ -252,7 +254,7 @@ export function TodoSheet({ defaults, onClose, todoId }: TodoSheetProps) {
 
           return (
             <>
-              <TextField error={showErrors && todoProblem(values) ? t("titleRequired") : undefined} label={t("title")} {...text("title")} />
+              <TextField required error={showErrors && todoProblem(values) ? t("titleRequired") : undefined} label={t("title")} {...text("title")} />
               <TextField multiline label={t("details")} rows={2} {...text("details")} />
               <DateInputField label={t("dueDate")} {...text("dueDate")} />
               <SelectField hint={t("dayHint")} label={t("day")} noneLabel={t("tripWide")} options={dayOptions} {...text("sectionId")} />
@@ -303,6 +305,7 @@ export function CategorySheet({ categoryId, onClose }: { categoryId: string | nu
         {({ set, showErrors, values }) => (
           <>
             <TextField
+              required
               error={showErrors && categoryProblem(values) ? t("titleRequired") : undefined}
               hint={t("titleHint")}
               label={t("title")}
@@ -375,6 +378,7 @@ export function ResourceSheet({ onClose, resourceId }: { resourceId: string | nu
           return (
             <>
               <TextField
+                required
                 error={problem === "titleRequired" ? t("titleRequired") : undefined}
                 label={t("title")}
                 value={values.title}

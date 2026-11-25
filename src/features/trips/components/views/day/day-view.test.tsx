@@ -270,13 +270,13 @@ describe("DayView editing", () => {
 
     fireEvent.click(day.getByRole("button", { name: "Edit day" }));
     const sheet = within(await screen.findByRole("dialog"));
-    fireEvent.change(sheet.getByLabelText("Title"), { target: { value: "Arrival day" } });
+    fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Arrival day" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
     expect(await sheet.findByText(/Someone else changed this trip/)).not.toBeNull();
 
     // The form now shows their description, and keeps this person's title.
     await waitFor(() => expect((sheet.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Rewritten by the other planner"));
-    expect((sheet.getByLabelText("Title") as HTMLInputElement).value).toBe("Arrival day");
+    expect((sheet.getByLabelText("Name") as HTMLInputElement).value).toBe("Arrival day");
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenLastCalledWith(tripId, {
@@ -351,6 +351,51 @@ describe("DayView timeline editing", () => {
     }));
   });
 
+  it("keeps the rarer fields folded under More details, saying how many are filled", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Lunch" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    const more = sheet.getByRole("button", { name: /More details/ });
+
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(sheet.queryByLabelText("Location")).toBeNull();
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(sheet.getByLabelText("Location")).not.toBeNull();
+  });
+
+  it("marks required fields up front and, after a blocked Save, focuses the first problem", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Add entry" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    const name = sheet.getByLabelText("Name");
+
+    expect(name.getAttribute("aria-required")).toBe("true");
+    fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    expect(mocks.applyTripChanges).not.toHaveBeenCalled();
+  });
+
+  it("gives a flight its own arrival time zone, and puts it back in one zone when unticked", async () => {
+    const day = renderDay(ids.day1, { layout: "plan", model: editable });
+
+    fireEvent.click(day.getByRole("button", { name: "Edit Lunch" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: /More details/ }));
+    fireEvent.change(sheet.getByLabelText("Start time"), { target: { value: "09:00" } });
+
+    expect(sheet.getByText("Time zone")).not.toBeNull();
+    fireEvent.click(sheet.getByRole("checkbox", { name: "Arrives in a different time zone" }));
+    expect(sheet.getByText("Start time zone")).not.toBeNull();
+    expect(sheet.getByText("End time zone")).not.toBeNull();
+
+    fireEvent.click(sheet.getByRole("checkbox", { name: "Arrives in a different time zone" }));
+    expect(sheet.queryByText("End time zone")).toBeNull();
+  });
+
   it("moves an entry earlier by renumbering the day at the trip's revision", async () => {
     mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
     const day = renderDay(ids.day1, { layout: "plan", model: editable });
@@ -375,7 +420,7 @@ describe("DayView timeline editing", () => {
 
     fireEvent.click(day.getByRole("button", { name: "Add entry" }));
     const sheet = within(await screen.findByRole("dialog"));
-    fireEvent.change(sheet.getByLabelText("What"), { target: { value: "Sunset walk" } });
+    fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Sunset walk" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalled());
@@ -460,6 +505,8 @@ describe("DayView bookings, to-dos, notes and private details", () => {
 
     fireEvent.click(day.getByRole("button", { name: "Edit Boat cruise" }));
     const sheet = within(await screen.findByRole("dialog"));
+    // Private details are folded away until asked for.
+    fireEvent.click(sheet.getByRole("button", { name: /Private details/ }));
     fireEvent.change(sheet.getByLabelText("Reference"), { target: { value: "XYZ789" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
@@ -484,7 +531,7 @@ describe("DayView bookings, to-dos, notes and private details", () => {
 
     fireEvent.click(day.getByRole("button", { name: "Add booking" }));
     const sheet = within(await screen.findByRole("dialog"));
-    fireEvent.change(sheet.getByLabelText("What"), { target: { value: "Glowworm caves" } });
+    fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Glowworm caves" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalled());

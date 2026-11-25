@@ -57,6 +57,7 @@ export function TripDetailsSheet({ onClose }: { onClose: () => void }) {
       {({ set, showErrors, values }) => (
         <>
           <TextField
+            required
             error={showErrors && !values.title.trim() ? tEdit("required") : undefined}
             label={t("name")}
             value={values.title}

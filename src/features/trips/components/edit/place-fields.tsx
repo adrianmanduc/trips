@@ -36,7 +36,7 @@ function NewPlaceForm({ kind, onAdd, onCancel }: { kind: TripPlace["kind"], onAd
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-background/60 p-3">
-      <TextField label={t("name")} value={name} onChange={setName} />
+      <TextField required label={t("name")} value={name} onChange={setName} />
       <TextField label={t("locality")} value={locality} onChange={setLocality} />
       <TextField
         error={invalidLink ? t("linkInvalid") : undefined}

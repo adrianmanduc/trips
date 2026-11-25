@@ -11,7 +11,7 @@ import { useTripContext } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
-  DateInputField, FieldGroup, LinksField, SelectField, TextField, TimeInputField
+  DateInputField, FieldGroup, LinksField, MoreDetails, SelectField, TextField, TimeInputField, filledCount
 } from "./fields";
 import { PlaceSelectField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
@@ -70,6 +70,7 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
             <FieldGroup title={t(which)}>
               <div className="grid grid-cols-2 gap-3">
                 <DateInputField
+                  required
                   error={errorFor(which === "pickUp" ? "pickUpDateRequired" : "dropOffDateRequired") ?? (which === "dropOff" ? errorFor("dropOffBeforePickUp") : undefined)}
                   label={t("date")}
                   {...text(`${which}Date`)}
@@ -77,32 +78,47 @@ export function RentalSheet({ onClose, rentalId }: { rentalId: string | null, on
                 <TimeInputField label={t("time")} {...text(`${which}Time`)} />
               </div>
               <TextField hint={t("locationHint")} label={t("location")} {...text(`${which}Location`)} />
-              <PlaceSelectField
-                added={newPlaces}
-                hint={t("placeHint")}
-                label={t("place")}
-                value={values[`${which}PlaceId`]}
-                onAddPlace={addPlace}
-                onChange={(value) => set(`${which}PlaceId`, value)}
-              />
             </FieldGroup>
+          );
+          const placeFor = (which: RentalEndKey) => (
+            <PlaceSelectField
+              added={newPlaces}
+              hint={t("placeHint")}
+              label={t(`${which}Place`)}
+              value={values[`${which}PlaceId`]}
+              onAddPlace={addPlace}
+              onChange={(value) => set(`${which}PlaceId`, value)}
+            />
           );
 
           return (
             <>
-              <TextField error={errorFor("companyRequired")} label={t("company")} {...text("company")} />
-              <TextField hint={t("vehicleHint")} label={t("vehicle")} {...text("vehicle")} />
+              <TextField required error={errorFor("companyRequired")} label={t("company")} {...text("company")} />
               {end("pickUp")}
               {end("dropOff")}
-              <FieldGroup title={t("more")}>
+              <MoreDetails
+                filled={filledCount([
+                  values.vehicle, values.pickUpPlaceId, values.dropOffPlaceId, values.notes, values.links, values.status, values.reservationUrl,
+                ])}
+                hasError={problem === "linkInvalid" || problem === "reservationInvalid"}
+              >
+                <TextField hint={t("vehicleHint")} label={t("vehicle")} {...text("vehicle")} />
+                {placeFor("pickUp")}
+                {placeFor("dropOff")}
                 <TextField multiline label={t("notes")} {...text("notes")} />
                 <LinksField error={errorFor("linkInvalid")} label={t("links")} values={values.links} onChange={(links) => set("links", links)} />
-              </FieldGroup>
-              <FieldGroup title={t("booking")}>
-                <p className="-mt-2 text-sm text-muted-foreground">{t("bookingHint")}</p>
-                <SelectField label={t("status")} noneLabel={t("notSet")} options={statusOptions} value={values.status} onChange={(value) => set("status", value)} />
-                <TextField error={errorFor("reservationInvalid")} inputMode="url" label={t("reservationUrl")} placeholder="https://" {...text("reservationUrl")} />
-              </FieldGroup>
+                <FieldGroup title={t("booking")}>
+                  <SelectField
+                    hint={t("bookingHint")}
+                    label={t("status")}
+                    noneLabel={t("notSet")}
+                    options={statusOptions}
+                    value={values.status}
+                    onChange={(value) => set("status", value)}
+                  />
+                  <TextField error={errorFor("reservationInvalid")} inputMode="url" label={t("reservationUrl")} placeholder="https://" {...text("reservationUrl")} />
+                </FieldGroup>
+              </MoreDetails>
             </>
           );
         }}

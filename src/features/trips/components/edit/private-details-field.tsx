@@ -12,7 +12,9 @@ import { useText } from "@/hooks/use-text";
 
 import { PRIVATE_CATEGORIES, newPrivateDetail, privateDetailProblem } from "../../domain/edit/private-details";
 
-import { FieldGroup, RowControls, TextField, moveInList } from "./fields";
+import {
+  MoreDetails, RowControls, TextField, moveInList
+} from "./fields";
 
 import type { PrivateCategory, PrivateDetailValues } from "../../domain/edit/private-details";
 import type { LucideIcon } from "lucide-react";
@@ -81,18 +83,18 @@ function DetailCards({
             )}
             {detail.category === "booking_reference" && (
               <>
-                <TextField error={errorFor("referenceRequired")} label={t("reference")} {...text("reference")} />
+                <TextField required error={errorFor("referenceRequired")} label={t("reference")} {...text("reference")} />
                 <TextField hint={t("providerHint")} label={t("provider")} {...text("provider")} />
                 <TextField multiline label={t("note")} rows={2} {...text("note")} />
               </>
             )}
             {detail.category === "personal" && (
               <>
-                <TextField error={errorFor("labelRequired")} hint={t("personalLabelHint")} label={t("label")} {...text("label")} />
-                <TextField error={errorFor("valueRequired")} label={t("value")} {...text("value")} />
+                <TextField required error={errorFor("labelRequired")} hint={t("personalLabelHint")} label={t("label")} {...text("label")} />
+                <TextField required error={errorFor("valueRequired")} label={t("value")} {...text("value")} />
               </>
             )}
-            {detail.category === "private_note" && <TextField multiline error={errorFor("textRequired")} label={t("text")} {...text("text")} />}
+            {detail.category === "private_note" && <TextField multiline required error={errorFor("textRequired")} label={t("text")} {...text("text")} />}
           </li>
         );
       })}
@@ -185,14 +187,21 @@ export function PrivateDetailsField({
       );
   }
 
+  // Folded like the sheet's other extras: a lock, the title and how many there are.
   return (
-    <FieldGroup title={t("title")}>
+    <MoreDetails
+      filled={values.length}
+      hasError={showErrors && values.some((detail) => privateDetailProblem(detail) !== null)}
+      icon={<LockIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+      label={t("title")}
+      summary={t("added", { count: values.length })}
+    >
       <p className="-mt-1 flex items-start gap-2 text-sm text-muted-foreground">
         <LockIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
         {t("hint")}
       </p>
       {values.length > 0 && <DetailCards showErrors={showErrors} values={values} onChange={onChange} />}
       <AddMenu onAdd={add} />
-    </FieldGroup>
+    </MoreDetails>
   );
 }

@@ -205,6 +205,7 @@ export function PlanBSheet({ onClose, section }: DaySheetProps) {
           />
           <TextField
             multiline
+            required
             error={showErrors && planB?.trigger?.trim() && !planB.text.trim() ? t("planBTextRequired") : undefined}
             label={t("planBText")}
             value={planB?.text ?? ""}

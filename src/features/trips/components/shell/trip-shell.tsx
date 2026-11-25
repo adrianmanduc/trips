@@ -89,7 +89,7 @@ function TripShellFrame({
           <section aria-labelledby="trip-nav-days">
             <h2 className="mb-1.5 px-2.5 text-sm font-semibold text-muted-foreground" id="trip-nav-days">{t("days")}</h2>
             <TripDaysNav days={days} layout={layout} tripId={tripId} />
-            {layout === "plan" && canEdit(model) && <AddUndatedDayButton />}
+            {layout === "plan" && canEdit(model) && <div className="mt-0.5"><AddUndatedDayButton /></div>}
           </section>
         </nav>
         {/* The content column; a map panel can sit beside it later (Milestone 3). */}

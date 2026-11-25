@@ -145,7 +145,7 @@ export function TripBottomBar({ layout, tripId }: { tripId: string, layout: Trip
                       days, layout, model, tripId,
                     }}
                   >
-                    <div className="mt-1 flex flex-col">
+                    <div className="mt-0.5">
                       <AddUndatedDayButton onDone={close} />
                     </div>
                   </TripProvider>

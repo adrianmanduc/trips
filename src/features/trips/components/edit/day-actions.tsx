@@ -1,18 +1,23 @@
 "use client";
 
-import { CalendarPlusIcon } from "lucide-react";
+import { CalendarPlusIcon, LoaderCircleIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
+import { cn } from "@/utils/styles";
 
 import { createChange, renumberChanges } from "../../domain/edit/record-changes";
 import { useMemberTrip } from "../shell/trip-context";
+import { NAV_ITEM_CLASS } from "../shell/trip-nav";
 
 import { useSaveTripChanges } from "./use-save-trip-changes";
 
-/** Adds an undated day (ideas, a flexible day) after the last one and opens it. */
+/**
+ * Adds an undated day (ideas, a flexible day) after the last one and opens it.
+ * Styled as one more row of the days list: its icon sits in a dashed circle
+ * in the day badges' column.
+ */
 export function AddUndatedDayButton({ onDone }: { onDone?: () => void }) {
   const t = useText("trips.edit.day");
   const router = useRouter();
@@ -35,16 +40,19 @@ export function AddUndatedDayButton({ onDone }: { onDone?: () => void }) {
   };
 
   return (
-    <Button
-      className="justify-start"
-      color="secondary"
-      loading={saver.isSaving}
-      size="sm"
-      variant="ghost"
+    <button
+      aria-busy={saver.isSaving || undefined}
+      className={cn(NAV_ITEM_CLASS, "w-full cursor-pointer py-1.5 text-start text-muted-foreground hover:text-foreground disabled:cursor-wait")}
+      disabled={saver.isSaving}
+      type="button"
       onClick={() => void add()}
     >
-      <CalendarPlusIcon aria-hidden="true" />
+      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed border-foreground/25">
+        {saver.isSaving
+          ? <LoaderCircleIcon className="size-3.5 motion-safe:animate-spin" />
+          : <CalendarPlusIcon className="size-3.5" />}
+      </span>
       {t("addUndated")}
-    </Button>
+    </button>
   );
 }

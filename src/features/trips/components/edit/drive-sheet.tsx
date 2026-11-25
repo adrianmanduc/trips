@@ -15,7 +15,7 @@ import { useTripContext } from "../shell/trip-context";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import {
-  FieldGroup, LinksField, RowControls, SelectField, TextField, moveInList
+  FieldGroup, LinksField, MoreDetails, RowControls, SelectField, TextField, filledCount, moveInList
 } from "./fields";
 import { PlaceSelectField } from "./place-fields";
 import { RecordSheet } from "./record-sheet";
@@ -64,6 +64,7 @@ function StopsField({
               />
             </div>
             <TextField
+              required
               error={showErrors && !stop.label.trim() ? t("stopLabelRequired") : undefined}
               label={t("stopLabel")}
               value={stop.label}
@@ -141,7 +142,7 @@ export function DriveSheet({ onClose, planId }: { planId: string | null, onClose
 
           return (
             <>
-              <TextField error={problem === "titleRequired" ? t("titleRequired") : undefined} hint={t("titleHint")} label={t("title")} {...text("title")} />
+              <TextField required error={problem === "titleRequired" ? t("titleRequired") : undefined} hint={t("titleHint")} label={t("title")} {...text("title")} />
               {!plan && (
                 <SelectField
                   hint={t("dayHint")}
@@ -152,13 +153,19 @@ export function DriveSheet({ onClose, planId }: { planId: string | null, onClose
                   onChange={(value) => set("sectionId", value)}
                 />
               )}
-              <FieldGroup title={t("route")}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label={t("from")} {...text("originText")} />
-                  <TextField label={t("to")} {...text("destinationText")} />
-                  <TextField hint={t("timeHint")} label={t("time")} {...text("estimatedTravel")} />
-                  <TextField hint={t("distanceHint")} label={t("distance")} {...text("distance")} />
-                </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField label={t("from")} {...text("originText")} />
+                <TextField label={t("to")} {...text("destinationText")} />
+              </div>
+              <TextField hint={t("timeHint")} label={t("time")} {...text("estimatedTravel")} />
+              <FieldGroup title={t("stops")}>
+                <StopsField added={newPlaces} showErrors={showErrors} stops={values.stops} onAddPlace={addPlace} onChange={(stops) => set("stops", stops)} />
+              </FieldGroup>
+              <MoreDetails
+                filled={filledCount([values.distance, values.originPlaceId, values.destinationPlaceId, values.notes, values.links])}
+                hasError={problem === "linkInvalid"}
+              >
+                <TextField hint={t("distanceHint")} label={t("distance")} {...text("distance")} />
                 <PlaceSelectField
                   added={newPlaces}
                   hint={t("originPlaceHint")}
@@ -174,11 +181,6 @@ export function DriveSheet({ onClose, planId }: { planId: string | null, onClose
                   onAddPlace={addPlace}
                   onChange={(value) => set("destinationPlaceId", value)}
                 />
-              </FieldGroup>
-              <FieldGroup title={t("stops")}>
-                <StopsField added={newPlaces} showErrors={showErrors} stops={values.stops} onAddPlace={addPlace} onChange={(stops) => set("stops", stops)} />
-              </FieldGroup>
-              <FieldGroup title={t("more")}>
                 <TextField multiline hint={t("notesHint")} label={t("notes")} {...text("notes")} />
                 <LinksField
                   error={problem === "linkInvalid" ? t("linkInvalid") : undefined}
@@ -186,7 +188,7 @@ export function DriveSheet({ onClose, planId }: { planId: string | null, onClose
                   values={values.links}
                   onChange={(links) => set("links", links)}
                 />
-              </FieldGroup>
+              </MoreDetails>
             </>
           );
         }}

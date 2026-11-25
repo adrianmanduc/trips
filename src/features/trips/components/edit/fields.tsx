@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon
+  ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, XIcon
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
@@ -14,17 +14,18 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useText } from "@/hooks/use-text";
+import { cn } from "@/utils/styles";
 
 import { TRIP_DOCUMENT_LIMITS } from "../../schema/limits";
 
 import type { LinkValue } from "../../domain/edit/record-changes";
 import type { ReactNode } from "react";
 
-type BaseFieldProps = { label: string, hint?: string, error?: string };
+type BaseFieldProps = { label: string, hint?: string, error?: string, required?: boolean };
 
 /** A labelled text input, or a textarea with `multiline`. 16px text on phones so iOS never zooms. */
 export function TextField({
-  error, hint, inputMode, label, maxLength, multiline = false, onChange, placeholder, rows = 3, value,
+  error, hint, inputMode, label, maxLength, multiline = false, onChange, placeholder, required, rows = 3, value,
 }: BaseFieldProps & {
   value: string,
   onChange: (value: string) => void,
@@ -35,7 +36,7 @@ export function TextField({
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]
 }) {
   return (
-    <FormField error={error} hint={hint} label={label}>
+    <FormField error={error} hint={hint} label={label} required={required}>
       {(control) => (multiline
         ? (
           <Textarea
@@ -65,10 +66,10 @@ export function TextField({
 
 /** A labelled calendar date (`YYYY-MM-DD`), using the device's own date picker. */
 export function DateInputField({
-  error, hint, label, onChange, value,
+  error, hint, label, onChange, required, value,
 }: BaseFieldProps & { value: string, onChange: (value: string) => void }) {
   return (
-    <FormField error={error} hint={hint} label={label}>
+    <FormField error={error} hint={hint} label={label} required={required}>
       {(control) => <Input {...control} className="text-base sm:text-sm" type="date" value={value} onChange={(event) => onChange(event.target.value)} />}
     </FormField>
   );
@@ -76,10 +77,10 @@ export function DateInputField({
 
 /** A labelled time of day (`HH:MM`), using the device's own time picker. */
 export function TimeInputField({
-  error, hint, label, onChange, value,
+  error, hint, label, onChange, required, value,
 }: BaseFieldProps & { value: string, onChange: (value: string) => void }) {
   return (
-    <FormField error={error} hint={hint} label={label}>
+    <FormField error={error} hint={hint} label={label} required={required}>
       {(control) => <Input {...control} className="text-base sm:text-sm" type="time" value={value} onChange={(event) => onChange(event.target.value)} />}
     </FormField>
   );
@@ -176,7 +177,7 @@ function OptionLabel({ option }: { option: SelectOption }) {
 
 /** A labelled select; with `noneLabel`, an extra first option clears the value (`""`). */
 export function SelectField({
-  error, hint, label, noneLabel, onChange, options, value,
+  error, hint, label, noneLabel, onChange, options, required, value,
 }: BaseFieldProps & {
   value: string,
   onChange: (value: string) => void,
@@ -186,7 +187,7 @@ export function SelectField({
   const items = noneLabel ? [{ label: noneLabel, value: NONE }, ...options] : options;
 
   return (
-    <FormField error={error} hint={hint} label={label}>
+    <FormField error={error} hint={hint} label={label} required={required}>
       {(control) => (
         <Select
           items={items}
@@ -230,6 +231,66 @@ export function FieldGroup({ children, title }: { title: string, children: React
       <legend className="mb-1 text-sm font-semibold">{title}</legend>
       {children}
     </fieldset>
+  );
+}
+
+/** How many of these form values hold something (text, a choice, a list entry, a ticked box). */
+export function filledCount(values: readonly unknown[]): number {
+  return values.filter((value) => (Array.isArray(value)
+    ? value.length > 0
+    : typeof value === "string" ? value.trim() !== "" : Boolean(value))).length;
+}
+
+/**
+ * The rarer fields of a sheet, folded away so a quick edit sees only the
+ * common ones. Closed by default, saying how many of its fields are filled;
+ * it opens by itself when one of them has a problem (`hasError`), so Save
+ * never fails on something hidden.
+ */
+export function MoreDetails({
+  children, filled, hasError = false, icon, label, summary,
+}: {
+  filled: number,
+  hasError?: boolean,
+  /** Defaults to "More details". */
+  label?: string,
+  /** What the closed fold says instead of "N filled". */
+  summary?: string,
+  /** Shown before the label, e.g. a lock for private details. */
+  icon?: ReactNode,
+  children: ReactNode
+}) {
+  const t = useText("trips.edit");
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const isOpen = open || hasError;
+
+  return (
+    <section className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-4">
+      <button
+        aria-controls={id}
+        aria-expanded={isOpen}
+        className={`
+          -mx-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-start text-sm font-semibold outline-none
+          hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring
+        `}
+        type="button"
+        onClick={() => setOpen(!isOpen)}
+      >
+        <ChevronRightIcon
+          aria-hidden="true"
+          className={cn("size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", isOpen && "rotate-90")}
+        />
+        {icon}
+        {label ?? t("moreDetails")}
+        {!isOpen && filled > 0 && <span className="text-xs font-normal text-muted-foreground">{summary ?? t("moreFilled", { count: filled })}</span>}
+      </button>
+      {isOpen && (
+        <div className="flex min-w-0 flex-col gap-5" id={id}>
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 

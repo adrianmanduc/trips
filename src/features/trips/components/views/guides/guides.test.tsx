@@ -207,6 +207,8 @@ describe("guide editing (Plan)", () => {
 
     fireEvent.click(guide.getByRole("button", { name: "Edit Lakeside Lodge" }));
     const sheet = within(await screen.findByRole("dialog"));
+    // The rarer hotel fields are under More details.
+    fireEvent.click(sheet.getByRole("button", { name: /More details/ }));
     fireEvent.change(sheet.getByLabelText("Breakfast"), { target: { value: "Continental, 7–10" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
@@ -348,7 +350,7 @@ describe("planning editing (Plan)", () => {
     fireEvent.change(sheet.getByLabelText("Link"), { target: { value: "http://example.test" } });
     fireEvent.click(sheet.getByRole("button", { name: "Save" }));
 
-    expect(sheet.getByText("Use a link that starts with https://.")).not.toBeNull();
+    expect(sheet.getByText("Use a web address that starts with https://.")).not.toBeNull();
     expect(mocks.applyTripChanges).not.toHaveBeenCalled();
   });
 

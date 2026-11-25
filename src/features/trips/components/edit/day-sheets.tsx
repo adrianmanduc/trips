@@ -65,7 +65,7 @@ function NewHotelFields({
           {t("cancelNewHotel")}
         </Button>
       </div>
-      <TextField error={problem === "required" ? t("hotelNameRequired") : undefined} label={t("hotelName")} value={hotel.name} onChange={(name) => set({ name })} />
+      <TextField required error={problem === "required" ? t("hotelNameRequired") : undefined} label={t("hotelName")} value={hotel.name} onChange={(name) => set({ name })} />
       <TextField hint={t("hotelAreaHint")} label={t("hotelArea")} value={hotel.area} onChange={(area) => set({ area })} />
       <div className="grid grid-cols-2 gap-3">
         <DateInputField label={t("checkIn")} value={hotel.checkIn} onChange={(checkIn) => set({ checkIn })} />
@@ -129,6 +129,7 @@ function OverviewSheet({ onClose, section }: DaySheetProps) {
         {({ set, showErrors, values }) => (
           <>
             <TextField
+              required
               error={showErrors && !values.title.trim() ? t("titleRequired") : undefined}
               label={t("title")}
               value={values.title}
