@@ -162,6 +162,21 @@ describe("TripBottomBar", () => {
     expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Add an undated day" })).toBeNull();
   });
 
+  it("has a Map tab, with To-dos under More", async () => {
+    mocks.pathname = `/trips/${tripId}/travel/map`;
+    renderWith(<TripBottomBar layout="travel" tripId={tripId} />);
+
+    const map = screen.getByRole("link", { name: "Map" });
+
+    expect(map.getAttribute("href")).toBe(`/trips/${tripId}/travel/map`);
+    expect(map.getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("link", { name: "To-dos" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+
+    expect(within(await screen.findByRole("dialog")).getByRole("link", { name: "To-dos" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/todos`);
+  });
+
   it("keeps Resources, Settings, the other layout and the download under More", async () => {
     mocks.pathname = `/trips/${tripId}/plan/days/${ids.day2}`;
     renderWith(<TripBottomBar layout="plan" tripId={tripId} />);

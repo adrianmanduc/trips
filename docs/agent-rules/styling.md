@@ -63,6 +63,9 @@ definition of done for every UI change.
   that reads on the page and on cards; today's is solid Sky). Day colours
   (`--day-1` … `--day-10`, from `describeTripDays`) are reserved for the map
   (markers, routes and their legend); never assign day colours ad hoc.
+- Map pins are drawn by `MapPinView` from `describePin` (`components/map/`), and the legend and
+  place card use `DayColorDisc`, so a day looks the same in all three. Map code outside
+  `components/map/google/` never imports a map library (see `map-canvas.ts`).
 - Day pages follow the trip guide's day card: an intro card with a soft
   `from-brand-subtle to-card` gradient, then one bordered card per section
   (`DaySection`, which folds). Inside a section use rows with dividers,

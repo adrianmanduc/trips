@@ -1,16 +1,17 @@
 import {
-  BedDoubleIcon, CarFrontIcon, FolderOpenIcon, LayoutListIcon, ListChecksIcon, ListOrderedIcon, UtensilsIcon
+  BedDoubleIcon, CarFrontIcon, FolderOpenIcon, LayoutListIcon, ListChecksIcon, ListOrderedIcon, MapPinnedIcon, UtensilsIcon
 } from "lucide-react";
 
 import type { TripView } from "../../domain/trip-days";
 import type { LucideIcon } from "lucide-react";
 
-export type TripGuide = "summary" | "itinerary" | "accommodations" | "driving" | "restaurants" | "todos" | "resources";
+export type TripGuide = "summary" | "map" | "itinerary" | "accommodations" | "driving" | "restaurants" | "todos" | "resources";
 
 type GuideSpec = { key: TripGuide, page: string, icon: LucideIcon };
 
 const GUIDES: readonly GuideSpec[] = [
   { icon: LayoutListIcon, key: "summary", page: "" },
+  { icon: MapPinnedIcon, key: "map", page: "map" },
   { icon: ListOrderedIcon, key: "itinerary", page: "itinerary" },
   { icon: BedDoubleIcon, key: "accommodations", page: "accommodations" },
   { icon: CarFrontIcon, key: "driving", page: "driving" },

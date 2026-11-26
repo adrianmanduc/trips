@@ -13,6 +13,14 @@ export const appConfig: AppConfig = {
   site: {
     url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3090").replace(/\/+$/, ""),
   },
+  // The trip map's provider and its public settings; see src/features/trips/components/map/map-canvas.ts.
+  maps: {
+    provider: "google",
+    google: {
+      apiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+      mapId: process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "",
+    },
+  },
   // Where each page loads its data; see docs/agent-rules/project-architecture.md (Data loading).
   dataLoading: {
     tripList: "server",
@@ -35,8 +43,20 @@ export type AppConfig = {
   site: {
     url: string
   },
+  maps: {
+    /** Which adapter draws trip maps. Adding one: see `map-canvas.ts`. */
+    provider: MapProvider,
+    google: {
+      /** Browser key, restricted to this site and the Maps JavaScript API. Empty: maps are off. */
+      apiKey: string,
+      /** Map ID (JavaScript, vector); the custom markers need one. */
+      mapId: string
+    }
+  },
   dataLoading: Record<DataLoadingPage, DataLoadingMode>
 };
+
+export type MapProvider = "google";
 
 /**
  * `server`: the page fetches while rendering and hands the data to React

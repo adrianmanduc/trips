@@ -160,6 +160,7 @@
       "guides": "Guides",
       "days": "Days",
       "summary": "Summary",
+      "map": "Map",
       "itinerary": "Itinerary",
       "accommodations": "Hotels",
       "driving": "Driving",
@@ -385,6 +386,32 @@
         "time": "Time",
         "title": "Driving",
         "to": "To"
+      },
+      "map": {
+        "title": "Map",
+        "description": "Every place in the trip, coloured by day and numbered in the order you visit them.",
+        "legend": "Days on the map",
+        "allDays": "All days",
+        "canvas": "Map of the trip",
+        "empty": "Nothing in this trip has a location on the map yet.",
+        "unavailable": "The map can't be shown right now.",
+        "unavailableHint": "The rest of the trip is still here. Try the map again later.",
+        "missing": "{count, plural, one {# place or entry has no location yet, so it isn't on the map.} other {# places and entries have no location yet, so they aren't on the map.}}",
+        "marker": {
+          "numbered": "{number, number}. {name}",
+          "hotel": "Hotel: {name}"
+        },
+        "card": {
+          "close": "Close",
+          "openInMaps": "Open in Google Maps",
+          "inTrip": "In this trip",
+          "unused": "Not part of a day yet.",
+          "stop": "Stop {number, number}",
+          "hotel": "Hotel: {name}",
+          "drive": "Drive: {name}",
+          "rental": "Rental car: {name}",
+          "restaurants": "Restaurants & cafés"
+        }
       }
     },
     "planMode": {

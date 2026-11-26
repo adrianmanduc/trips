@@ -1026,17 +1026,41 @@ is therefore slice 3, straight after the first map, not the last step.
   place only used for weather is not on the map. Unused restaurants and cafés show for everyone
   (as on the Restaurants page); other unused places only with `includeUnusedPlaces` (planners).
   Without a rental car, drives, parking and rentals are left out.
-- **M3-2 The map page (needs the key).** Google Cloud project, a browser key restricted to the
-  production and local origins and to the Maps JavaScript API (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`),
-  a Map ID with light and dark styles (`NEXT_PUBLIC_GOOGLE_MAP_ID`). New dependency:
-  `@vis.gl/react-google-maps`. `TripMap`, lazy-loaded only when a map is opened, following the app
-  theme. A `map` page under `plan`, `travel` and both share trees; a **Map** tab in the phone bar
-  (it replaces a tab; proposed: To-dos moves into More). Markers are custom HTML: the colour is the
-  day, the number the visiting order, the shape the kind (hotels a neutral bed pin with no number,
-  meal options smaller and hollow, optional stops dashed, must-sees ringed); a place used on
-  several days gets a split-colour pin and stacked pins fan out on tap. The legend lists days by
-  number and title and filters the map (tap to show one day). Tapping a marker opens a place card
-  with links to its day entry, hotel, drive or restaurant row, and "Open in Google Maps".
+- **M3-2 The map page (built; the live map awaits the key).** A `map` page under `plan`, `travel`
+  and both share trees (`MapView`, `components/views/guides/map-view.tsx`), listed with the guides in
+  the sidebar. On phones **Map** took the To-dos tab and To-dos moved into More. The page shows a day
+  legend (chips with each day's colour disc; tapping one shows only that day, again shows all), the
+  map, and a card for the chosen place: its kind, address, the days that use it (with the stop
+  number) and links to its hotel, drive, rental car and the Restaurants guide, plus "Open in Google
+  Maps". Planners in Plan also read how many places and entries have no location yet (the list comes
+  with M3-3). With nothing placed the page says so and loads no map; when maps aren't configured or
+  the map fails to load (no connection, a refused key, a spent quota) it shows a plain notice and the
+  rest of the trip keeps working. The Map page is not part of "Save for offline".
+  - **Pins** (`describePin` in `domain/map-pins.ts`, drawn by `components/map/map-pin.tsx`): the
+    colour is the day, the number the visiting order. A meal slot's options are hollow; a hotel is a
+    neutral bed disc with no number; parking, depots and drive ends are small discs with the kind's
+    icon; an unused place is small and grey; an optional stop has a dashed edge; a must-see carries a
+    star. A place used on several days is split between their colours. Drives are lines in the day's
+    colour, dashed while they are straight-line stand-ins for a road route. Not built yet: fanning
+    out pins that sit on top of each other, and clustering.
+  - **Changing provider.** The app never talks to a map library directly. `components/map/map-canvas.ts`
+    is the contract (markers as positions with ready-made React content, routes, theme, fit, clicks);
+    `components/map/google/google-map-canvas.tsx` is the Google adapter and the only file that imports
+    `@vis.gl/react-google-maps` (the one new dependency); `trip-map-canvas.tsx` picks the adapter from
+    `appConfig.maps.provider` and loads it only when a map is shown. Another provider (for example
+    MapLibre with OpenStreetMap tiles) is one more adapter file, an entry in `CANVASES` and its
+    settings in `appConfig.maps`; the selector, pins, legend, card and tests stay as they are.
+  - **Set-up.** `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (a browser key restricted to the site's origins and
+    to the Maps JavaScript API; one key per environment, so the local key is never public) and
+    `NEXT_PUBLIC_GOOGLE_MAP_ID` (type JavaScript, vector; light and dark come from the map's colour
+    scheme, no custom style). Cap the API's "Map loads per day" quota at 300 (10,000 free loads a
+    month / 31), and set the unused "3D Map loads" and "Maps Grounding Widget" quotas to 0. Quotas
+    can't be edited during the Google Cloud free trial, which never bills; set them right after
+    upgrading. A map load is counted when a map is created: once per page load, since the map
+    instance is reused between pages (`reuseMaps`); a theme switch creates another.
+  - **Verified:** selector, pin and page tests (the page against a stand-in canvas), and the page,
+    the Map tab and the notice in the browser at 375px. **Not yet verified:** the Google map itself
+    (markers, lines, fitting, theme, reuse across pages), which needs the key; then on real phones.
 - **M3-3 Placing things on the map.** A server-only key for lookups (`GOOGLE_MAPS_SERVER_KEY`,
   restricted to Places and Routes). Place search in the place sheet (stores the place ID, name,
   address and coordinates), drag-to-adjust pins (`manual`), a "Missing locations" list from
