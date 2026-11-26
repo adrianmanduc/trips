@@ -330,6 +330,7 @@
         "description": "Where you sleep, with check-in times, what's included and how to get there.",
         "empty": "No hotels yet. Hotels you add to the trip appear here.",
         "nights": "{count, plural, one {# night} other {# nights}}",
+        "tonight": "Tonight",
         "title": "Hotels"
       },
       "itinerary": {

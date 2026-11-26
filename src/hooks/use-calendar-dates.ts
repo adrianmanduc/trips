@@ -34,10 +34,13 @@ export function useCalendarDates() {
     month: (month: number, year?: number | null) => format.dateTime(new Date(Date.UTC(year ?? 2000, month - 1, 1, 12)), {
       month: "long", timeZone: "UTC", ...(year ? { year: "numeric" } : {}),
     }),
-    /** The year is shown once when both dates share it. */
-    range: (startDate: string, endDate: string) => t("range", {
-      end: date(endDate),
-      start: date(startDate, { year: startDate.slice(0, 4) !== endDate.slice(0, 4) }),
+    /**
+     * The year is shown once when both dates share it; with `year: false`
+     * not at all ("Nov 20 – Nov 23"), for places where it is already known.
+     */
+    range: (startDate: string, endDate: string, { year = true }: { year?: boolean } = {}) => t("range", {
+      end: date(endDate, { year }),
+      start: date(startDate, { year: year && startDate.slice(0, 4) !== endDate.slice(0, 4) }),
     }),
   };
 }

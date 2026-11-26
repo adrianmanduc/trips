@@ -19,6 +19,8 @@ type DaySectionProps = {
   children: ReactNode,
   /** Shown beside the title, e.g. a count or a status. */
   aside?: ReactNode,
+  /** Lets a longer aside (a hotel's dates, nights and area) take two lines instead of being cut. */
+  wrapAside?: boolean,
   open: boolean,
   onOpenChange: (open: boolean) => void,
   /** Overrides the anchor offset (`scroll-mt-*`); day pages leave room for the sticky day bar. */
@@ -35,7 +37,7 @@ type DaySectionProps = {
  * the heading clear of the app header and the sticky day bar.
  */
 export function DaySection({
-  aside, children, className, editLabel, icon: Icon, id, leading, onEdit, onOpenChange, open, title,
+  aside, children, className, editLabel, icon: Icon, id, leading, onEdit, onOpenChange, open, title, wrapAside = false,
 }: DaySectionProps) {
   const headingId = `${id}-title`;
 
@@ -66,7 +68,11 @@ export function DaySection({
             {/* Long titles (drives, days) wrap to a second line before they're cut; on phones the aside sits under the title. */}
             <span className="flex min-w-0 flex-col py-2 sm:flex-row sm:items-center sm:gap-3">
               <span className="line-clamp-2 min-w-0 text-base leading-snug font-semibold tracking-tight wrap-anywhere" id={headingId}>{title}</span>
-              {aside && <span className="min-w-0 shrink-3 truncate text-sm font-normal text-muted-foreground">{aside}</span>}
+              {aside && (
+                <span className={cn("min-w-0 shrink-3 text-sm font-normal text-muted-foreground", wrapAside ? "line-clamp-2" : "truncate")}>
+                  {aside}
+                </span>
+              )}
             </span>
             {/* Room for the edit button, which sits over this gap, before the fold arrow. */}
             {onEdit && <span aria-hidden="true" className="ms-auto w-9 shrink-0" />}

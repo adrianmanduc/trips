@@ -58,7 +58,12 @@ function StayNote({ icon: Icon, label, value }: { icon: LucideIcon, label: strin
  * with Maps, the planner's note and links. On a day it also links to the
  * hotel's full card on the Hotels page.
  */
-export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelLink?: boolean }) {
+export function DayStay({ showHotelLink = true, showNameAndArea = true, stay }: {
+  stay: Stay,
+  showHotelLink?: boolean,
+  /** Off where the card's heading already gives the hotel's name and area (the Hotels page); its status still shows. */
+  showNameAndArea?: boolean
+}) {
   const t = useText("trips.trip.day");
   const tPrivate = useText("trips.trip.private");
   const dates = useCalendarDates();
@@ -86,14 +91,16 @@ export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelL
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-lg font-semibold tracking-tight wrap-anywhere">{stay.name}</p>
-          {status && <Chip className={BOOKING_CHIP[status]}>{t(`bookingStatus.${status}`)}</Chip>}
-          {statusNote && <span className="text-sm text-muted-foreground">{statusNote}</span>}
+      {(showNameAndArea || status || statusNote) && (
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {showNameAndArea && <p className="text-lg font-semibold tracking-tight wrap-anywhere">{stay.name}</p>}
+            {status && <Chip className={BOOKING_CHIP[status]}>{t(`bookingStatus.${status}`)}</Chip>}
+            {statusNote && <span className="text-sm text-muted-foreground">{statusNote}</span>}
+          </div>
+          {showNameAndArea && stay.area && <p className="text-sm text-muted-foreground">{stay.area}</p>}
         </div>
-        {stay.area && <p className="text-sm text-muted-foreground">{stay.area}</p>}
-      </div>
+      )}
       {facts.length > 0 && (
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
           {facts.map(({ label, value }) => (

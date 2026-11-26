@@ -601,7 +601,8 @@ Today tab links straight to today's day; `/travel/today` stays for links from ou
   More sheet's "Switch to Plan" does the same). This WP builds both layouts read-only plus to-do
   ticks; WP8 adds the Plan-only edit controls.
 - Shared components in `components/views/` for Summary (day rows with route, stay-change marker),
-  Itinerary, Accommodations, Driving guide (collapsible cards, numbered stops, parking tips, copy
+  Itinerary, Accommodations (collapsible cards folded to name, dates, nights and area; in Travel
+  tonight's hotel is marked and open; `#hotel-<id>` opens the card), Driving guide (collapsible cards, numbered stops, parking tips, copy
   stops, map links, `#drive-<id>` opens the card), Restaurants and cafés (grouped by day + meal slot,
   then unlinked places), Trip To-dos (categories, scope label, link to `…/days/<id>#todos`),
   Resources (title, icon by kind, opens in a new tab; page and navigation entry only for viewers

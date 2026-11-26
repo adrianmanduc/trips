@@ -93,16 +93,48 @@ describe("ItineraryView", () => {
 });
 
 describe("HotelsView", () => {
-  it("shows each hotel's card, its nights and the days spent there", () => {
+  it("folds each hotel to its name, dates, nights and area, opening to its details and days", () => {
     const guide = renderGuide(<HotelsView />, { page: "accommodations" });
-    const card = within(guide.getByRole("region", { name: "Lakeside Lodge" }));
+    const region = guide.getByRole("region", { name: "Lakeside Lodge" });
+    const card = within(region);
+    const toggle = card.getByRole("button", { name: /^Lakeside Lodge/ });
 
-    expect(card.getByText(/3 nights/)).not.toBeNull();
+    expect(region.id).toBe(`hotel-${ids.lodge}`);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("3 nights · Lake Town");
+    expect(card.queryByText("14:00–18:00")).toBeNull();
+
+    fireEvent.click(toggle);
+
     expect(card.getByText("14:00–18:00")).not.toBeNull();
     expect(card.getByRole("link", { name: /Lake day/ }).getAttribute("href")).toBe(`/trips/${tripId}/plan/days/${ids.day2}`);
-    // The card is the hotel page; it doesn't link to itself.
+    // The card is the hotel page; it doesn't link to itself, nor repeat its name.
     expect(card.queryByRole("link", { name: "All hotel details" })).toBeNull();
-    expect(screen.getByRole("region", { name: "Lakeside Lodge" }).id).toBe(`hotel-${ids.lodge}`);
+    expect(card.getAllByText("Lakeside Lodge")).toHaveLength(1);
+  });
+
+  it("opens the hotel a day's link points at", async () => {
+    window.location.hash = `#hotel-${ids.lodge}`;
+    const guide = renderGuide(<HotelsView />, { page: "accommodations" });
+
+    await waitFor(() => expect(guide.getByRole("button", { name: /^Lakeside Lodge/ }).getAttribute("aria-expanded")).toBe("true"));
+    window.location.hash = "";
+  });
+
+  it("marks tonight's hotel in Travel and opens it", () => {
+    // Noon on 2 March 2030 in Auckland: day 2, a night at the lodge.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-03-01T23:00:00Z"));
+
+    try {
+      const guide = renderGuide(<HotelsView />, { layout: "travel", page: "accommodations" });
+      const toggle = guide.getByRole("button", { name: /^Lakeside Lodge/ });
+
+      expect(toggle.textContent).toContain("Tonight");
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
