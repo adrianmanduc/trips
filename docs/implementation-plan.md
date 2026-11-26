@@ -984,31 +984,74 @@ field in the trip schema.
   ticked through MCP showing as done in the web app (and the reverse). Then connect in ChatGPT
   against **synthetic trips** before real data (live-only).
 
-## Milestone 3 — Maps (V2, after M1; independent of M2)
+## Milestone 3 — Maps (in progress; before WP11 and M2)
 
-- **M3-1 Setup and checks (no code).** Google Cloud project with billing and budget alerts; enable
-  Maps JavaScript API, Places API (New) and Routes API; a browser key restricted to the production
-  and local origins and to those APIs (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`), a Map ID with light and
-  dark map styles (`NEXT_PUBLIC_GOOGLE_MAP_ID`). Confirm current pricing and the storage terms for
-  place IDs and coordinates. Embedded iframes cannot show custom markers, so the Maps JavaScript API
-  with Advanced Markers is the target.
-- **M3-2 Map features.** A pure selector `getMapFeatures(tripView, scope)` (scope: trip, one day,
-  one guide such as Restaurants) returns markers (place, day colour, order number, kind icon,
-  label) and route lines (driving plans in stop order). It runs on the projected view, so access
-  levels are respected automatically. Unit-tested with the fixtures.
-- **M3-3 `TripMap` component.** Lazy-loaded only when a map is opened (saves mobile data); Advanced
-  Markers drawn as custom HTML in the TRIPS style (day colour, order number, kind icon), clustering
-  for dense areas, tap a marker for a bottom-sheet place card with "Open in Google Maps" and
-  directions; follows the app theme.
-- **M3-4 Where maps appear.** Map tab in the Travel bottom bar (today's day by default, day filter);
-  a map strip on the day view; a sticky map panel beside the list on desktop Plan and Travel layouts
-  and on guide pages (Accommodations, Driving, Restaurants & cafés). Same for share-link viewers.
-- **M3-5 Placing things on the map.** Plan editor gets Places autocomplete to pick a place (stores
-  `google_place_id`, name and address), drag-to-adjust pins, and a "missing location" list to fill
-  in places without coordinates. Driving plans can fetch a route polyline once and store it.
-- **M3-6 MCP.** Read tools include place coordinates and IDs (as allowed by the terms), and the
-  change set can set a place's location, so ChatGPT can help place things on the map.
-- **Verification.** Selector tests; Playwright on the mobile profile with the Maps API stubbed
+Moved ahead of WP11 and the MCP milestone (decided 2026-11-26). The map is a central part of the
+trip: every objective and the day-by-day plan on one map, linked both ways with days, hotels,
+drives and restaurants, in the style of Wanderlog. Map export is out of scope for now.
+
+**Provider and cost.** Google Maps (Maps JavaScript API with Advanced Markers), as decided. It needs
+a Google Cloud project with a billing account. Since March 2025 every SKU has its own free monthly
+allowance in place of the $200 credit: 10,000 map loads (Dynamic Maps), 10,000 Autocomplete
+requests, 10,000 Place Details Essentials, 10,000 Geocoding and 10,000 Compute Routes Essentials
+calls; Text Search and Place Details that return IDs only are free. A two-admin app stays inside
+these. Set a budget alert and daily quota caps per API. Re-check prices when the key is created.
+
+**Storage terms** (Places API policies, read 2026-11-26; re-check at M3-2): a Google place ID may be
+stored indefinitely; coordinates fetched from the Places API may be cached for at most 30
+consecutive days. So the place ID is the durable link, fetched coordinates
+(`coordinate_source = google_places`) carry a fetched-at time and are refreshed, and coordinates
+that are typed, pasted, imported or dragged are the trip's own data.
+
+**Starting point.** The schema is ready, the data is not: the real trip has 47 places, none with
+coordinates (their Maps links are search links), and its sights (timeline entries with only a
+location text), driving stops and hotels are not linked to places at all. Placing things on the map
+is therefore slice 3, straight after the first map, not the last step.
+
+- **M3-1 Map data (done).** `getMapFeatures(trip, scope, options)` in `domain/map-features.ts`, a
+  pure selector on the `TripView` (so each viewer's map holds only what their trip holds). Scope: the
+  trip, one day, or a guide (Hotels, Driving, Restaurants & cafés). It returns:
+  - **markers**: one per place with coordinates, with the days that use it (day colour, day number
+    and the place's number in that day's visiting order) and its `uses` (timeline entry, hotel,
+    stop, drive start or end, parking, rental pick-up or drop-off) for links to those records;
+  - **routes**: one per drive, with the stored polyline when there is one and the pinned start,
+    stops and end as a straight-line fallback (`complete` says whether any are missing);
+  - **missing**: places without coordinates (and whether a place ID or Maps link can find them) and
+    records with no place (entries that name a location, hotels, stops, drive starts and ends).
+
+  Visiting order: a day's timeline places are numbered from 1; a meal slot's options share a
+  number; a drive's stops are numbered where its timeline entry sits, else after the timeline; a
+  repeat visit keeps its first number; hotels, parking, depots and drive ends carry no number;
+  places without coordinates still count, so numbers don't shift as locations are filled in. A
+  place only used for weather is not on the map. Unused restaurants and cafés show for everyone
+  (as on the Restaurants page); other unused places only with `includeUnusedPlaces` (planners).
+  Without a rental car, drives, parking and rentals are left out.
+- **M3-2 The map page (needs the key).** Google Cloud project, a browser key restricted to the
+  production and local origins and to the Maps JavaScript API (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`),
+  a Map ID with light and dark styles (`NEXT_PUBLIC_GOOGLE_MAP_ID`). New dependency:
+  `@vis.gl/react-google-maps`. `TripMap`, lazy-loaded only when a map is opened, following the app
+  theme. A `map` page under `plan`, `travel` and both share trees; a **Map** tab in the phone bar
+  (it replaces a tab; proposed: To-dos moves into More). Markers are custom HTML: the colour is the
+  day, the number the visiting order, the shape the kind (hotels a neutral bed pin with no number,
+  meal options smaller and hollow, optional stops dashed, must-sees ringed); a place used on
+  several days gets a split-colour pin and stacked pins fan out on tap. The legend lists days by
+  number and title and filters the map (tap to show one day). Tapping a marker opens a place card
+  with links to its day entry, hotel, drive or restaurant row, and "Open in Google Maps".
+- **M3-3 Placing things on the map.** A server-only key for lookups (`GOOGLE_MAPS_SERVER_KEY`,
+  restricted to Places and Routes). Place search in the place sheet (stores the place ID, name,
+  address and coordinates), drag-to-adjust pins (`manual`), a "Missing locations" list from
+  `missing` with "find these" in bulk for places that have a place ID or Maps link, and linking
+  timeline entries, stops and hotels to place rows. Built as use-cases plus typed changes so MCP
+  can place things too. One migration: a fetched-at time for fetched coordinates, and their refresh.
+- **M3-4 Map everywhere.** A collapsible map strip on the day view; a sticky map panel beside the
+  list on desktop and on the Hotels, Driving and Restaurants guides; "Show on map" on every entry
+  and list-to-marker highlighting. Drives fetch their road route once (Routes API) and store it in
+  `route_polyline`; until then stops are joined by dashed straight lines.
+- **M3-5 On the road.** Today's Now / Next entries pulse on the map, past days dim, an optional "my
+  location" dot, and a plain list of the day's places when offline (Google maps aren't kept offline).
+- **M3-6 MCP** (with M2). Read tools include place coordinates and IDs (as the terms allow), and the
+  change set can set a place's location.
+- **Verification.** Selector tests (done); Playwright on the mobile profile with the Maps API stubbed
   (markers, day filter, place card, theme); a live check on real phones with the real key.
 
 ## Verification summary
