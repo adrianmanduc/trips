@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 import { appConfig } from "@/config";
 
+import { useMapSettings } from "./map-settings";
+
 import type { MapCanvasProps } from "./map-canvas";
 import type { MapProvider } from "@/config";
 import type { ComponentType } from "react";
@@ -24,11 +26,9 @@ const CANVASES: Record<MapProvider, ComponentType<MapCanvasProps>> = {
   ),
 };
 
-/** Whether the configured provider has what it needs to draw a map. */
-export function isMapConfigured(): boolean {
-  const { google, provider } = appConfig.maps;
-
-  return provider === "google" && Boolean(google.apiKey && google.mapId);
+/** Whether this trip page was given what the configured provider needs to draw a map. */
+export function useMapConfigured(): boolean {
+  return useMapSettings()?.provider === appConfig.maps.provider;
 }
 
 /** The map itself, drawn by the configured provider. */

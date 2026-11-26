@@ -12,7 +12,8 @@ import type { ReactNode } from "react";
  *
  * To change provider: write another adapter with these props (for example
  * `maplibre/maplibre-map-canvas.tsx`), add it to `CANVASES` in
- * `trip-map-canvas.tsx`, add its settings to `appConfig.maps` and switch
+ * `trip-map-canvas.tsx`, add its settings to `MapSettings` (`map-settings.tsx`,
+ * filled on the server by `getMapSettings`) and switch
  * `appConfig.maps.provider`. Nothing else imports a map library: the Google
  * one is only imported under `google/`.
  */

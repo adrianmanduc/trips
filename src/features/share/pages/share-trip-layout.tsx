@@ -2,6 +2,7 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
+import { MapSettingsProvider } from "@/features/trips/components/map/map-settings";
 import { NAV_ITEM_CLASS } from "@/features/trips/components/shell/nav-styles";
 import { TripFrameProvider } from "@/features/trips/components/shell/trip-frame";
 import { TripShell } from "@/features/trips/components/shell/trip-shell";
@@ -9,6 +10,7 @@ import { TripChrome } from "@/features/trips/pages/trip-chrome";
 import { todayPath } from "@/features/trips/pages/trip-today";
 import { createTripServiceFor } from "@/features/trips/server/context";
 import { isTripNotFound } from "@/features/trips/server/errors";
+import { getMapSettings } from "@/features/trips/server/map-settings";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
@@ -81,7 +83,10 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
         logoHref={routes.shareTravel(linkId)}
         tripId={tripId}
       >
-        <TripShell layout={layout} tripId={tripId}>{children}</TripShell>
+        {/* Only here, after `requireViewer`: the gate and every page before the password carry no map key. */}
+        <MapSettingsProvider value={getMapSettings()}>
+          <TripShell layout={layout} tripId={tripId}>{children}</TripShell>
+        </MapSettingsProvider>
       </TripChrome>
     </TripFrameProvider>
   );

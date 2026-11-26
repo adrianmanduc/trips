@@ -1049,15 +1049,24 @@ is therefore slice 3, straight after the first map, not the last step.
     `@vis.gl/react-google-maps` (the one new dependency); `trip-map-canvas.tsx` picks the adapter from
     `appConfig.maps.provider` and loads it only when a map is shown. Another provider (for example
     MapLibre with OpenStreetMap tiles) is one more adapter file, an entry in `CANVASES` and its
-    settings in `appConfig.maps`; the selector, pins, legend, card and tests stay as they are.
-  - **Set-up.** `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (a browser key restricted to the site's origins and
+    settings in `MapSettings` (`components/map/map-settings.tsx`, filled by `getMapSettings`); the
+    selector, pins, legend, card and tests stay as they are.
+  - **Set-up.** `GOOGLE_MAPS_BROWSER_KEY` (a browser key restricted to the site's origins and
     to the Maps JavaScript API; one key per environment, so the local key is never public) and
-    `NEXT_PUBLIC_GOOGLE_MAP_ID` (type JavaScript, vector; light and dark come from the map's colour
+    `GOOGLE_MAP_ID` (type JavaScript, vector; light and dark come from the map's colour
     scheme, no custom style). Cap the API's "Map loads per day" quota at 300 (10,000 free loads a
     month / 31), and set the unused "3D Map loads" and "Maps Grounding Widget" quotas to 0. Quotas
     can't be edited during the Google Cloud free trial, which never bills; set them right after
     upgrading. A map load is counted when a map is created: once per page load, since the map
     instance is reused between pages (`reuseMaps`); a theme switch creates another.
+  - **Who receives the key.** A map key has to reach the browser that draws the map, but only an
+    authorised one. The two variables are not `NEXT_PUBLIC_`, so the build copies them into no
+    script file. `getMapSettings` (`server/map-settings.ts`) reads them, and only `TripLayout`
+    (after the membership check) and `ShareTripLayout` (after `requireViewer`, so after the
+    password) call it and pass the result down in `MapSettingsProvider`. The share gate, sign-in,
+    the signed-out home page and every script file carry no key, so a crawler or bot without the
+    password never sees it. `map-settings.test.ts` fails if another file reads the variables or
+    calls `getMapSettings`.
   - **Verified:** selector, pin and page tests (the page against a stand-in canvas), and the page,
     the Map tab and the notice in the browser at 375px. **Not yet verified:** the Google map itself
     (markers, lines, fitting, theme, reuse across pages), which needs the key; then on real phones.

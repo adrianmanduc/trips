@@ -13,7 +13,7 @@ import { getMapFeatures } from "../../../domain/map-features";
 import { describePin, markerLinks } from "../../../domain/map-pins";
 import { mapsLinkFor } from "../../../domain/maps-url";
 import { DayColorDisc, MapPinView, PLACE_KIND_ICONS } from "../../map/map-pin";
-import { TripMapCanvas, isMapConfigured } from "../../map/trip-map-canvas";
+import { TripMapCanvas, useMapConfigured } from "../../map/trip-map-canvas";
 import { canEdit, useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { ExternalLink } from "../day/day-parts";
@@ -194,6 +194,7 @@ export function MapView() {
   const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const configured = useMapConfigured();
 
   const all = useMemo(() => getMapFeatures(trip, { kind: "trip" }, { includeUnusedPlaces }), [includeUnusedPlaces, trip]);
   const legendDays = useMemo(
@@ -236,11 +237,17 @@ export function MapView() {
 
   return (
     <GuidePage description={t("description")} icon={MapPinnedIcon} title={t("title")}>
-      {unavailable || !isMapConfigured()
+      {unavailable || !configured
         ? (
           <GuideEmpty>
             {t("unavailable")}
             <span className="mt-1 block text-sm">{t("unavailableHint")}</span>
+            {/* A failed load may pass (no connection); a refused key or a spent quota fails again at once. */}
+            {unavailable && (
+              <span className="mt-3 block">
+                <Button color="secondary" size="sm" variant="outline" onClick={() => setUnavailable(false)}>{t("tryAgain")}</Button>
+              </span>
+            )}
           </GuideEmpty>
         )
         : all.markers.length === 0
@@ -257,18 +264,25 @@ export function MapView() {
                   }}
                 />
               )}
-              <div aria-label={t("canvas")} className="h-[min(65svh,40rem)] min-h-80 overflow-hidden rounded-2xl border border-border bg-muted" role="region">
-                <TripMapCanvas
-                  fitKey={`${activeDay ?? "all"}:${shown.markers.length}`}
-                  markers={markers}
-                  routes={routes}
-                  theme={resolvedTheme === "dark" ? "dark" : "light"}
-                  onBackgroundClick={deselect}
-                  onMarkerClick={setSelectedId}
-                  onUnavailable={markUnavailable}
-                />
+              <div className="relative">
+                <div aria-label={t("canvas")} className="h-[min(65svh,40rem)] min-h-80 overflow-hidden rounded-2xl border border-border bg-muted" role="region">
+                  <TripMapCanvas
+                    fitKey={`${activeDay ?? "all"}:${shown.markers.length}`}
+                    markers={markers}
+                    routes={routes}
+                    theme={resolvedTheme === "dark" ? "dark" : "light"}
+                    onBackgroundClick={deselect}
+                    onMarkerClick={setSelectedId}
+                    onUnavailable={markUnavailable}
+                  />
+                </div>
+                {/* Over the map, so the card is in view where the pin was tapped: along the bottom on phones, a corner card from `sm`. */}
+                {selected && (
+                  <div className="absolute inset-x-2 bottom-2 z-10 max-h-[70%] overflow-y-auto rounded-2xl shadow-lg sm:inset-x-auto sm:inset-s-3 sm:bottom-3 sm:w-96">
+                    <PlaceCard days={days} marker={selected} trip={trip} onClose={deselect} />
+                  </div>
+                )}
               </div>
-              {selected && <PlaceCard days={days} marker={selected} trip={trip} onClose={deselect} />}
             </>
           )}
       {isEditing && missingCount > 0 && <p className="text-sm text-muted-foreground">{t("missing", { count: missingCount })}</p>}

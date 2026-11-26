@@ -41,7 +41,7 @@ vi.mock("../../map/trip-map-canvas", () => ({
       </div>
     );
   },
-  isMapConfigured: () => mocks.configured,
+  useMapConfigured: () => mocks.configured,
 }));
 
 stubBrowserApis();
@@ -159,6 +159,7 @@ describe("MapView", () => {
 
     expect(renderMap().getByText("The map can't be shown right now.")).toBeTruthy();
     expect(screen.queryByTestId("canvas")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 
     cleanup();
     mocks.configured = true;
@@ -169,5 +170,10 @@ describe("MapView", () => {
 
     expect(page.getByText("The map can't be shown right now.")).toBeTruthy();
     expect(page.queryByTestId("canvas")).toBeNull();
+
+    // A failed load can be tried again; maps that aren't set up offer nothing to retry.
+    fireEvent.click(page.getByRole("button", { name: "Try again" }));
+
+    expect(page.getByTestId("canvas")).toBeTruthy();
   });
 });

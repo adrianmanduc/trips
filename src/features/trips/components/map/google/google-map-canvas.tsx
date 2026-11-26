@@ -5,7 +5,7 @@ import {
 } from "@vis.gl/react-google-maps";
 import { useEffect, useMemo } from "react";
 
-import { appConfig } from "@/config";
+import { useMapSettings } from "../map-settings";
 
 import type { MapCanvasProps, MapCanvasRoute } from "../map-canvas";
 
@@ -76,15 +76,41 @@ function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "mark
   return null;
 }
 
-/** Tells the app when Google refuses the key or the script can't load. */
+/** The box Google draws inside the map in place of an error it doesn't report to the page (a spent daily quota). */
+const ERROR_BOX = ".gm-err-container";
+
+/**
+ * Tells the app when the map can't be used: Google refuses the key, the
+ * script can't load, or Google replaces the map with its own error box.
+ */
 function LoadWatcher({ onUnavailable }: Pick<MapCanvasProps, "onUnavailable">) {
   const status = useApiLoadingStatus();
+  const map = useMap(MAP_ID);
 
   useEffect(() => {
     if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
       onUnavailable();
     }
   }, [onUnavailable, status]);
+
+  useEffect(() => {
+    if (!map) {
+      return;
+    }
+
+    const element = map.getDiv();
+    const check = () => {
+      if (element.querySelector(ERROR_BOX)) {
+        onUnavailable();
+      }
+    };
+    const observer = new MutationObserver(check);
+
+    check();
+    observer.observe(element, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, [map, onUnavailable]);
 
   return null;
 }
@@ -123,11 +149,16 @@ function Route({ route }: { route: MapCanvasRoute }) {
 export function GoogleMapCanvas({
   fitKey, markers, onBackgroundClick, onMarkerClick, onUnavailable, routes, theme,
 }: MapCanvasProps) {
-  const { apiKey, mapId } = appConfig.maps.google;
+  const settings = useMapSettings();
+
+  if (!settings) {
+    return null;
+  }
+
+  const { apiKey, mapId } = settings.google;
 
   return (
     <APIProvider apiKey={apiKey} onError={onUnavailable}>
-      <LoadWatcher onUnavailable={onUnavailable} />
       <Map
         // The colour scheme is fixed when a map is created, so each theme has its own.
         key={theme}
@@ -144,6 +175,7 @@ export function GoogleMapCanvas({
         mapId={mapId}
         onClick={onBackgroundClick}
       >
+        <LoadWatcher onUnavailable={onUnavailable} />
         <FitToMarkers fitKey={fitKey} markers={markers} />
         {routes.map((route) => <Route key={route.id} route={route} />)}
         {markers.map((marker) => (
