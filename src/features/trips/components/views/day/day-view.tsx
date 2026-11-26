@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useText } from "@/hooks/use-text";
 
-import { describeDayDetail } from "../../../domain/day-detail";
+import { describeDayDetail, timelineRows } from "../../../domain/day-detail";
 import { DaySheet } from "../../edit/day-sheets";
 import { ItemSheet } from "../../edit/item-sheet";
 import {
@@ -28,9 +28,11 @@ import {
 } from "./day-extras";
 import { DayGettingAround, hasGettingAround } from "./day-getting-around";
 import { DayIntro } from "./day-intro";
+import { DayNowNextCard } from "./day-now-next-card";
 import { DaySection } from "./day-parts";
 import { DayStay } from "./day-stay";
 import { DayTimelineSection } from "./day-timeline-section";
+import { jumpToEntry, useNowAndNext } from "./use-now-next";
 
 import type { DayDetail } from "../../../domain/day-detail";
 import type { DaySheetKind } from "../../edit/day-sheets";
@@ -214,6 +216,8 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
     && (kind !== "getting-around" || model.trip.rentsCar));
   const [open, setOpen] = useState(() => initiallyOpen(layout, sections.map((section) => section.id)));
   const day = days[index];
+  const rows = timelineRows(detail);
+  const marks = useNowAndNext(detail, rows);
 
   const setSectionOpen = (id: string, isOpen: boolean) => {
     setOpen((current) => {
@@ -237,6 +241,12 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
       document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       window.history.replaceState(null, "", `#${id}`);
     });
+  };
+
+  // The timeline may be folded: open it, then jump once the entry is on the page.
+  const jumpToTimelineEntry = (key: string) => {
+    setSectionOpen("timeline", true);
+    requestAnimationFrame(() => jumpToEntry(key));
   };
 
   // A link from elsewhere (e.g. Trip To-dos → `#todos`) opens that section. After the first
@@ -265,6 +275,7 @@ function DayContent({ detail, index }: { detail: DayDetail, index: number }) {
         sections={sections.map(({ icon, id, title }) => ({ icon, id, label: title }))}
         onJump={jump}
       />
+      <DayNowNextCard marks={marks} rows={rows} onJump={jumpToTimelineEntry} />
       <DayIntro day={day} detail={detail} />
       {canEdit && (
         <DayEditBar

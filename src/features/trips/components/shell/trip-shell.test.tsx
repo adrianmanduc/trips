@@ -176,6 +176,19 @@ describe("TripBottomBar", () => {
     expect(within(dialog).getByRole("button", { name: /Save for offline/ })).not.toBeNull();
   });
 
+  it("keeps More short in Travel: the way to Plan, no Settings and no trip file", async () => {
+    mocks.pathname = `/trips/${tripId}/travel/days/${ids.day2}`;
+    renderWith(<TripBottomBar layout="travel" tripId={tripId} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(within(dialog).getByRole("link", { name: "Switch to Plan" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/days/${ids.day2}`);
+    expect(within(dialog).getByRole("button", { name: /Save for offline/ })).not.toBeNull();
+    expect(within(dialog).queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(within(dialog).queryByRole("link", { name: "Export trip file" })).toBeNull();
+  });
+
   it("lists only the guides the bar does not already reach", async () => {
     renderWith(<TripBottomBar layout="travel" tripId={tripId} />);
 

@@ -17,15 +17,25 @@ import type { LucideIcon } from "lucide-react";
 
 export type DaySectionLink = { id: string, label: string, icon: LucideIcon };
 
-/** Below the app header (4rem) and this two-row bar; sections above this line count as read. */
-const READING_LINE = "-210px 0px -50% 0px";
+/** This two-row bar and some slack; sections above its bottom count as read. */
+const BAR_READING_PX = 146;
+
+/**
+ * Below the bar, wherever it sticks: under the app header (4rem), or at the
+ * top where the header scrolls away (Travel on a phone).
+ */
+function readingLine(bar: HTMLElement | null): string {
+  const stickyTop = bar ? Number.parseFloat(getComputedStyle(bar).top) : Number.NaN;
+
+  return `-${(Number.isFinite(stickyTop) ? stickyTop : 64) + BAR_READING_PX}px 0px -50% 0px`;
+}
 
 /**
  * The section being read: the first section whose top part sits between the
  * sticky bars and the middle of the screen. Null where IntersectionObserver
  * is missing (tests, very old browsers); the links still work.
  */
-function useActiveSection(ids: string[]): string | null {
+function useActiveSection(ids: string[], bar: React.RefObject<HTMLElement | null>): string | null {
   const [active, setActive] = useState<string | null>(null);
   const key = ids.join(" ");
 
@@ -46,7 +56,7 @@ function useActiveSection(ids: string[]): string | null {
       }
 
       setActive(order.find((id) => visible.has(id)) ?? null);
-    }, { rootMargin: READING_LINE });
+    }, { rootMargin: readingLine(bar.current) });
 
     for (const id of order) {
       const element = document.getElementById(id);
@@ -57,7 +67,7 @@ function useActiveSection(ids: string[]): string | null {
     }
 
     return () => observer.disconnect();
-  }, [key]);
+  }, [key, bar]);
 
   return active;
 }
@@ -118,7 +128,7 @@ type DayBarProps = {
 };
 
 /**
- * Pinned under the app header for the whole day: the day's disc, title and
+ * Pinned under the app header (or at the top, where the header scrolls away) for the whole day: the day's disc, title and
  * date (back to the top) with the days either side, then quick links to
  * every section the day has.
  */
@@ -129,7 +139,8 @@ export function DayBar({
   const labelOf = useDayLabel();
   const { layout, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
-  const active = useActiveSection(sections.map((section) => section.id));
+  const bar = useRef<HTMLDivElement>(null);
+  const active = useActiveSection(sections.map((section) => section.id), bar);
   const strip = useRef<HTMLUListElement>(null);
   const edges = useOverflowEdges(strip, sections.map((section) => section.id).join(" "));
 
@@ -178,8 +189,9 @@ export function DayBar({
 
   return (
     <div
+      ref={bar}
       className={`
-        sticky top-16 z-20 -mx-4 flex flex-col gap-1 border-b border-border bg-background/90 px-4 pt-2 pb-1
+        sticky top-(--shell-sticky-top,4rem) z-20 -mx-4 flex flex-col gap-1 border-b border-border bg-background/90 px-4 pt-2 pb-1
         backdrop-blur-md supports-backdrop-filter:bg-background/80 sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0
       `}
     >

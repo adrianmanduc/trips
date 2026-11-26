@@ -4,21 +4,18 @@ import { LocateFixedIcon, PencilIcon, PlusIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useClientNow } from "@/hooks/use-client-now";
 import { useText } from "@/hooks/use-text";
 
 import { timelineRows } from "../../../domain/day-detail";
 import { reorderChanges } from "../../../domain/edit/item-changes";
-import { nowAndNext } from "../../../domain/now-next";
 import { MoveButtons, moveInList } from "../../edit/fields";
 import { useSaveTripChanges } from "../../edit/use-save-trip-changes";
-import { useOptionalTripContext } from "../../shell/trip-context";
 
-import { DayTimeline, hasFadeableEntries, timelineEntryId } from "./day-timeline";
+import { DayTimeline, hasFadeableEntries } from "./day-timeline";
 import { useMustSeeHighlight } from "./use-must-see-highlight";
+import { jumpToEntry, useNowAndNext } from "./use-now-next";
 
-import type { DayDetail, DayTimelineRow } from "../../../domain/day-detail";
-import type { NowAndNext } from "../../../domain/now-next";
+import type { DayDetail } from "../../../domain/day-detail";
 
 type DayTimelineSectionProps = {
   detail: DayDetail,
@@ -27,40 +24,6 @@ type DayTimelineSectionProps = {
   /** Plan editors: opens a note on an entry. */
   onEditNote?: (noteId: string) => void
 };
-
-/** How often Now and Next move on. */
-const NOW_INTERVAL_MS = 60_000;
-
-/**
- * What is on now and next, on today's day in the Travel layout only (members
- * and share-link viewers alike). Null until the page has mounted, since it
- * reads the browser's clock.
- */
-function useNowAndNext(detail: DayDetail, rows: DayTimelineRow[]): NowAndNext | null {
-  const trip = useOptionalTripContext();
-  const now = useClientNow(NOW_INTERVAL_MS);
-  const { date, id } = detail.section;
-  const isToday = Boolean(trip?.days.some((day) => day.sectionId === id && day.isToday));
-
-  if (!trip || trip.layout !== "travel" || !now || !date || !isToday) {
-    return null;
-  }
-
-  return nowAndNext(rows, { date, now, timeZone: trip.model.trip.timeZone });
-}
-
-/** Scrolls a timeline entry into view and moves focus to it, gently unless motion is reduced. */
-function jumpTo(key: string) {
-  const entry = document.getElementById(timelineEntryId(key));
-
-  if (!entry) {
-    return;
-  }
-
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  entry.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-  entry.focus({ preventScroll: true });
-}
 
 /**
  * A day's timeline with the "Highlight must-sees" switch, shown when the day
@@ -83,7 +46,7 @@ export function DayTimelineSection({ detail, onEditItem, onEditNote }: DayTimeli
       {(fadeable || jumpKey) && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {jumpKey && (
-            <Button color="secondary" size="sm" variant="outline" onClick={() => jumpTo(jumpKey)}>
+            <Button color="secondary" size="sm" variant="outline" onClick={() => jumpToEntry(jumpKey)}>
               <LocateFixedIcon aria-hidden="true" />
               {marks?.now ? t("nowNext.jumpToNow") : t("nowNext.jumpToNext")}
             </Button>

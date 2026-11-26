@@ -6,8 +6,8 @@ import {
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { toastManager } from "@/components/ui/toast";
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
+import { useCopy } from "@/hooks/use-copy";
 import { useText } from "@/hooks/use-text";
 
 import { directionsLink, groupDrivesByRental } from "../../../domain/driving-guide";
@@ -114,15 +114,11 @@ function DriveBody({ plan }: { plan: Plan }) {
     plan.distance && { label: t("distance"), value: plan.distance },
   ].filter((fact): fact is { label: string, value: string } => Boolean(fact));
 
-  const copyStops = async () => {
+  const copy = useCopy();
+  const copyStops = () => {
     const text = [plan.origin?.text, ...plan.stops.map((stop) => stop.label), plan.destination?.text].filter(Boolean).join("\n");
 
-    try {
-      await navigator.clipboard.writeText(text);
-      toastManager.add({ title: t("copied"), type: "success" });
-    } catch {
-      toastManager.add({ title: t("copyFailed"), type: "error" });
-    }
+    return copy(text, t("copied"), t("copyFailed"));
   };
 
   return (

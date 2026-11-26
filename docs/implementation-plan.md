@@ -169,7 +169,7 @@ apply to **every** UI work package (WP6–WP10) and are part of its definition o
 - **Phone-friendly patterns.** Dialogs become full-height bottom sheets on phones; forms use
   the right mobile keyboards (`inputmode`, `type="date"`/`time`) and save without losing input when
   the screen locks; long lists use sticky section headers; tap-to-copy for addresses and booking
-  references (admins only); links open maps and phone apps directly.
+  references (members and Full trip viewers); links open maps and phone apps directly.
 - **Installable.** The manifest, icons and theme colour are in place; "Add to Home Screen" must open
   the app full-screen and keep the session.
 - **Plan mode on a phone too.** Quick edits (fix a time, add a note, tick or add a to-do) must be
@@ -588,7 +588,8 @@ entries.
 **Now / Next (done, on the road slice 2):** on today's day in Travel (members and share-link
 viewers), the timeline marks the entry under way ("Now", ringed dot, `aria-current="time"`) and the
 next one to start ("Next"), with a **Jump to now** / **Jump to next** button that scrolls the entry
-into view and focuses it (no smooth scroll with reduced motion). The page still opens at the top.
+into view and focuses it (no smooth scroll with reduced motion). The page still opens at the top,
+where a **Now and next** card (on the road slice 4) leads the day.
 `domain/now-next.ts` (`nowAndNext`) ends an entry at the second time in its label, else its end
 time, else the next timed entry's start; untimed entries are skipped; an entry with its own zone (a
 flight) is read on that zone's clock. It updates every minute, only after mount. The phone bar's
@@ -596,10 +597,12 @@ Today tab links straight to today's day; `/travel/today` stays for links from ou
 
 - **Plan and Travel are layouts, not permissions.** The same view components render both; the
   layout changes arrangement and density, the viewer's `can()` decides which controls appear. A mode
-  switch in the header keeps the current page. This WP builds both layouts read-only plus to-do
+  switch in the header keeps the current page (in Travel below `lg` the header hides it and the
+  More sheet's "Switch to Plan" does the same). This WP builds both layouts read-only plus to-do
   ticks; WP8 adds the Plan-only edit controls.
 - Shared components in `components/views/` for Summary (day rows with route, stay-change marker),
-  Itinerary, Accommodations, Driving guide (collapsible cards, numbered stops, parking tips, copy
+  Itinerary, Accommodations (collapsible cards folded to name, dates, nights and area; in Travel
+  tonight's hotel is marked and open; `#hotel-<id>` opens the card), Driving guide (collapsible cards, numbered stops, parking tips, copy
   stops, map links, `#drive-<id>` opens the card), Restaurants and cafés (grouped by day + meal slot,
   then unlinked places), Trip To-dos (categories, scope label, link to `…/days/<id>#todos`),
   Resources (title, icon by kind, opens in a new tab; page and navigation entry only for viewers
@@ -621,11 +624,13 @@ Today tab links straight to today's day; `/travel/today` stays for links from ou
     polish): **Summary**, **Days** (a sheet listing every day with date, title and overnight
     town), **Guides** (a sheet: Itinerary, Hotels, Driving, Restaurants & cafés; pages the bar
     already reaches by a tab or More are left out), **To-dos** and **More** (a sheet: Resources,
-    Settings in Plan, the other layout, the trip download). **Today** (slice 4; hidden outside
+    Settings in Plan, the other layout, Save for offline, the trip download in Plan). **Today** (slice 4; hidden outside
     the trip, with a short reason in the day list) and the Milestone 3 **Map** tab must each
     replace a tab rather than add a sixth; which one is decided when they are built.
-  - A sticky day bar with section quick links and previous/next day buttons; swipe between days as
-    an enhancement only.
+  - A quiet header below `lg` (slice 4): it scrolls away with the page instead of sticking, and
+    leaves out the Plan/Travel switch.
+  - A sticky day bar with section quick links and previous/next day buttons, pinned at the very
+    top on phones (under the header from `lg`); swipe between days as an enhancement only.
   - The must-see highlight toggle (per-browser preference).
   - On desktop the same content uses side rails instead of the bottom bar.
 - **Plan layout (read side):** the denser, overview-first arrangement used for planning: whole
@@ -856,7 +861,7 @@ so, and deleting the snapshot removes them. Listing, saving and deleting need `t
 trip in `trips.int.test.ts`.
 
 ### On the road (in progress, before WP11)
-Three slices from the UI/UX review, for using the app during the trip. **Slice 1 (done): To-dos.**
+Four slices from the UI/UX review, for using the app during the trip. **Slice 1 (done): To-dos.**
 Trip To-dos opens with "N of M to-dos done" and a progress bar, a "Hide done" switch remembered on
 this device (`useStoredFlag`, LocalStorage `todosHideDone`), and a "Due soon" card listing open tasks
 overdue or due within 7 days of today on the trip's clock (`domain/todo-progress.ts`). An open
@@ -882,6 +887,17 @@ the API, downloads and previews are never kept; a page that answers 404 is dropp
 Changes made offline are not queued; that stays a later phase. Verified by the worker's rule and
 behaviour tests (`src/lib/offline-worker*.test.ts`); the in-app browser can't run service workers,
 so the end-to-end check is on a phone (WP12: Add to Home Screen, airplane mode).
+**Slice 4 (done): quiet Travel.** Travel stays the same shell as Plan, made calmer on phones by
+subtraction rather than a separate UI. Below `lg` the site header scrolls away and drops the
+Plan/Travel switch (`MemberShell` `quietOnMobile`; sticky parts read `--shell-sticky-top`, 0 there,
+and the page's `scroll-padding-top` drops to 1rem), so the day bar pins at the very top; More in
+Travel leaves out the trip download. Day sections add only the day bar's height to that scroll
+padding (`scroll-mt-32`), so a quick link lands its section under the bar and marks it. On today's
+day a **Now and next** card leads the page (`day-now-next-card.tsx`): each entry's time, a tap to
+it on the timeline (opening the section if folded) and "See location", for members and share-link
+viewers. Booking references, personal details and the hotel address get a copy button (`useCopy`,
+now in `src/hooks/`) for members and Full trip viewers only. Phone (`tel:`) links wait for a phone
+field in the trip schema.
 
 ### WP11 — End-to-end acceptance (after WP9, WP10)
 - Playwright against a production build + local Supabase with seeded admin sessions and synthetic

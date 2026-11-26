@@ -2,6 +2,9 @@
   "description": "Build day-by-day itineraries, track bookings and keep every trip detail in one place.",
   "close": "Close",
   "loading": "Loading",
+  "copy": {
+    "failed": "Couldn't copy. Select the text and copy it instead."
+  },
   "theme": {
     "label": "Colour theme",
     "light": "Light",

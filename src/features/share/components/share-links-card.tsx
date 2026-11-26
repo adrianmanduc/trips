@@ -16,6 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toastManager } from "@/components/ui/toast";
+import { useCopy } from "@/hooks/use-copy";
 import { useRequestErrorToast } from "@/hooks/use-request-error-toast";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
@@ -27,7 +28,7 @@ import {
 import { shareQueries } from "../api/queries";
 
 import {
-  CreateLinkDialog, PasswordDialog, ReadyDialog, SHARE_LEVELS, shareUrl, useCopy
+  CreateLinkDialog, PasswordDialog, ReadyDialog, SHARE_LEVELS, shareUrl
 } from "./share-link-dialogs";
 
 import type { ShareLink } from "../types";

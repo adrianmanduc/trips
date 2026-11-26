@@ -143,8 +143,9 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
 
 /**
  * The phone bar's More sheet: Resources, Settings (Plan, for editors), the
- * other layout, the trip download (members) and, on a framed trip, the
- * viewer's own items (Lock).
+ * other layout (in Travel, the only way to Plan on a phone, since the header
+ * hides its switch), Save for offline and the trip download (members; the
+ * download in Plan only) and, on a framed trip, the viewer's own items (Lock).
  */
 export function TripMoreNav({
   canEdit, isMember, layout, onNavigate, trip, tripId,
@@ -188,7 +189,8 @@ export function TripMoreNav({
           <SaveOfflineButton trip={trip} tripId={tripId} />
         </li>
       )}
-      {isMember && (
+      {/* Exporting the trip file is planning work; Travel keeps its More sheet short. */}
+      {isMember && layout === "plan" && (
         <li>
           <TripDownloadLink tripId={tripId} onNavigate={onNavigate} />
         </li>

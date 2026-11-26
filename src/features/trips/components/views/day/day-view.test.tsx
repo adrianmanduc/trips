@@ -161,6 +161,20 @@ describe("DayView", () => {
     expect(screen.getByRole("article").textContent).not.toContain("SENTINEL");
     expect(day.queryByRole("link", { name: "Reservation" })).toBeNull();
     expect(day.queryByRole("checkbox")).toBeNull();
+    expect(day.queryByRole("button", { name: /^Copy / })).toBeNull();
+  });
+
+  it("copies the hotel address and booking references in one tap for members", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText } });
+    const day = renderDay(ids.day1, { layout: "plan" });
+
+    fireEvent.click(day.getByRole("button", { name: "Copy Address" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("1 Lakeside Road, Lake Town"));
+
+    const references = day.getAllByRole("button", { name: /^Copy .*reference$/ });
+    fireEvent.click(references[0]);
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(expect.stringMatching(/^SENTINEL-/)));
   });
 
   it("ticks a task at once and keeps it when the server agrees", async () => {

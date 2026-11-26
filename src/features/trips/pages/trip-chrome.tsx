@@ -20,7 +20,8 @@ type TripChromeProps = {
 /**
  * The frame around a trip's pages, the same for members and share-link
  * viewers: the site header with the Plan/Travel switch, the Plan mode strip,
- * and the phone's bottom bar. The caller decides who may see the trip.
+ * and the phone's bottom bar. In Travel below `lg` the header is quiet (not
+ * sticky, no switch). The caller decides who may see the trip.
  */
 export function TripChrome({
   accountActions, children, layout, logoHref, tripId,
@@ -32,6 +33,8 @@ export function TripChrome({
       banner={layout === "plan" ? <PlanModeStrip tripId={tripId} /> : undefined}
       logoHref={logoHref}
       mobileActions={<TripBottomBar layout={layout} tripId={tripId} />}
+      // Travel on a phone: the header scrolls away and the Plan/Travel switch lives in More.
+      quietOnMobile={layout === "travel"}
     >
       {children}
     </MemberShell>
