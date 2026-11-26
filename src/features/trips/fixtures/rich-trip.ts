@@ -124,7 +124,7 @@ export const richTripDocument: TripDocumentInput = {
   ],
   countries: ["NZ", "AU"],
   rentsCar: true,
-  schemaVersion: 4,
+  schemaVersion: 5,
   sections: [
     {
       id: ids.ideas,

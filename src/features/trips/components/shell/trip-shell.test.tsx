@@ -211,7 +211,7 @@ describe("TripBottomBar", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getAllByRole("link").map((link) => link.textContent))
-      .toEqual(["Itinerary", "Hotels", "Driving", "Restaurants & cafés"]);
+      .toEqual(["Itinerary", "Hotels", "Driving", "Restaurants & cafés", "Budget"]);
   });
 
   it("shows Today in Summary's place in Travel while the trip is in progress", async () => {

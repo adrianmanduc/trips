@@ -288,7 +288,7 @@ function entityChangeSchemas<E extends TripChangeEntity>(entity: E) {
 }
 
 const privateDetailFields = z.strictObject({
-  category: z.enum(["price", "personal", "booking_reference", "private_note"]),
+  category: z.enum(["price", "personal", "booking_reference", "private_note", "budget_settings"]),
   fields: z.record(z.string(), z.unknown()),
   sortOrder,
   ...Object.fromEntries(PRIVATE_DETAIL_TARGETS.map((name) => [name, optionalId.optional()])) as

@@ -75,6 +75,11 @@ export const noteKindSchema = z.enum([
   "note", "tip", "warning", "decision", "preference", "open_question", "idea",
 ]);
 export const resourceKindSchema = z.enum(["google_drive", "link"]);
+/** What an expense is for, on the budget page (v5). */
+export const expenseCategorySchema = z.enum([
+  "flights", "accommodation", "car_rental", "experiences", "food", "transport", "other",
+]);
+export type ExpenseCategory = z.infer<typeof expenseCategorySchema>;
 export const sensitiveTargetTypeSchema = z.enum([
   "section", "item", "accommodation", "bookingItem", "place", "drivingPlan", "carRental",
 ]);
@@ -334,6 +339,24 @@ export const sensitiveSchema = z.discriminatedUnion("category", [
       currency: z.string().regex(/^[A-Z]{3}$/),
       label: text(TEXT_LIMITS.label).optional(),
       note: text(TEXT_LIMITS.long).optional(),
+      /** The budget group this cost belongs to (v5); without one it follows what it is attached to. */
+      expenseCategory: expenseCategorySchema.optional(),
+      /** Already paid (v5); absent or false: still to pay. */
+      paid: z.boolean().optional(),
+    }),
+  }),
+  /**
+   * The trip's budget settings (v5): the currency totals are shown in, and how
+   * much of it one unit of each other currency is worth (planning rates the
+   * planner types, not live ones). Trip-wide, at most one per trip.
+   */
+  z.strictObject({
+    id,
+    category: z.literal("budget_settings"),
+    target: sensitiveTarget,
+    fields: z.strictObject({
+      baseCurrency: z.string().regex(/^[A-Z]{3}$/),
+      rates: z.record(z.string().regex(/^[A-Z]{3}$/), z.number().positive().max(1_000_000)),
     }),
   }),
   z.strictObject({
@@ -370,7 +393,7 @@ export const sensitiveSchema = z.discriminatedUnion("category", [
 // ---------------------------------------------------------------------------
 
 /** See `domain/trip-document-versions.ts` before changing: every bump needs an upgrade step. */
-export const TRIP_SCHEMA_VERSION = 4;
+export const TRIP_SCHEMA_VERSION = 5;
 
 /** ISO 3166-1 alpha-2, e.g. "NZ". */
 export const countryCodeSchema = z.enum(COUNTRY_CODES);

@@ -1,3 +1,4 @@
+import { BudgetView } from "../components/views/guides/budget-view";
 import { DrivingView } from "../components/views/guides/driving-view";
 import { HotelsView } from "../components/views/guides/hotels-view";
 import { ItineraryView } from "../components/views/guides/itinerary-view";
@@ -33,6 +34,10 @@ export function TripDrivingPage() {
 
 export function TripTodosPage() {
   return <TodosView />;
+}
+
+export function TripBudgetPage() {
+  return <BudgetView />;
 }
 
 export function TripResourcesPage() {
