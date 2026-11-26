@@ -3,11 +3,16 @@
 import {
   APILoadingStatus, APIProvider, AdvancedMarker, Map, Polyline, useApiLoadingStatus, useMap, useMapsLibrary
 } from "@vis.gl/react-google-maps";
-import { useEffect, useMemo } from "react";
+import {
+  useCallback, useEffect, useMemo, useRef
+} from "react";
 
+import { centreOf, moveClearOf, stackedWith } from "../map-geometry";
 import { useMapSettings } from "../map-settings";
 
 import type { MapCanvasProps, MapCanvasRoute } from "../map-canvas";
+import type { AdvancedMarkerRef } from "@vis.gl/react-google-maps";
+import type { RefObject } from "react";
 
 /* The Google Maps adapter of `MapCanvasProps`: the only place the Google library is imported. */
 
@@ -20,6 +25,28 @@ const DEFAULT_ZOOM = 2;
 const MAX_FIT_ZOOM = 14;
 const FIT_PADDING = 56;
 const NEUTRAL_ROUTE = "#64748b";
+
+/**
+ * Set once Google has refused the key or replaced the map with its error box.
+ * It stays for the browser session: Google reports a refusal only once, and
+ * the library then counts the API as loaded, so a map made afterwards would
+ * show Google's error box in place of the app's notice.
+ */
+let refused = false;
+
+type MarkerElement = NonNullable<AdvancedMarkerRef>;
+// `Map` here is the map component, so the collection is named in full.
+type MarkerElements = globalThis.Map<string, MarkerElement>;
+
+/** Where a marker's pin is drawn on screen. */
+function pinRect(marker: MarkerElement): DOMRect {
+  const content = marker.content instanceof Element ? marker.content : null;
+
+  return (content?.firstElementChild ?? content ?? marker).getBoundingClientRect();
+}
+
+/** Where every pin's centre is on screen at the current zoom. */
+const pinCentres = (elements: MarkerElements) => new globalThis.Map([...elements].map(([id, element]) => [id, centreOf(pinRect(element))]));
 
 /**
  * A CSS colour as `rgb(…)`. Map lines are painted by the map, not styled by
@@ -76,6 +103,32 @@ function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "mark
   return null;
 }
 
+/**
+ * Moves the view when the chosen marker would sit under the page's overlay
+ * (the place card): down past it, or sideways when there is no room below.
+ */
+function KeepSelectedClear({ elements, overlay, selectedId }: Pick<MapCanvasProps, "overlay" | "selectedId"> & { elements: RefObject<MarkerElements> }) {
+  const map = useMap(MAP_ID);
+
+  useEffect(() => {
+    const marker = selectedId ? elements.current.get(selectedId) : undefined;
+    const cover = overlay.current?.getBoundingClientRect();
+
+    if (!map || !marker || !cover) {
+      return;
+    }
+
+    const move = moveClearOf(pinRect(marker), cover, map.getDiv().getBoundingClientRect());
+
+    // `panBy` moves the view, so the pin goes the other way.
+    if (move) {
+      map.panBy(-move.x, -move.y);
+    }
+  }, [elements, map, overlay, selectedId]);
+
+  return null;
+}
+
 /** The box Google draws inside the map in place of an error it doesn't report to the page (a spent daily quota). */
 const ERROR_BOX = ".gm-err-container";
 
@@ -88,8 +141,11 @@ function LoadWatcher({ onUnavailable }: Pick<MapCanvasProps, "onUnavailable">) {
   const map = useMap(MAP_ID);
 
   useEffect(() => {
-    if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
-      onUnavailable();
+    if (status === APILoadingStatus.AUTH_FAILURE) {
+      refused = true;
+      onUnavailable("refused");
+    } else if (status === APILoadingStatus.FAILED) {
+      onUnavailable("failed");
     }
   }, [onUnavailable, status]);
 
@@ -101,7 +157,8 @@ function LoadWatcher({ onUnavailable }: Pick<MapCanvasProps, "onUnavailable">) {
     const element = map.getDiv();
     const check = () => {
       if (element.querySelector(ERROR_BOX)) {
-        onUnavailable();
+        refused = true;
+        onUnavailable("refused");
       }
     };
     const observer = new MutationObserver(check);
@@ -147,18 +204,27 @@ function Route({ route }: { route: MapCanvasRoute }) {
 }
 
 export function GoogleMapCanvas({
-  fitKey, markers, onBackgroundClick, onMarkerClick, onUnavailable, routes, theme,
+  fitKey, markers, onBackgroundClick, onMarkerClick, onUnavailable, overlay, routes, selectedId, theme,
 }: MapCanvasProps) {
   const settings = useMapSettings();
+  const elements = useRef<MarkerElements>(new globalThis.Map());
+  const onLoadError = useCallback(() => onUnavailable("failed"), [onUnavailable]);
 
-  if (!settings) {
+  // A key refused earlier in this session is refused still (see `refused`): say so without making a map.
+  useEffect(() => {
+    if (refused) {
+      onUnavailable("refused");
+    }
+  }, [onUnavailable]);
+
+  if (!settings || refused) {
     return null;
   }
 
   const { apiKey, mapId } = settings.google;
 
   return (
-    <APIProvider apiKey={apiKey} onError={onUnavailable}>
+    <APIProvider apiKey={apiKey} onError={onLoadError}>
       <Map
         // The colour scheme is fixed when a map is created, so each theme has its own.
         key={theme}
@@ -177,16 +243,24 @@ export function GoogleMapCanvas({
       >
         <LoadWatcher onUnavailable={onUnavailable} />
         <FitToMarkers fitKey={fitKey} markers={markers} />
+        <KeepSelectedClear elements={elements} overlay={overlay} selectedId={selectedId} />
         {routes.map((route) => <Route key={route.id} route={route} />)}
         {markers.map((marker) => (
           <AdvancedMarker
             key={marker.id}
+            ref={(element) => {
+              if (element) {
+                elements.current.set(marker.id, element);
+              } else {
+                elements.current.delete(marker.id);
+              }
+            }}
             anchorLeft="-50%"
             anchorTop="-50%"
             position={marker.position}
             title={marker.label}
             zIndex={marker.zIndex}
-            onClick={() => onMarkerClick(marker.id)}
+            onClick={() => onMarkerClick(marker.id, stackedWith(marker.id, pinCentres(elements.current)))}
           >
             {marker.content}
           </AdvancedMarker>

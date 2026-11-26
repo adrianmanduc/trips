@@ -2,7 +2,9 @@
 
 import { MapPinnedIcon, XIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback, useMemo, useRef, useState
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -12,6 +14,7 @@ import { cn } from "@/utils/styles";
 import { getMapFeatures } from "../../../domain/map-features";
 import { describePin, markerLinks } from "../../../domain/map-pins";
 import { mapsLinkFor } from "../../../domain/maps-url";
+import { MapErrorBoundary } from "../../map/map-error-boundary";
 import { DayColorDisc, MapPinView, PLACE_KIND_ICONS } from "../../map/map-pin";
 import { TripMapCanvas, useMapConfigured } from "../../map/trip-map-canvas";
 import { canEdit, useCanEdit, useTripContext } from "../../shell/trip-context";
@@ -24,7 +27,7 @@ import { GuideEmpty, GuidePage } from "./guide-page";
 import type { MapMarker } from "../../../domain/map-features";
 import type { MapMarkerLink } from "../../../domain/map-pins";
 import type { TripDay, TripView } from "../../../domain/trip-days";
-import type { MapCanvasMarker, MapCanvasRoute } from "../../map/map-canvas";
+import type { MapCanvasMarker, MapCanvasRoute, MapUnavailableReason } from "../../map/map-canvas";
 
 const CHIP = `
   touch-target relative inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card py-1 ps-1.5 pe-3 text-sm
@@ -67,8 +70,8 @@ function DayLegend({ active, days, onChange }: { days: TripDay[], active: string
 
 /** What the chosen marker is and where the trip uses it, with a link to each of those pages. */
 function PlaceCard({
-  days, marker, onClose, trip,
-}: { marker: MapMarker, days: TripDay[], trip: TripView, onClose: () => void }) {
+  days, marker, onClose, onSelect, stacked, trip,
+}: { marker: MapMarker, stacked: MapMarker[], days: TripDay[], trip: TripView, onClose: () => void, onSelect: (id: string) => void }) {
   const t = useText("trips.trip.guides.map.card");
   const tKinds = useText("trips.edit.placeSheet.kinds");
   const tDay = useText("trips.trip.day");
@@ -166,6 +169,34 @@ function PlaceCard({
         ))}
       </ul>
 
+      {/* Pins at one spot hide each other on the map, so the others are reached from here. */}
+      {stacked.length > 0 && (
+        <>
+          <h3 className="mt-3 mb-1.5 text-sm font-semibold text-muted-foreground">{t("alsoHere")}</h3>
+          <ul className="flex flex-col">
+            {stacked.map((other) => {
+              const OtherIcon = PLACE_KIND_ICONS[other.place.kind];
+
+              return (
+                <li key={other.id}>
+                  <button
+                    className={`
+                      -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 text-start text-sm outline-none
+                      hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring
+                    `}
+                    type="button"
+                    onClick={() => onSelect(other.id)}
+                  >
+                    <OtherIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 truncate">{other.place.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
       <ExternalLink
         className="mt-2"
         href={mapsLinkFor({ googlePlaceId: place.googlePlaceId, mapsUrl: place.mapsUrl, query: place.address ?? place.name })}
@@ -173,6 +204,23 @@ function PlaceCard({
         {t("openInMaps")}
       </ExternalLink>
     </section>
+  );
+}
+
+/** The notice in place of a map that can't be shown. `onRetry`: only when trying again could help. */
+function MapUnavailable({ onRetry }: { onRetry?: () => void }) {
+  const t = useText("trips.trip.guides.map");
+
+  return (
+    <GuideEmpty>
+      {t("unavailable")}
+      <span className="mt-1 block text-sm">{t("unavailableHint")}</span>
+      {onRetry && (
+        <span className="mt-3 block">
+          <Button color="secondary" size="sm" variant="outline" onClick={onRetry}>{t("tryAgain")}</Button>
+        </span>
+      )}
+    </GuideEmpty>
   );
 }
 
@@ -193,7 +241,10 @@ export function MapView() {
   const { resolvedTheme } = useTheme();
   const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  // The pins drawn on one spot when one of them was tapped, the tapped one included.
+  const [stackIds, setStackIds] = useState<string[]>([]);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [unavailable, setUnavailable] = useState<MapUnavailableReason | null>(null);
   const configured = useMapConfigured();
 
   const all = useMemo(() => getMapFeatures(trip, { kind: "trip" }, { includeUnusedPlaces }), [includeUnusedPlaces, trip]);
@@ -205,6 +256,7 @@ export function MapView() {
   const activeDay = legendDays.some((day) => day.sectionId === dayFilter) ? dayFilter : null;
   const shown = useMemo(() => (activeDay ? getMapFeatures(trip, { kind: "day", sectionId: activeDay }) : all), [activeDay, all, trip]);
   const selected = shown.markers.find((marker) => marker.id === selectedId) ?? null;
+  const stacked = shown.markers.filter((marker) => marker.id !== selectedId && stackIds.includes(marker.id));
 
   const markers = useMemo<MapCanvasMarker[]>(() => shown.markers.map((marker, index) => {
     const pin = describePin(marker);
@@ -232,59 +284,80 @@ export function MapView() {
   })), [shown]);
 
   const deselect = useCallback(() => setSelectedId(null), []);
-  const markUnavailable = useCallback(() => setUnavailable(true), []);
+  const selectMarker = useCallback((id: string, stackedIds: string[]) => {
+    setSelectedId(id);
+    setStackIds([id, ...stackedIds]);
+  }, []);
   const missingCount = all.missing.length;
 
   return (
     <GuidePage description={t("description")} icon={MapPinnedIcon} title={t("title")}>
-      {unavailable || !configured
-        ? (
-          <GuideEmpty>
-            {t("unavailable")}
-            <span className="mt-1 block text-sm">{t("unavailableHint")}</span>
-            {/* A failed load may pass (no connection); a refused key or a spent quota fails again at once. */}
-            {unavailable && (
-              <span className="mt-3 block">
-                <Button color="secondary" size="sm" variant="outline" onClick={() => setUnavailable(false)}>{t("tryAgain")}</Button>
-              </span>
-            )}
-          </GuideEmpty>
-        )
-        : all.markers.length === 0
-          ? <GuideEmpty>{t("empty")}</GuideEmpty>
-          : (
-            <>
-              {legendDays.length > 0 && (
-                <DayLegend
-                  active={activeDay}
-                  days={legendDays}
-                  onChange={(sectionId) => {
-                    setDayFilter(sectionId);
-                    setSelectedId(null);
-                  }}
-                />
-              )}
-              <div className="relative">
-                <div aria-label={t("canvas")} className="h-[min(65svh,40rem)] min-h-80 overflow-hidden rounded-2xl border border-border bg-muted" role="region">
-                  <TripMapCanvas
-                    fitKey={`${activeDay ?? "all"}:${shown.markers.length}`}
-                    markers={markers}
-                    routes={routes}
-                    theme={resolvedTheme === "dark" ? "dark" : "light"}
-                    onBackgroundClick={deselect}
-                    onMarkerClick={setSelectedId}
-                    onUnavailable={markUnavailable}
+      {/* Above the switch below: a map library can throw while its map is being removed (see `MapErrorBoundary`). */}
+      <MapErrorBoundary fallback={<MapUnavailable />}>
+        {unavailable || !configured
+        // A failed load may pass (no connection); a refused key or a spent quota fails again at once.
+          ? <MapUnavailable onRetry={unavailable === "failed" ? () => setUnavailable(null) : undefined} />
+          : all.markers.length === 0
+            ? <GuideEmpty>{t("empty")}</GuideEmpty>
+            : (
+              <>
+                {legendDays.length > 0 && (
+                  <DayLegend
+                    active={activeDay}
+                    days={legendDays}
+                    onChange={(sectionId) => {
+                      setDayFilter(sectionId);
+                      setSelectedId(null);
+                    }}
                   />
-                </div>
-                {/* Over the map, so the card is in view where the pin was tapped: along the bottom on phones, a corner card from `sm`. */}
-                {selected && (
-                  <div className="absolute inset-x-2 bottom-2 z-10 max-h-[70%] overflow-y-auto rounded-2xl shadow-lg sm:inset-x-auto sm:inset-s-3 sm:bottom-3 sm:w-96">
-                    <PlaceCard days={days} marker={selected} trip={trip} onClose={deselect} />
-                  </div>
                 )}
-              </div>
-            </>
-          )}
+                <div className="relative">
+                  {/* On a phone the map ends above the tab bar without scrolling; from `sm` it takes most of the window. */}
+                  <div
+                    aria-label={t("canvas")}
+                    className="h-[max(20rem,calc(100svh-29rem))] overflow-hidden rounded-2xl border border-border bg-muted sm:h-[min(65svh,40rem)]"
+                    role="region"
+                  >
+                    <TripMapCanvas
+                    // The filter only: a place added or removed must not move the view (see `MapCanvasProps.fitKey`).
+                      fitKey={activeDay ?? "all"}
+                      markers={markers}
+                      overlay={cardRef}
+                      routes={routes}
+                      selectedId={selected?.id ?? null}
+                      theme={resolvedTheme === "dark" ? "dark" : "light"}
+                      onBackgroundClick={deselect}
+                      onMarkerClick={selectMarker}
+                      onUnavailable={setUnavailable}
+                    />
+                  </div>
+                  {/*
+                  Over the map, so the card is in view where the pin was tapped: along the top on phones, a corner card from `sm`.
+                  The top, because Google's logo and credits along the bottom edge have to stay visible; the map moves the
+                  chosen pin out from under it.
+                */}
+                  {selected && (
+                    <div
+                      ref={cardRef}
+                      className={`
+                      absolute inset-x-2 top-2 z-10 max-h-[60%] overflow-y-auto rounded-2xl shadow-lg sm:inset-x-auto sm:inset-s-3 sm:top-3
+                      sm:max-h-[calc(100%-4.5rem)] sm:w-96
+                    `}
+                    >
+                      <PlaceCard
+                        days={days}
+                        marker={selected}
+                        stacked={stacked}
+                        trip={trip}
+                        onClose={deselect}
+                        onSelect={setSelectedId}
+                      />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+      </MapErrorBoundary>
       {isEditing && missingCount > 0 && <p className="text-sm text-muted-foreground">{t("missing", { count: missingCount })}</p>}
     </GuidePage>
   );

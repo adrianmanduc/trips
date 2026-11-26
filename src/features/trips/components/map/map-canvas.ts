@@ -1,5 +1,5 @@
 import type { MapPosition } from "../../domain/map-features";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 /**
  * The contract between the trip map and whichever map library draws it.
@@ -8,7 +8,9 @@ import type { ReactNode } from "react";
  * the legend, the place card) lives outside this boundary and is passed in
  * as plain data and ready-made React content. An adapter only has to: show a
  * base map in the given theme, put each marker's `content` at its position,
- * draw each route, fit the view to them, and report clicks.
+ * draw each route, fit the view to them, report clicks (with the markers
+ * drawn on top of the clicked one) and keep the chosen marker out from under
+ * the overlay.
  *
  * To change provider: write another adapter with these props (for example
  * `maplibre/maplibre-map-canvas.tsx`), add it to `CANVASES` in
@@ -40,15 +42,35 @@ export type MapCanvasRoute = {
   dashed: boolean
 };
 
+/**
+ * Why a map can't be shown. `failed`: it didn't load (no connection), which
+ * may pass, so the page can offer to try again. `refused`: the provider
+ * turned the key down or its quota is spent, which fails again at once.
+ */
+export type MapUnavailableReason = "failed" | "refused";
+
 export type MapCanvasProps = {
   markers: MapCanvasMarker[],
   routes: MapCanvasRoute[],
   theme: "light" | "dark",
-  /** The view is fitted to the markers again whenever this changes (a new filter, not a selection). */
+  /**
+   * The view is fitted to the markers when the map first shows them and again
+   * whenever this changes. It names what the person asked to see (a filter),
+   * never the data: a marker added, moved or removed must not move the view
+   * they have panned and zoomed to.
+   */
   fitKey: string,
-  onMarkerClick: (id: string) => void,
+  /** The chosen marker, if any. The view moves when it would sit under `overlay`. */
+  selectedId: string | null,
+  /** What the page draws over the map for the chosen marker (the place card). */
+  overlay: RefObject<HTMLElement | null>,
+  /**
+   * A click on a marker. `stackedIds` are the other markers drawn so close to
+   * it at this zoom that they overlap, which only the page can offer a way to.
+   */
+  onMarkerClick: (id: string, stackedIds: string[]) => void,
   /** A click on the map itself, away from any marker. */
   onBackgroundClick: () => void,
-  /** The map could not load (no connection, a refused key, a spent quota). */
-  onUnavailable: () => void
+  /** The map can't be shown (no connection, a refused key, a spent quota). */
+  onUnavailable: (reason: MapUnavailableReason) => void
 };

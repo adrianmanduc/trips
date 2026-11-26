@@ -1,6 +1,7 @@
 import {
   act, cleanup, fireEvent, screen, within
 } from "@testing-library/react";
+import { useEffect } from "react";
 import {
   afterEach, describe, expect, it, vi
 } from "vitest";
@@ -22,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   getTrip: vi.fn(),
   pathname: "/trips/t/plan/map",
   props: null as MapCanvasProps | null,
+  stacked: {} as Record<string, string[]>,
+  throwOnRemove: false,
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -32,11 +35,17 @@ vi.mock("../../map/trip-map-canvas", () => ({
     const { markers, onMarkerClick } = props;
 
     mocks.props = props;
+    // A map library can throw while its map is taken off the page.
+    useEffect(() => () => {
+      if (mocks.throwOnRemove) {
+        throw new Error("the map library threw while removing its map");
+      }
+    }, []);
 
     return (
       <div data-testid="canvas">
         {markers.map((marker) => (
-          <button key={marker.id} type="button" onClick={() => onMarkerClick(marker.id)}>{marker.label}</button>
+          <button key={marker.id} type="button" onClick={() => onMarkerClick(marker.id, mocks.stacked[marker.label] ?? [])}>{marker.label}</button>
         ))}
       </div>
     );
@@ -67,6 +76,8 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.configured = true;
   mocks.props = null;
+  mocks.stacked = {};
+  mocks.throwOnRemove = false;
 });
 
 describe("MapView", () => {
@@ -132,6 +143,33 @@ describe("MapView", () => {
     expect(within(page.getByRole("region", { name: "Cliff Lookout" })).getByText("Stop 2")).toBeTruthy();
   });
 
+  it("offers the other pins drawn on the same spot from the card", () => {
+    mocks.stacked = { "1. Blue Door Cafe": [ids.cafeB, ids.carPark] };
+
+    const page = renderMap();
+
+    fireEvent.click(page.getByRole("button", { name: "1. Blue Door Cafe" }));
+
+    const card = within(page.getByRole("region", { name: "Blue Door Cafe" }));
+
+    expect(card.getByText("Also at this spot")).toBeTruthy();
+    expect(mocks.props?.selectedId).toBe(ids.cafeA);
+
+    fireEvent.click(card.getByRole("button", { name: "Lakefront car park" }));
+
+    // The card moves to that pin and still lists the rest of the stack.
+    const next = within(page.getByRole("region", { name: "Lakefront car park" }));
+
+    expect(mocks.props?.selectedId).toBe(ids.carPark);
+    expect(next.getByRole("button", { name: "Blue Door Cafe" })).toBeTruthy();
+    expect(next.getByRole("button", { name: "Harbour Kitchen" })).toBeTruthy();
+
+    // A pin with nothing on top of it has no such list.
+    fireEvent.click(page.getByRole("button", { name: "2. Cliff Lookout" }));
+
+    expect(within(page.getByRole("region", { name: "Cliff Lookout" })).queryByText("Also at this spot")).toBeNull();
+  });
+
   it("tells a planner in Plan how much has no location, and nobody else", () => {
     expect(renderMap().getByText(/3 places and entries have no location yet/)).toBeTruthy();
     cleanup();
@@ -166,7 +204,7 @@ describe("MapView", () => {
 
     const page = renderMap();
 
-    act(() => mocks.props?.onUnavailable());
+    act(() => mocks.props?.onUnavailable("failed"));
 
     expect(page.getByText("The map can't be shown right now.")).toBeTruthy();
     expect(page.queryByTestId("canvas")).toBeNull();
@@ -175,5 +213,40 @@ describe("MapView", () => {
     fireEvent.click(page.getByRole("button", { name: "Try again" }));
 
     expect(page.getByTestId("canvas")).toBeTruthy();
+
+    // Nor does a refused key or a spent quota: it would fail again at once.
+    act(() => mocks.props?.onUnavailable("refused"));
+
+    expect(page.getByText("The map can't be shown right now.")).toBeTruthy();
+    expect(page.queryByTestId("canvas")).toBeNull();
+    expect(page.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("keeps the trip page when the map library throws as its map is removed", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const page = renderMap();
+
+    mocks.throwOnRemove = true;
+    act(() => mocks.props?.onUnavailable("failed"));
+    logged.mockRestore();
+
+    // The notice, with the rest of the page still there, and nothing to retry on a map that broke.
+    expect(page.getByRole("heading", { name: "Map" })).toBeTruthy();
+    expect(page.getByText("The map can't be shown right now.")).toBeTruthy();
+    expect(page.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("fits the map for a filter, not for how many places are on it", () => {
+    renderMap();
+
+    const markerCount = mocks.props?.markers.length;
+    const fitted = mocks.props?.fitKey;
+
+    cleanup();
+    // A share-link viewer's map of the same trip holds fewer places.
+    renderMap({ model: viewer });
+
+    expect(mocks.props?.markers.length).not.toBe(markerCount);
+    expect(mocks.props?.fitKey).toBe(fitted);
   });
 });

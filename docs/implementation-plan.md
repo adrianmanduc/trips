@@ -1032,10 +1032,19 @@ is therefore slice 3, straight after the first map, not the last step.
   legend (chips with each day's colour disc; tapping one shows only that day, again shows all), the
   map, and a card for the chosen place: its kind, address, the days that use it (with the stop
   number) and links to its hotel, drive, rental car and the Restaurants guide, plus "Open in Google
-  Maps". Planners in Plan also read how many places and entries have no location yet (the list comes
-  with M3-3). With nothing placed the page says so and loads no map; when maps aren't configured or
-  the map fails to load (no connection, a refused key, a spent quota) it shows a plain notice and the
-  rest of the trip keeps working. The Map page is not part of "Save for offline".
+  Maps". The card sits over the top of the map (Google's logo and credits along the bottom stay
+  visible) and the map moves the chosen pin out from under it. Pins drawn on one spot hide each
+  other, so the card lists the others under "Also at this spot". Planners in Plan also read how
+  many places and entries have no location yet (the list comes with M3-3). With nothing placed the
+  page says so and loads no map; when maps aren't configured or the map can't be shown it shows a
+  plain notice and the rest of the trip keeps working. A load that failed (no connection) offers
+  "Try again"; a refused key or a spent quota does not, and stays refused for the browser session,
+  because Google reports a refusal once and a map made afterwards would show Google's own error box.
+  A refused map is left half-built and can throw inside Google's code as it is removed, so
+  `MapErrorBoundary` keeps such errors inside the map area and the trip page stays up.
+  The view is fitted to the pins when the map opens and when the day filter changes, never because a
+  place was added, moved or removed, so editing doesn't move the view. The Map page is not part of
+  "Save for offline".
   - **Pins** (`describePin` in `domain/map-pins.ts`, drawn by `components/map/map-pin.tsx`): the
     colour is the day, the number the visiting order. A meal slot's options are hollow; a hotel is a
     neutral bed disc with no number; parking, depots and drive ends are small discs with the kind's
@@ -1044,7 +1053,9 @@ is therefore slice 3, straight after the first map, not the last step.
     colour, dashed while they are straight-line stand-ins for a road route. Not built yet: fanning
     out pins that sit on top of each other, and clustering.
   - **Changing provider.** The app never talks to a map library directly. `components/map/map-canvas.ts`
-    is the contract (markers as positions with ready-made React content, routes, theme, fit, clicks);
+    is the contract (markers as positions with ready-made React content, routes, theme, fit, clicks,
+    why a map is unavailable); `map-geometry.ts` holds the screen rules every adapter shares (which
+    pins are stacked, how far a pin moves to clear the card), pure and tested;
     `components/map/google/google-map-canvas.tsx` is the Google adapter and the only file that imports
     `@vis.gl/react-google-maps` (the one new dependency); `trip-map-canvas.tsx` picks the adapter from
     `appConfig.maps.provider` and loads it only when a map is shown. Another provider (for example

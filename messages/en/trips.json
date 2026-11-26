@@ -407,6 +407,7 @@
           "openInMaps": "Open in Google Maps",
           "inTrip": "In this trip",
           "unused": "Not part of a day yet.",
+          "alsoHere": "Also at this spot",
           "stop": "Stop {number, number}",
           "hotel": "Hotel: {name}",
           "drive": "Drive: {name}",
