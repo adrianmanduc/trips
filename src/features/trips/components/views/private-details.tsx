@@ -9,8 +9,13 @@ import { cn } from "@/utils/styles";
 import { privateDetailsFor } from "../../domain/edit/private-details";
 import { useOptionalTripContext } from "../shell/trip-context";
 
+import { CopyButton } from "./copy-button";
+
 import type { PrivateTarget } from "../../domain/edit/private-details";
 import type { TripSensitive } from "../../schema/trip-document";
+
+/** Details with a copy button beside the value. */
+const COPYABLE = new Set<TripSensitive["category"]>(["booking_reference", "personal"]);
 
 /** One private detail as a label and its value. */
 function useDetailLine() {
@@ -67,7 +72,11 @@ export function PrivateDetails({ bare = false, className, target }: { target: Pr
           <div key={detail.id} className="flex min-w-0 flex-col gap-0.5 text-sm sm:flex-row sm:gap-3">
             <dt className="shrink-0 text-muted-foreground sm:w-40 sm:truncate">{label}</dt>
             <dd className="min-w-0 wrap-anywhere">
-              <span className={cn(detail.category !== "private_note" && "font-medium tabular-nums select-all")}>{value}</span>
+              {/* References and personal details are what gets typed into a check-in desk or app: one tap copies them. */}
+              <span className="inline-flex max-w-full items-center gap-1">
+                <span className={cn(detail.category !== "private_note" && "font-medium tabular-nums select-all")}>{value}</span>
+                {COPYABLE.has(detail.category) && <CopyButton label={label} value={value} />}
+              </span>
               {note && <span className="block text-muted-foreground">{note}</span>}
             </dd>
           </div>

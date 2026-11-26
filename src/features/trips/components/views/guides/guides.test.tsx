@@ -441,7 +441,8 @@ describe("Summary private details", () => {
     const card = within(screen.getByRole("region", { name: "Private details" }));
 
     expect(card.getByText("SENTINEL-PASSPORT")).not.toBeNull();
-    expect(card.queryByRole("button")).toBeNull();
+    // Nothing to edit in Travel; only the copy buttons.
+    expect(card.queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Copy Passport"]);
     expect(screen.queryByRole("heading", { name: "Planning notes" })).toBeNull();
   });
 });

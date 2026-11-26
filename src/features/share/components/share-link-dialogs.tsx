@@ -9,7 +9,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogTitle
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { toastManager } from "@/components/ui/toast";
+import { useCopy } from "@/hooks/use-copy";
 import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
@@ -22,20 +22,6 @@ import type { ReactNode } from "react";
 
 /** Safer first: Highlights leaves private details out. */
 export const SHARE_LEVELS: readonly ShareAccessLevel[] = ["highlights", "full"];
-
-/** Copies text and says so; a refused clipboard says how to copy by hand. */
-export function useCopy() {
-  const t = useText("trips.share");
-
-  return async (text: string, title: string) => {
-    try {
-      await globalThis.navigator.clipboard.writeText(text);
-      toastManager.add({ title, type: "success" });
-    } catch {
-      toastManager.add({ title: t("copyFailed"), type: "error" });
-    }
-  };
-}
 
 /** The address a viewer opens: this site's origin and the link's gate. */
 export const shareUrl = (linkId: string) => `${globalThis.location.origin}${routes.shareGate(linkId)}`;

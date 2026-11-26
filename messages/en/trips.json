@@ -236,6 +236,7 @@
       "options": "{count, plural, one {# option} other {# options}}",
       "emptyTimeline": "Nothing planned for this day yet.",
       "nowNext": {
+        "label": "Now and next",
         "now": "Now",
         "next": "Next",
         "jumpToNow": "Jump to now",
@@ -396,7 +397,10 @@
       "price": "Price",
       "reference": "Booking reference",
       "referenceAt": "{provider} reference",
-      "note": "Note"
+      "note": "Note",
+      "address": "Address",
+      "copy": "Copy {label}",
+      "copied": "{label} copied"
     }
   },
   "edit": {
@@ -1017,7 +1021,6 @@
     "copyLink": "Copy link",
     "copied": "Link copied",
     "copiedBoth": "Link and password copied",
-    "copyFailed": "Couldn't copy. Select the text and copy it instead.",
     "actions": "Actions for {name}",
     "changeTo": "Change to {level}",
     "newPassword": "New password",

@@ -42,7 +42,16 @@ export function DaySection({
   return (
     <Collapsible.Root
       open={open}
-      render={<section aria-labelledby={headingId} className={cn("scroll-mt-52 rounded-2xl border border-border bg-card shadow-xs", className)} id={id} />}
+      render={(
+        <section
+          aria-labelledby={headingId}
+          // Clear of the day bar. The page's scroll padding already leaves room for the header where it
+          // sticks (5rem, or 1rem where it scrolls away), so this adds only the bar's height: the section
+          // lands 9rem below the header, just past the bar's reading line, so its link is the one marked.
+          className={cn("scroll-mt-32 rounded-2xl border border-border bg-card shadow-xs", className)}
+          id={id}
+        />
+      )}
       onOpenChange={onOpenChange}
     >
       <div className="relative flex min-w-0 items-center">

@@ -30,6 +30,13 @@
     scroll-padding-top: 5rem;
   }
 
+  /* Where the header scrolls away (MemberShell `quietOnMobile`), anchors need no room for it. */
+  @media (width < 64rem) {
+    html:has([data-quiet-header="until-lg"]) {
+      scroll-padding-top: 1rem;
+    }
+  }
+
   body {
     @apply bg-background text-foreground;
 

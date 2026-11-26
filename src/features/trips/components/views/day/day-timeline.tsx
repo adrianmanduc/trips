@@ -25,7 +25,7 @@ import type { TripItem } from "../../../schema/trip-document";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-const TYPE_ICONS: Record<TripItem["type"], LucideIcon> = {
+export const TYPE_ICONS: Record<TripItem["type"], LucideIcon> = {
   activity: TicketIcon,
   drive: CarFrontIcon,
   flight: PlaneIcon,
@@ -43,7 +43,7 @@ const PRIORITY_CHIP: Record<NonNullable<TripItem["priority"]>, string> = {
 };
 
 /** The free-text time ("~12:30", "Evening"), else the structured start and end times. */
-function timeOf(item: DayTimelineEntry["item"]): string | null {
+export function timeOf(item: DayTimelineEntry["item"]): string | null {
   if (item.timeLabel) {
     return item.timeLabel;
   }
@@ -63,7 +63,7 @@ function dotClass(item: DayTimelineEntry["item"]): string {
 }
 
 /** Whether an entry is the one under way or the next to start (today's timeline in Travel). */
-type Mark = "now" | "next";
+export type Mark = "now" | "next";
 
 /** The element id of a timeline entry, which "Jump to now" scrolls to. */
 export const timelineEntryId = (key: string) => `timeline-${key}`;
@@ -83,7 +83,7 @@ const MARKABLE = "scroll-mt-28 outline-none focus-visible:rounded-md focus-visib
 const NOW_DOT = "bg-brand ring-brand/30";
 
 /** "Now" or "Next", beside the entry's time. */
-function MarkChip({ mark }: { mark: Mark }) {
+export function MarkChip({ mark }: { mark: Mark }) {
   const t = useText("trips.trip.day.nowNext");
 
   return (

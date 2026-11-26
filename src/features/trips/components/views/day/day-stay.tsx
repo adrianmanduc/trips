@@ -11,6 +11,7 @@ import { useText } from "@/hooks/use-text";
 import { mapsLinkFor } from "../../../domain/maps-url";
 import { useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
+import { CopyButton } from "../copy-button";
 import { PrivateDetails } from "../private-details";
 
 import { Chip, ExternalLink } from "./day-parts";
@@ -59,6 +60,7 @@ function StayNote({ icon: Icon, label, value }: { icon: LucideIcon, label: strin
  */
 export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelLink?: boolean }) {
   const t = useText("trips.trip.day");
+  const tPrivate = useText("trips.trip.private");
   const dates = useCalendarDates();
   const { layout, model, tripId } = useTripContext();
   const { href } = useTripPage(tripId, layout);
@@ -118,6 +120,8 @@ export function DayStay({ showHotelLink = true, stay }: { stay: Stay, showHotelL
           <span className="inline-flex items-start gap-2.5">
             <MapPinIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <span className="wrap-anywhere">{stay.address}</span>
+            {/* Copying for a taxi or another maps app: for those who see the trip's private details, like booking references. */}
+            {"sensitive" in model.trip && <CopyButton className="-mt-2.5" label={tPrivate("address")} value={stay.address} />}
           </span>
           <ExternalLink className="ms-6.5" href={mapsLinkFor({ mapsUrl: place?.mapsUrl, query: stay.address })}>{t("openInMaps")}</ExternalLink>
         </div>
