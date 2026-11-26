@@ -83,8 +83,8 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
         logoHref={routes.shareTravel(linkId)}
         tripId={tripId}
       >
-        {/* Only here, after `requireViewer`: the gate and every page before the password carry no map key. */}
-        <MapSettingsProvider value={getMapSettings()}>
+        {/* No map key in any page: a viewer's page asks for it when they press "Show map" (see `openSharedMap`). */}
+        <MapSettingsProvider value={getMapSettings({ accessPath: routes.shareMap(linkId), onDemand: true })}>
           <TripShell layout={layout} tripId={tripId}>{children}</TripShell>
         </MapSettingsProvider>
       </TripChrome>
@@ -101,8 +101,11 @@ export async function redirectViewerToToday(rawLinkId: string): Promise<never> {
   }));
 }
 
-/** Resources are never part of Highlights: the page doesn't exist for those viewers. */
-export async function requireResources(rawLinkId: string): Promise<void> {
+/**
+ * For pages that exist in the complete trip only (Resources, the Budget):
+ * they are never part of Highlights, so the page doesn't exist for those viewers.
+ */
+export async function requireFullTrip(rawLinkId: string): Promise<void> {
   if ((await requireViewer(rawLinkId)).accessLevel !== "full") {
     notFound();
   }

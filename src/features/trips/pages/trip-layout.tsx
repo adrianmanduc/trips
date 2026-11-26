@@ -55,9 +55,9 @@ export async function TripLayout({ children, layout, tripId }: TripLayoutProps) 
     notFound();
   }
 
-  // Only past the membership check above: the map key goes to members' trip pages, not to public ones.
+  // No map key here: the page asks for it when a map is about to be shown (in Plan, when the planner asks for the map).
   const shell = (
-    <MapSettingsProvider value={getMapSettings()}>
+    <MapSettingsProvider value={getMapSettings({ accessPath: routes.tripMapAccess(tripId), onDemand: layout === "plan" })}>
       <TripShell layout={layout} offlineTag={offlineAccountTag(access.userId)} tripId={tripId}>{children}</TripShell>
     </MapSettingsProvider>
   );

@@ -9,12 +9,16 @@ import {
   deleteSnapshot,
   deleteTrip,
   duplicateTrip,
+  findPlaces,
   importIntoTrip,
+  locatePlace,
   previewDateRange,
   previewImport,
+  refreshPlaces,
   restoreSnapshot,
   saveSnapshot,
   setTodoStatus,
+  suggestPlaces,
 } from "./service";
 
 import type {
@@ -24,6 +28,9 @@ import type {
   DuplicateTripRequest,
   ImportConfirmRequest,
   ImportIntoTripRequest,
+  PlaceFindTarget,
+  PlaceLocateRequest,
+  PlaceSuggestRequest,
   SaveSnapshotRequest,
 } from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
@@ -256,5 +263,48 @@ export function useSetTodoStatus() {
     },
     onSettled: (_data, _error, { tripId }) =>
       queryClient.invalidateQueries({ queryKey: tripQueries.detail(tripId).queryKey }),
+  });
+}
+
+/* Place lookups read from Google and save nothing, so no query is refreshed. They are not retried: each call is billed. */
+
+export function useSuggestPlaces(tripId: string) {
+  return useMutation({
+    mutationFn: (input: PlaceSuggestRequest) => suggestPlaces(tripId, input),
+    mutationKey: ["trips", "places", "suggest"],
+    retry: false,
+  });
+}
+
+export function useLocatePlace(tripId: string) {
+  return useMutation({
+    mutationFn: (input: PlaceLocateRequest) => locatePlace(tripId, input),
+    mutationKey: ["trips", "places", "locate"],
+    retry: false,
+  });
+}
+
+export function useFindPlaces(tripId: string) {
+  return useMutation({
+    mutationFn: (targets: PlaceFindTarget[]) => findPlaces(tripId, targets),
+    mutationKey: ["trips", "places", "find"],
+    retry: false,
+  });
+}
+
+/** Refreshes old Google coordinates; the trip is read again only when some changed. */
+export function useRefreshPlaces(tripId: string) {
+  const invalidate = useInvalidateTrips();
+
+  return useMutation({
+    mutationFn: () => refreshPlaces(tripId),
+    mutationKey: ["trips", "places", "refresh"],
+    // Not awaited: the next batch need not wait for the trip to be read again.
+    onSuccess: (result) => {
+      if (result.refreshed + result.removed > 0) {
+        void invalidate(tripId);
+      }
+    },
+    retry: false,
   });
 }

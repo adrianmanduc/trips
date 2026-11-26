@@ -18,6 +18,11 @@ import * as changesRoute from "@/app/(trips)/api/trips/[tripId]/changes/route";
 import * as dateRangeConfirmRoute from "@/app/(trips)/api/trips/[tripId]/date-range/confirm/route";
 import * as dateRangePreviewRoute from "@/app/(trips)/api/trips/[tripId]/date-range/preview/route";
 import * as duplicateRoute from "@/app/(trips)/api/trips/[tripId]/duplicate/route";
+import * as mapAccessRoute from "@/app/(trips)/api/trips/[tripId]/map/access/route";
+import * as placesFindRoute from "@/app/(trips)/api/trips/[tripId]/places/find/route";
+import * as placesLocateRoute from "@/app/(trips)/api/trips/[tripId]/places/locate/route";
+import * as placesRefreshRoute from "@/app/(trips)/api/trips/[tripId]/places/refresh/route";
+import * as placesSuggestRoute from "@/app/(trips)/api/trips/[tripId]/places/suggest/route";
 import * as tripRoute from "@/app/(trips)/api/trips/[tripId]/route";
 import * as todayRoute from "@/app/(trips)/api/trips/[tripId]/today/route";
 import * as todoStatusRoute from "@/app/(trips)/api/trips/[tripId]/todos/[todoId]/status/route";
@@ -43,6 +48,11 @@ const handlers: [string, string, (request: Request) => Promise<Response>][] = [
   ["POST", `/api/trips/${trip}/date-range/confirm`, dateRangeConfirmRoute.POST],
   ["PUT", `/api/trips/${trip}/todos/${todo}/status`, todoStatusRoute.PUT],
   ["GET", `/api/trips/${trip}/today`, todayRoute.GET],
+  ["POST", `/api/trips/${trip}/map/access`, mapAccessRoute.POST],
+  ["POST", `/api/trips/${trip}/places/suggest`, placesSuggestRoute.POST],
+  ["POST", `/api/trips/${trip}/places/locate`, placesLocateRoute.POST],
+  ["POST", `/api/trips/${trip}/places/find`, placesFindRoute.POST],
+  ["POST", `/api/trips/${trip}/places/refresh`, placesRefreshRoute.POST],
   ["GET", `/trips/${trip}/export`, exportRoute.GET],
 ];
 

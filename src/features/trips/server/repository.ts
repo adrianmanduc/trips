@@ -329,6 +329,20 @@ export function createTripsRepository(client: SupabaseClient<Database>, workspac
       }));
     },
 
+    /** Records that these places' Google coordinates were fetched just now (the `trip_place_fetches` table). */
+    async markPlacesFetched(tripId: string, placeIds: string[]): Promise<void> {
+      unwrap(await client.rpc("trip_places_mark_fetched", { p_place_ids: placeIds, p_trip_id: tripId, p_workspace_id: workspaceId }));
+    },
+
+    /** Places whose Google coordinates were fetched before `before`, or at an unknown time; oldest first. */
+    async stalePlaces(tripId: string, before: Date, limit: number): Promise<{ id: string, googlePlaceId: string | null }[]> {
+      const rows = unwrap(await client.rpc("trip_places_stale", {
+        p_before: before.toISOString(), p_limit: limit, p_trip_id: tripId, p_workspace_id: workspaceId,
+      }));
+
+      return (rows ?? []).map((row) => ({ googlePlaceId: row.google_place_id, id: row.id }));
+    },
+
     /** The database's change-set allowlist for one table (parity tests). */
     async mutableColumns(table: string): Promise<string[] | null> {
       return unwrap(await client.rpc("trip_mutable_columns", { p_table: table }));

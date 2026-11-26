@@ -2,6 +2,8 @@ import { AccessDeniedError } from "@/features/access/authorize";
 import { ApiError } from "@/lib/api/errors";
 import { HTTP_STATUS_CODES } from "@/lib/http/http-status-codes";
 
+import { PlacesLookupError } from "./places-lookup";
+
 import type { TripDocumentIssue } from "../domain/document-issues";
 
 /**
@@ -56,6 +58,18 @@ export class TripError extends Error {
   }
 }
 
+/**
+ * The map cannot be shown: maps are not set up (`not_configured`), or the
+ * application's own cap on map loads was reached (`limit`), so the key was
+ * not handed out.
+ */
+export class MapAccessError extends Error {
+  constructor(public readonly reason: "not_configured" | "limit") {
+    super(`Map ${reason}`);
+    this.name = "MapAccessError";
+  }
+}
+
 /** A trip that does not exist for this viewer (missing, deleted, another workspace or trip). */
 export function isTripNotFound(error: unknown): boolean {
   return (error instanceof TripError && error.kind === "not_found")
@@ -77,6 +91,19 @@ export function toApiError(error: unknown): unknown {
       default:
         return new ApiError(HTTP_STATUS_CODES.VALIDATION_ERROR, error.message, error.details);
     }
+  }
+
+  // Looking places up is an extra: the trip still works, so the browser is told to carry on without it.
+  if (error instanceof PlacesLookupError) {
+    return error.reason === "limit"
+      ? new ApiError(HTTP_STATUS_CODES.TOO_MANY_REQUESTS, "Place lookups are paused", { code: "places_limit" })
+      : new ApiError(HTTP_STATUS_CODES.SERVICE_UNAVAILABLE, "Place lookup is unavailable", { code: "places_unavailable" });
+  }
+
+  if (error instanceof MapAccessError) {
+    return error.reason === "limit"
+      ? new ApiError(HTTP_STATUS_CODES.TOO_MANY_REQUESTS, "The map is paused", { code: "map_limit" })
+      : new ApiError(HTTP_STATUS_CODES.SERVICE_UNAVAILABLE, "The map is unavailable", { code: "map_unavailable" });
   }
 
   return error;

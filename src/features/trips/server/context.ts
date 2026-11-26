@@ -6,7 +6,10 @@ import { resolveMemberViewer } from "@/features/access/server/resolve-viewer";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { toApiError } from "./errors";
+import { getMapAccess } from "./map-settings";
+import { createPlacesLookup } from "./places-lookup";
 import { createTripsRepository } from "./repository";
+import { createUsageMeter, placeLookupLimits } from "./usage";
 import { createTripService } from "./use-cases";
 
 import type { NewDayTitle } from "./use-cases";
@@ -19,9 +22,17 @@ import type { NewDayTitle } from "./use-cases";
  */
 export async function createTripsContext() {
   const viewer = await resolveMemberViewer();
+  const client = createAdminClient();
+  const usage = createUsageMeter(client);
 
   return {
-    service: createTripService({ repository: createTripsRepository(createAdminClient(), viewer.workspaceId) }),
+    service: createTripService({
+      mapAccess: getMapAccess,
+      // Only here: place lookups are for members in the web app, each one counted for their workspace.
+      places: createPlacesLookup({ claim: (kind) => usage.claim(kind, placeLookupLimits(kind, viewer.workspaceId)) }),
+      repository: createTripsRepository(client, viewer.workspaceId),
+      usage,
+    }),
     userId: viewer.userId,
     viewer,
   };
@@ -30,10 +41,17 @@ export async function createTripsContext() {
 /**
  * The trip service for one workspace, for viewers resolved elsewhere (a
  * share-link viewer, by the share feature). Use-cases still authorize the
- * viewer: a link only ever reaches its own trip.
+ * viewer: a link only ever reaches its own trip. It has no place lookups,
+ * so nothing reached this way can call Google's Places API.
  */
 export function createTripServiceFor(workspaceId: string) {
-  return createTripService({ repository: createTripsRepository(createAdminClient(), workspaceId) });
+  const client = createAdminClient();
+
+  return createTripService({
+    mapAccess: getMapAccess,
+    repository: createTripsRepository(client, workspaceId),
+    usage: createUsageMeter(client),
+  });
 }
 
 /** Shared `routeHandler` options for member trip routes: their context and error mapping. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapsLinkFor, parseMapsUrl } from "./maps-url";
+import { mapsLinkFor, mapsUrlSearchText, parseMapsUrl } from "./maps-url";
 
 describe("parseMapsUrl", () => {
   it("reads the precise pin of a place link over the viewport centre", () => {
@@ -52,5 +52,22 @@ describe("mapsLinkFor", () => {
 
   it("searches by text otherwise", () => {
     expect(mapsLinkFor({ query: "Mirror Lakes" })).toBe("https://www.google.com/maps/search/?api=1&query=Mirror+Lakes");
+  });
+});
+
+describe("mapsUrlSearchText", () => {
+  it("reads the words a search or place link looks for", () => {
+    expect(mapsUrlSearchText("https://www.google.com/maps/search/?api=1&query=Blue+Door+Cafe%2C+Lake+Town")).toBe("Blue Door Cafe, Lake Town");
+    expect(mapsUrlSearchText("https://www.google.com/maps/search/Mirror+Lakes/@-44.9,168.0,12z")).toBe("Mirror Lakes");
+    expect(mapsUrlSearchText("https://www.google.com/maps/place/Lakeside%20Lodge/data=!3d-44.7!4d169.1")).toBe("Lakeside Lodge");
+    expect(mapsUrlSearchText("https://maps.google.com/?q=Harbour+Kitchen")).toBe("Harbour Kitchen");
+  });
+
+  it("finds no words in coordinates, place ids, short links or other sites", () => {
+    expect(mapsUrlSearchText("https://www.google.com/maps/search/?api=1&query=-44.7,169.1")).toBeUndefined();
+    expect(mapsUrlSearchText("https://maps.google.com/?q=place_id:ChIJabcdefghij123")).toBeUndefined();
+    expect(mapsUrlSearchText("https://maps.app.goo.gl/abc123")).toBeUndefined();
+    expect(mapsUrlSearchText("https://example.com/maps/search/Lodge")).toBeUndefined();
+    expect(mapsUrlSearchText("not a link")).toBeUndefined();
   });
 });

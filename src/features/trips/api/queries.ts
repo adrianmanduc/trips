@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import {
-  getTrip, listSnapshots, listTrips, previewRestore
+  getTrip, listSnapshots, listTrips, openMap, previewRestore
 } from "./service";
 
 export const tripQueries = {
@@ -41,5 +41,26 @@ export const tripQueries = {
       queryKey: [...tripQueries.snapshots(tripId).queryKey, snapshotId, "preview"] as const,
       retry: false,
       staleTime: 0,
+    }),
+};
+
+export const mapQueries = {
+  /**
+   * What the map needs to be drawn. Every fetch is one counted map load, so
+   * it is fetched once and kept while the page is open: never refetched,
+   * never retried, and a refusal (the cap is reached) is not asked again
+   * until the person does.
+   */
+  access: (accessPath: string) =>
+    queryOptions({
+      gcTime: Infinity,
+      queryFn: () => openMap(accessPath),
+      queryKey: ["maps", "access", accessPath] as const,
+      refetchOnMount: false,
+      refetchOnReconnect: false,
+      refetchOnWindowFocus: false,
+      retry: false,
+      retryOnMount: false,
+      staleTime: Infinity,
     }),
 };

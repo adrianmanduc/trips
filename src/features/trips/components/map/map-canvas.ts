@@ -9,8 +9,8 @@ import type { ReactNode, RefObject } from "react";
  * as plain data and ready-made React content. An adapter only has to: show a
  * base map in the given theme, put each marker's `content` at its position,
  * draw each route, fit the view to them, report clicks (with the markers
- * drawn on top of the clicked one) and keep the chosen marker out from under
- * the overlay.
+ * drawn on top of the clicked one), keep the chosen marker out from under
+ * the overlay, and let a `draggable` marker be dragged to a new position.
  *
  * To change provider: write another adapter with these props (for example
  * `maplibre/maplibre-map-canvas.tsx`), add it to `CANVASES` in
@@ -27,7 +27,9 @@ export type MapCanvasMarker = {
   /** Higher draws on top. */
   zIndex: number,
   /** The pin, centred on the position. */
-  content: ReactNode
+  content: ReactNode,
+  /** The person can drag it; where they drop it is reported by `onMarkerDragEnd`. */
+  draggable?: boolean
 };
 
 export type MapCanvasRoute = {
@@ -57,9 +59,15 @@ export type MapCanvasProps = {
    * The view is fitted to the markers when the map first shows them and again
    * whenever this changes. It names what the person asked to see (a filter),
    * never the data: a marker added, moved or removed must not move the view
-   * they have panned and zoomed to.
+   * they have panned and zoomed to. The one exception is a map that had no
+   * markers: it is fitted when the first ones arrive.
    */
   fitKey: string,
+  /**
+   * A spot to bring into view, close up, when it changes: where a search
+   * found a place. Unlike `fitKey` this is the person asking to go there.
+   */
+  focus?: MapPosition | null,
   /** The chosen marker, if any. The view moves when it would sit under `overlay`. */
   selectedId: string | null,
   /** What the page draws over the map for the chosen marker (the place card). */
@@ -69,8 +77,10 @@ export type MapCanvasProps = {
    * it at this zoom that they overlap, which only the page can offer a way to.
    */
   onMarkerClick: (id: string, stackedIds: string[]) => void,
-  /** A click on the map itself, away from any marker. */
-  onBackgroundClick: () => void,
+  /** A click on the map itself, away from any marker, and where on the map it was. */
+  onBackgroundClick: (position: MapPosition) => void,
+  /** A `draggable` marker was dropped. The page decides whether it stays there: the marker is drawn where `markers` says. */
+  onMarkerDragEnd?: (id: string, position: MapPosition) => void,
   /** The map can't be shown (no connection, a refused key, a spent quota). */
   onUnavailable: (reason: MapUnavailableReason) => void
 };

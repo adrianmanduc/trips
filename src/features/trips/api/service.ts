@@ -7,6 +7,9 @@ import type {
   DuplicateTripRequest,
   ImportConfirmRequest,
   ImportIntoTripRequest,
+  PlaceFindTarget,
+  PlaceLocateRequest,
+  PlaceSuggestRequest,
   RestoreSnapshotRequest,
   SaveSnapshotRequest,
 } from "../schema/requests";
@@ -14,7 +17,12 @@ import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus } from "../schema/trip-document";
 import type {
   DateRangePreview,
+  FoundTarget,
   ImportPreview,
+  LocatedPlace,
+  MapAccess,
+  PlaceSuggestion,
+  PlacesRefreshResult,
   RestorePreview,
   TodoStatusResult,
   TripListItem,
@@ -114,5 +122,38 @@ export async function previewRestore(tripId: string, snapshotId: string): Promis
 /** Replaces everything in the trip with the saved version; 409 if the trip changed since `expectedRevision`. */
 export async function restoreSnapshot(tripId: string, snapshotId: string, input: RestoreSnapshotRequest): Promise<{ revision: number }> {
   const { data } = await browserHttpClient.post<Envelope<{ revision: number }>>(`${snapshotPath(tripId, snapshotId)}/restore`, input);
+  return data.data;
+}
+
+/**
+ * What the map needs to be drawn (the map key), from the path the page was
+ * given (`MapSettings.accessPath`). One counted map load: call it only when a
+ * map is about to be shown. 429 when the application's cap is reached.
+ */
+export async function openMap(accessPath: string): Promise<MapAccess> {
+  const { data } = await browserHttpClient.post<Envelope<MapAccess>>(accessPath);
+  return data.data;
+}
+
+/** Google's suggestions for a place search. Each call is billed: send one per search, not per keystroke. */
+export async function suggestPlaces(tripId: string, input: PlaceSuggestRequest): Promise<PlaceSuggestion[]> {
+  const { data } = await browserHttpClient.post<Envelope<PlaceSuggestion[]>>(`${tripPath(tripId)}/places/suggest`, input);
+  return data.data;
+}
+
+export async function locatePlace(tripId: string, input: PlaceLocateRequest): Promise<LocatedPlace> {
+  const { data } = await browserHttpClient.post<Envelope<LocatedPlace>>(`${tripPath(tripId)}/places/locate`, input);
+  return data.data;
+}
+
+/** Looks up some of what the trip has no location for (at most `PLACES_FIND_BATCH` a call); nothing is saved. */
+export async function findPlaces(tripId: string, targets: PlaceFindTarget[]): Promise<FoundTarget[]> {
+  const { data } = await browserHttpClient.post<Envelope<FoundTarget[]>>(`${tripPath(tripId)}/places/find`, { targets });
+  return data.data;
+}
+
+/** Fetches again the trip's Google coordinates that are getting old; cheap when none are. */
+export async function refreshPlaces(tripId: string): Promise<PlacesRefreshResult> {
+  const { data } = await browserHttpClient.post<Envelope<PlacesRefreshResult>>(`${tripPath(tripId)}/places/refresh`);
   return data.data;
 }

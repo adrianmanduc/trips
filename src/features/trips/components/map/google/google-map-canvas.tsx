@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { centreOf, moveClearOf, stackedWith } from "../map-geometry";
-import { useMapSettings } from "../map-settings";
+import { useMapAccess } from "../map-settings";
 
 import type { MapCanvasProps, MapCanvasRoute } from "../map-canvas";
 import type { AdvancedMarkerRef } from "@vis.gl/react-google-maps";
@@ -25,6 +25,9 @@ const DEFAULT_ZOOM = 2;
 const MAX_FIT_ZOOM = 14;
 const FIT_PADDING = 56;
 const NEUTRAL_ROUTE = "#64748b";
+
+/** How close the view goes to a spot a search found. */
+const FOCUS_ZOOM = 15;
 
 /**
  * Set once Google has refused the key or replaced the map with its error box.
@@ -77,11 +80,17 @@ function routeColor(color: number | null): string {
 function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "markers">) {
   const map = useMap(MAP_ID);
   const core = useMapsLibrary("core");
+  // The filter the view was last fitted for. A map opened with nothing on it is not fitted yet,
+  // so the first markers to arrive (a first place, a lookup of many) are brought into view.
+  const fitted = useRef<string | null>(null);
+  const hasMarkers = markers.length > 0;
 
   useEffect(() => {
-    if (!map || !core || markers.length === 0) {
+    if (!map || !core || !hasMarkers || fitted.current === fitKey) {
       return;
     }
+
+    fitted.current = fitKey;
 
     const bounds = new core.LatLngBounds();
 
@@ -98,7 +107,7 @@ function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "mark
     return () => listener.remove();
     // Only when the set changes, not on every render of the same markers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, core, fitKey]);
+  }, [map, core, fitKey, hasMarkers]);
 
   return null;
 }
@@ -131,6 +140,27 @@ function KeepSelectedClear({ elements, overlay, selectedId }: Pick<MapCanvasProp
 
 /** The box Google draws inside the map in place of an error it doesn't report to the page (a spent daily quota). */
 const ERROR_BOX = ".gm-err-container";
+
+/** Brings `focus` into view, close up, each time it names another spot. */
+function ShowFocus({ focus }: Pick<MapCanvasProps, "focus">) {
+  const map = useMap(MAP_ID);
+  const lat = focus?.lat;
+  const lng = focus?.lng;
+
+  useEffect(() => {
+    if (!map || lat === undefined || lng === undefined) {
+      return;
+    }
+
+    map.panTo({ lat, lng });
+
+    if ((map.getZoom() ?? 0) < FOCUS_ZOOM) {
+      map.setZoom(FOCUS_ZOOM);
+    }
+  }, [map, lat, lng]);
+
+  return null;
+}
 
 /**
  * Tells the app when the map can't be used: Google refuses the key, the
@@ -204,9 +234,9 @@ function Route({ route }: { route: MapCanvasRoute }) {
 }
 
 export function GoogleMapCanvas({
-  fitKey, markers, onBackgroundClick, onMarkerClick, onUnavailable, overlay, routes, selectedId, theme,
+  fitKey, focus, markers, onBackgroundClick, onMarkerClick, onMarkerDragEnd, onUnavailable, overlay, routes, selectedId, theme,
 }: MapCanvasProps) {
-  const settings = useMapSettings();
+  const access = useMapAccess();
   const elements = useRef<MarkerElements>(new globalThis.Map());
   const onLoadError = useCallback(() => onUnavailable("failed"), [onUnavailable]);
 
@@ -217,11 +247,11 @@ export function GoogleMapCanvas({
     }
   }, [onUnavailable]);
 
-  if (!settings || refused) {
+  if (!access || refused) {
     return null;
   }
 
-  const { apiKey, mapId } = settings.google;
+  const { apiKey, mapId } = access.google;
 
   return (
     <APIProvider apiKey={apiKey} onError={onLoadError}>
@@ -239,10 +269,15 @@ export function GoogleMapCanvas({
         gestureHandling="greedy"
         id={MAP_ID}
         mapId={mapId}
-        onClick={onBackgroundClick}
+        onClick={(event) => {
+          if (event.detail.latLng) {
+            onBackgroundClick(event.detail.latLng);
+          }
+        }}
       >
         <LoadWatcher onUnavailable={onUnavailable} />
         <FitToMarkers fitKey={fitKey} markers={markers} />
+        <ShowFocus focus={focus} />
         <KeepSelectedClear elements={elements} overlay={overlay} selectedId={selectedId} />
         {routes.map((route) => <Route key={route.id} route={route} />)}
         {markers.map((marker) => (
@@ -257,10 +292,19 @@ export function GoogleMapCanvas({
             }}
             anchorLeft="-50%"
             anchorTop="-50%"
+            // Said outright: given a drag handler and no `draggable`, the library makes every marker draggable.
+            draggable={marker.draggable === true}
             position={marker.position}
             title={marker.label}
             zIndex={marker.zIndex}
             onClick={() => onMarkerClick(marker.id, stackedWith(marker.id, pinCentres(elements.current)))}
+            onDragEnd={(event) => {
+              const position = event.latLng?.toJSON();
+
+              if (position) {
+                onMarkerDragEnd?.(marker.id, position);
+              }
+            }}
           >
             {marker.content}
           </AdvancedMarker>

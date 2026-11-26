@@ -1,5 +1,5 @@
 import {
-  act, cleanup, fireEvent, screen, within
+  act, cleanup, fireEvent, screen, waitFor, within
 } from "@testing-library/react";
 import { useEffect } from "react";
 import {
@@ -19,20 +19,47 @@ import type { TripReadModel } from "../../../types";
 import type { MapCanvasProps } from "../../map/map-canvas";
 
 const mocks = vi.hoisted(() => ({
+  applyTripChanges: vi.fn(),
   configured: true,
+  findPlaces: vi.fn(),
   getTrip: vi.fn(),
+  locatePlace: vi.fn(),
+  lookups: false,
+  openMap: vi.fn(),
+  opening: "open" as "open" | "waiting" | "opening" | "limit" | "failed",
   pathname: "/trips/t/plan/map",
   props: null as MapCanvasProps | null,
+  refreshPlaces: vi.fn(),
   stacked: {} as Record<string, string[]>,
+  suggestPlaces: vi.fn(),
   throwOnRemove: false,
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("../../../api/service", () => ({ getTrip: mocks.getTrip, listTrips: vi.fn() }));
+vi.mock("../../../api/service", () => ({
+  applyTripChanges: mocks.applyTripChanges,
+  findPlaces: mocks.findPlaces,
+  getTrip: mocks.getTrip,
+  listTrips: vi.fn(),
+  locatePlace: mocks.locatePlace,
+  refreshPlaces: mocks.refreshPlaces,
+  suggestPlaces: mocks.suggestPlaces,
+}));
+vi.mock("../../map/map-settings", async () => ({
+  ...await vi.importActual<object>("../../map/map-settings"),
+  useMapSettings: () => ({ accessPath: "/map", lookups: mocks.lookups, onDemand: true, provider: "google" }),
+}));
+// Where the page is with its map; the hook itself is tested in `use-open-map.test.tsx`.
+vi.mock("../../map/use-open-map", () => ({
+  useOpenMap: () => ({
+    open: mocks.openMap,
+    opening: mocks.opening === "open" ? { access: { google: { apiKey: "k", mapId: "m" }, provider: "google" }, status: "open" } : { status: mocks.opening },
+  }),
+}));
 // A stand-in map: one button per marker, so the page is tested without a map library.
 vi.mock("../../map/trip-map-canvas", () => ({
   TripMapCanvas: (props: MapCanvasProps) => {
-    const { markers, onMarkerClick } = props;
+    const { markers, onBackgroundClick, onMarkerClick } = props;
 
     mocks.props = props;
     // A map library can throw while its map is taken off the page.
@@ -43,11 +70,14 @@ vi.mock("../../map/trip-map-canvas", () => ({
     }, []);
 
     return (
-      <div data-testid="canvas">
-        {markers.map((marker) => (
-          <button key={marker.id} type="button" onClick={() => onMarkerClick(marker.id, mocks.stacked[marker.label] ?? [])}>{marker.label}</button>
-        ))}
-      </div>
+      <>
+        <button type="button" onClick={() => onBackgroundClick({ lat: -45.5, lng: 170.25 })}>map background</button>
+        <div data-testid="canvas">
+          {markers.map((marker) => (
+            <button key={marker.id} type="button" onClick={() => onMarkerClick(marker.id, mocks.stacked[marker.label] ?? [])}>{marker.label}</button>
+          ))}
+        </div>
+      </>
     );
   },
   useMapConfigured: () => mocks.configured,
@@ -75,6 +105,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.configured = true;
+  mocks.lookups = false;
+  mocks.opening = "open";
   mocks.props = null;
   mocks.stacked = {};
   mocks.throwOnRemove = false;
@@ -185,11 +217,117 @@ describe("MapView", () => {
     expect(page.getByRole("button", { name: "2. Cliff Lookout" })).toBeTruthy();
   });
 
-  it("says so when nothing has a location, without loading a map", () => {
-    const page = renderMap({ model: { ...memberModel, trip: { ...trip, places: trip.places.map(({ coordinates: _coordinates, ...place }) => place) } } });
+  it("says so when nothing has a location, without loading a map, except to a planner who can place things", () => {
+    const unplaced = { ...trip, places: trip.places.map(({ coordinates: _coordinates, ...place }) => place) };
+    const page = renderMap({ layout: "travel", model: { ...memberModel, trip: unplaced } });
 
     expect(page.getByText("Nothing in this trip has a location on the map yet.")).toBeTruthy();
     expect(page.queryByTestId("canvas")).toBeNull();
+
+    cleanup();
+
+    // In Plan the empty map is where the first places are put.
+    const plan = renderMap({ model: { ...memberModel, trip: unplaced } });
+
+    expect(plan.getByTestId("canvas")).toBeTruthy();
+    expect(plan.getByRole("heading", { name: "Missing locations" })).toBeTruthy();
+  });
+
+  it("lists what has no location by kind, for a planner in Plan only", () => {
+    const page = renderMap();
+    const list = within(page.getByRole("region", { name: "Missing locations" }));
+
+    expect(list.getByText("Timeline entries (1)")).toBeTruthy();
+    expect(list.getByText("Drive stops (1)")).toBeTruthy();
+    expect(list.getByText("Drive starts and ends (1)")).toBeTruthy();
+    expect(list.getByRole("button", { name: "Place Fruit stand on the map" })).toBeTruthy();
+
+    cleanup();
+    expect(renderMap({ layout: "travel" }).queryByRole("region", { name: "Missing locations" })).toBeNull();
+  });
+
+  it("places a drive's stop by tapping the map: a new place there, linked to the stop", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+
+    const page = renderMap({ model: { ...member, versions: { [ids.stop2]: 6 } } });
+
+    mocks.getTrip.mockResolvedValue(member);
+    fireEvent.click(page.getByRole("button", { name: "Place Fruit stand on the map" }));
+
+    // Nothing to save until a spot is picked; the other rows wait.
+    expect(page.getByText("Tap the map where Fruit stand is.")).toBeTruthy();
+    expect(page.getByRole("button", { name: "Save location" })).toHaveProperty("disabled", true);
+    expect(page.getByRole("button", { name: "Place Airport on the map" })).toHaveProperty("disabled", true);
+
+    fireEvent.click(page.getByRole("button", { name: "map background" }));
+
+    // The spot wears a pin that can be dragged; dropping it elsewhere moves the spot.
+    expect(page.getByRole("button", { name: "New spot for Fruit stand" })).toBeTruthy();
+    act(() => mocks.props?.onMarkerDragEnd?.("placing", { lat: -44.61, lng: 168.42 }));
+    fireEvent.click(page.getByRole("button", { name: "Save location" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledTimes(1));
+
+    const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { id: string }[] }];
+    const placeId = changeSet.changes[0].id;
+
+    expect(changeSet).toEqual({
+      changes: [
+        {
+          entity: "place",
+          fields: {
+            coordinateSource: "manual", kind: "stop", lat: -44.61, lng: 168.42, name: "Fruit stand", sortOrder: pinned.places.length,
+          },
+          id: placeId,
+          op: "create",
+        },
+        {
+          entity: "drivingStop", expectedVersion: 6, fields: { placeId }, id: ids.stop2, op: "update",
+        },
+      ],
+      expectedRevision: null,
+    });
+    await waitFor(() => expect(page.queryByRole("button", { name: "Save location" })).toBeNull());
+  });
+
+  it("moves a pin from its card, and cancelling leaves it where it was", async () => {
+    mocks.applyTripChanges.mockResolvedValueOnce({ revision: 2 });
+
+    const page = renderMap({ model: { ...member, versions: { [ids.lookout]: 2 } } });
+
+    mocks.getTrip.mockResolvedValue(member);
+    fireEvent.click(page.getByRole("button", { name: "2. Cliff Lookout" }));
+    fireEvent.click(within(page.getByRole("region", { name: "Cliff Lookout" })).getByRole("button", { name: "Move pin" }));
+
+    // The card closes and the pin itself becomes the one to drag.
+    expect(page.queryByRole("region", { name: "Cliff Lookout" })).toBeNull();
+    expect(page.queryByRole("button", { name: "2. Cliff Lookout" })).toBeNull();
+    expect(page.getByRole("button", { name: "New spot for Cliff Lookout" })).toBeTruthy();
+
+    fireEvent.click(page.getByRole("button", { name: "Cancel" }));
+
+    expect(page.getByRole("button", { name: "2. Cliff Lookout" })).toBeTruthy();
+    expect(mocks.applyTripChanges).not.toHaveBeenCalled();
+
+    fireEvent.click(page.getByRole("button", { name: "2. Cliff Lookout" }));
+    fireEvent.click(within(page.getByRole("region", { name: "Cliff Lookout" })).getByRole("button", { name: "Move pin" }));
+    fireEvent.click(page.getByRole("button", { name: "map background" }));
+    fireEvent.click(page.getByRole("button", { name: "Save location" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(trip.id, {
+      changes: [{
+        entity: "place", expectedVersion: 2, fields: { coordinateSource: "manual", lat: -45.5, lng: 170.25 }, id: ids.lookout, op: "update",
+      }],
+      expectedRevision: null,
+    }));
+  });
+
+  it("offers Move pin to a planner in Plan only", () => {
+    const page = renderMap({ layout: "travel" });
+
+    fireEvent.click(page.getByRole("button", { name: "2. Cliff Lookout" }));
+
+    expect(within(page.getByRole("region", { name: "Cliff Lookout" })).queryByRole("button", { name: "Move pin" })).toBeNull();
   });
 
   it("falls back to a plain notice when maps aren't set up or the map fails to load", () => {
@@ -248,5 +386,328 @@ describe("MapView", () => {
 
     expect(mocks.props?.markers.length).not.toBe(markerCount);
     expect(mocks.props?.fitKey).toBe(fitted);
+  });
+
+  describe("showing the map on demand", () => {
+    /** The rich trip with one place still to be placed. */
+    const onePlaceMissing: TripReadModel = { ...memberModel, trip: { ...pinned, places: [...pinned.places.slice(1), trip.places[0]] } };
+
+    it("waits for Show map, with the missing list already there", () => {
+      mocks.opening = "waiting";
+
+      const page = renderMap({ model: onePlaceMissing });
+
+      expect(page.queryByTestId("canvas")).toBeNull();
+      expect(page.getByRole("heading", { name: "Missing locations" })).toBeDefined();
+      expect(mocks.openMap).not.toHaveBeenCalled();
+
+      fireEvent.click(page.getByRole("button", { name: "Show map" }));
+
+      expect(mocks.openMap).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks for the map when something is to be placed", () => {
+      mocks.opening = "waiting";
+
+      const page = renderMap({ model: onePlaceMissing });
+
+      fireEvent.click(page.getByRole("button", { name: `Place ${trip.places[0].name} on the map` }));
+
+      expect(mocks.openMap).toHaveBeenCalledTimes(1);
+    });
+
+    it("says when today's limit on map loads is reached, and offers no map", () => {
+      mocks.opening = "limit";
+
+      const page = renderMap({ layout: "travel", model: viewer });
+
+      expect(page.getByText("The map has reached today's limit.")).toBeDefined();
+      expect(page.queryByTestId("canvas")).toBeNull();
+      expect(page.queryByRole("button", { name: "Show map" })).toBeNull();
+    });
+
+    it("offers to try again when the map could not be asked for", () => {
+      mocks.opening = "failed";
+
+      const page = renderMap();
+
+      fireEvent.click(page.getByRole("button", { name: "Try again" }));
+
+      expect(mocks.openMap).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("looking places up", () => {
+    const googleId = "ChIJtestPlaceId0001";
+    const located = { address: "12 Hill Road, Hill Town", googlePlaceId: googleId, position: { lat: -44.612345678, lng: 168.4 } };
+
+    it("offers no search and no lookup when the server has no key for them", () => {
+      const page = renderMap();
+
+      fireEvent.click(page.getByRole("button", { name: "Place Fruit stand on the map" }));
+
+      expect(page.queryByRole("search")).toBeNull();
+      expect(page.queryByRole("button", { name: /on Google/ })).toBeNull();
+    });
+
+    it("searches once when asked, shows the place picked, and saves it as Google's until it is moved", async () => {
+      mocks.lookups = true;
+      mocks.suggestPlaces.mockResolvedValueOnce([{ detail: "Hill Road, Hill Town", googlePlaceId: googleId, name: "Roadside Fruit Stall" }]);
+      mocks.locatePlace.mockResolvedValueOnce(located);
+      mocks.applyTripChanges.mockResolvedValue({ revision: 2 });
+
+      const page = renderMap({ model: { ...member, versions: { [ids.stop2]: 6 } } });
+
+      mocks.getTrip.mockResolvedValue(member);
+      fireEvent.click(page.getByRole("button", { name: "Place Fruit stand on the map" }));
+
+      // The name is ready to search for, but nothing is sent until the person asks: each search is billed.
+      const box = page.getByRole("searchbox", { name: "Search Google for Fruit stand" });
+
+      expect((box as HTMLInputElement).value).toBe("Fruit stand");
+      expect(mocks.suggestPlaces).not.toHaveBeenCalled();
+
+      fireEvent.change(box, { target: { value: "fruit stall hill town" } });
+      expect(mocks.suggestPlaces).not.toHaveBeenCalled();
+      fireEvent.click(page.getByRole("button", { name: "Search" }));
+
+      const result = await page.findByRole("button", { name: /Roadside Fruit Stall/ });
+      const [, search] = mocks.suggestPlaces.mock.calls[0] as [string, { sessionToken: string, text: string }];
+
+      expect(search.text).toBe("fruit stall hill town");
+      fireEvent.click(result);
+
+      await waitFor(() => expect(page.getByText("Found Fruit stand. Drag the pin to adjust, then save.")).toBeTruthy());
+      // The place picked ends the search it came from, and the map goes there.
+      expect(mocks.locatePlace).toHaveBeenCalledWith(trip.id, { googlePlaceId: googleId, sessionToken: search.sessionToken });
+      expect(mocks.props?.focus).toEqual(located.position);
+      expect(page.getByRole("button", { name: "New spot for Fruit stand" })).toBeTruthy();
+
+      fireEvent.click(page.getByRole("button", { name: "Save location" }));
+      await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledTimes(1));
+
+      const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { fields: Record<string, unknown> }[] }];
+
+      expect(changeSet.changes[0].fields).toMatchObject({
+        address: "12 Hill Road, Hill Town", coordinateSource: "google_places", googlePlaceId: googleId, lat: -44.612346, lng: 168.4,
+      });
+    });
+
+    it("counts a found spot as the person's own once they drag it", async () => {
+      mocks.lookups = true;
+      mocks.suggestPlaces.mockResolvedValueOnce([{ googlePlaceId: googleId, name: "Roadside Fruit Stall" }]);
+      mocks.locatePlace.mockResolvedValueOnce(located);
+      mocks.applyTripChanges.mockResolvedValue({ revision: 2 });
+
+      const page = renderMap();
+
+      mocks.getTrip.mockResolvedValue(member);
+      fireEvent.click(page.getByRole("button", { name: "Place Fruit stand on the map" }));
+      fireEvent.click(page.getByRole("button", { name: "Search" }));
+      fireEvent.click(await page.findByRole("button", { name: /Roadside Fruit Stall/ }));
+      await waitFor(() => expect(mocks.props?.focus).toEqual(located.position));
+
+      act(() => mocks.props?.onMarkerDragEnd?.("placing", { lat: -44.61, lng: 168.42 }));
+      fireEvent.click(page.getByRole("button", { name: "Save location" }));
+      await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledTimes(1));
+
+      const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { fields: Record<string, unknown> }[] }];
+
+      expect(changeSet.changes[0].fields).toMatchObject({ coordinateSource: "manual", lat: -44.61, lng: 168.42 });
+      expect(changeSet.changes[0].fields).not.toHaveProperty("googlePlaceId");
+    });
+
+    it("says so when the search can't run, and the map can still be tapped", async () => {
+      mocks.lookups = true;
+      mocks.suggestPlaces.mockRejectedValueOnce(new Error("503"));
+
+      const page = renderMap();
+
+      fireEvent.click(page.getByRole("button", { name: "Place Fruit stand on the map" }));
+      fireEvent.click(page.getByRole("button", { name: "Search" }));
+
+      expect(await page.findByText("Search isn't available right now. You can still tap the map.")).toBeTruthy();
+      fireEvent.click(page.getByRole("button", { name: "map background" }));
+      expect(page.getByRole("button", { name: "Save location" })).toHaveProperty("disabled", false);
+    });
+
+    type Target = { type: string, placeId?: string, stopId?: string };
+
+    /** The pinned trip with one café off the map again. */
+    const unplaced: TripReadModel = {
+      ...member,
+      trip: { ...pinned, places: pinned.places.map(({ coordinates, ...place }) => (place.id === ids.cafeA ? place : { ...place, coordinates })) },
+      versions: { [ids.cafeA]: 3, [ids.stop2]: 6 },
+    };
+    /** Google knows the café and the fruit stand, at one and the same place, and nothing else. */
+    const answer = async (_tripId: string, targets: Target[]) => targets.map((target, index) => ({
+      found: target.placeId === ids.cafeA || target.stopId === ids.stop2 ? located : null,
+      index,
+    }));
+
+    it("finds everything missing in one go, and saves what was found: two records at one place share its pin", async () => {
+      mocks.lookups = true;
+      mocks.findPlaces.mockImplementation(answer);
+      mocks.applyTripChanges.mockResolvedValue({ revision: 2 });
+
+      const page = renderMap({ model: unplaced });
+
+      mocks.getTrip.mockResolvedValue(unplaced);
+      fireEvent.click(page.getByRole("button", { name: /^Find all \d+ locations on Google$/ }));
+
+      expect(await page.findByText("Found 2 locations. Check them, then save.")).toBeTruthy();
+
+      // Asked by id only, places and records alike: the server reads what to search for.
+      const [, targets] = mocks.findPlaces.mock.calls[0] as [string, Target[]];
+
+      expect(targets).toEqual(expect.arrayContaining([
+        { placeId: ids.cafeA, type: "place" },
+        { stopId: ids.stop2, type: "stop" },
+        { drivingPlanId: ids.coastDrive, end: "origin", type: "routeEnd" },
+        { itemId: ids.walk, type: "item" },
+      ]));
+      expect(page.getByText(`${targets.length - 2} weren't found; place them by hand.`)).toBeTruthy();
+      expect(page.getAllByText("12 Hill Road, Hill Town")).toHaveLength(2);
+      // Nothing is saved by looking.
+      expect(mocks.applyTripChanges).not.toHaveBeenCalled();
+
+      fireEvent.click(page.getByRole("button", { name: "Save 2 locations" }));
+
+      await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledWith(trip.id, {
+        changes: [
+          {
+            entity: "place",
+            expectedVersion: 3,
+            fields: {
+              address: "12 Hill Road, Hill Town", coordinateSource: "google_places", googlePlaceId: googleId, lat: -44.612346, lng: 168.4,
+            },
+            id: ids.cafeA,
+            op: "update",
+          },
+          // The stand is the same Google place as the café: linked to it, no second place.
+          {
+            entity: "drivingStop", expectedVersion: 6, fields: { placeId: ids.cafeA }, id: ids.stop2, op: "update",
+          },
+        ],
+        expectedRevision: null,
+      }));
+    });
+
+    it("drops a found location the planner doesn't want", async () => {
+      mocks.lookups = true;
+      mocks.findPlaces.mockImplementation(answer);
+      mocks.applyTripChanges.mockResolvedValue({ revision: 2 });
+
+      const page = renderMap({ model: unplaced });
+
+      mocks.getTrip.mockResolvedValue(unplaced);
+      fireEvent.click(page.getByRole("button", { name: /^Find all \d+ locations on Google$/ }));
+      fireEvent.click(await page.findByRole("button", { name: "Don't use the location found for Blue Door Cafe" }));
+      fireEvent.click(page.getByRole("button", { name: "Save 1 location" }));
+
+      // Without the café, the stand gets a place of its own there.
+      await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledTimes(1));
+
+      const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { entity: string, op: string, id: string, fields: Record<string, unknown> }[] }];
+
+      expect(changeSet.changes.map((change) => `${change.entity}:${change.op}`)).toEqual(["place:create", "drivingStop:update"]);
+      expect(changeSet.changes[0].fields).toMatchObject({ coordinateSource: "google_places", googlePlaceId: googleId, name: "Fruit stand" });
+      expect(changeSet.changes[1].fields).toEqual({ placeId: changeSet.changes[0].id });
+    });
+
+    it("saves a drive whose start and end were both found as one change, after the places it names", async () => {
+      mocks.lookups = true;
+
+      // The drive with neither end linked to a place.
+      const loose: TripReadModel = {
+        ...member,
+        trip: {
+          ...pinned,
+          drivingPlans: pinned.drivingPlans.map((plan) => ({
+            ...plan, destination: { text: "Lake Town" }, origin: { text: "Airport" },
+          })),
+        },
+        versions: { [ids.coastDrive]: 5 },
+      };
+      const spot = (name: string, lat: number) => ({ address: name, googlePlaceId: `ChIJtest${name.replaceAll(" ", "")}0001`, position: { lat, lng: 168.4 } });
+
+      mocks.findPlaces.mockImplementation(async (_tripId: string, targets: { type: string, end?: string }[]) => targets.map((target, index) => ({
+        found: target.type === "routeEnd" ? spot(target.end === "origin" ? "Airport" : "Lake Town", target.end === "origin" ? -45 : -44.7) : null,
+        index,
+      })));
+      mocks.applyTripChanges.mockResolvedValue({ revision: 2 });
+
+      const page = renderMap({ model: loose });
+
+      mocks.getTrip.mockResolvedValue(loose);
+      fireEvent.click(page.getByRole("button", { name: /^Find all \d+ locations on Google$/ }));
+      fireEvent.click(await page.findByRole("button", { name: "Save 2 locations" }));
+      await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledTimes(1));
+
+      const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { entity: string, op: string, id: string, fields: Record<string, unknown> }[] }];
+      const [first, second, plan] = changeSet.changes;
+
+      // Two updates of one record in one save would make the second stale; an update before its place exists is refused.
+      expect(changeSet.changes.map((change) => `${change.entity}:${change.op}`)).toEqual(["place:create", "place:create", "drivingPlan:update"]);
+      expect(plan).toMatchObject({ expectedVersion: 5, fields: { destinationPlaceId: second.id, originPlaceId: first.id }, id: ids.coastDrive });
+    });
+
+    it("can discard everything found and start over", async () => {
+      mocks.lookups = true;
+      mocks.findPlaces.mockImplementation(answer);
+
+      const page = renderMap({ model: unplaced });
+
+      fireEvent.click(page.getByRole("button", { name: /^Find all \d+ locations on Google$/ }));
+      await page.findByText("Found 2 locations. Check them, then save.");
+      fireEvent.click(page.getByRole("button", { name: "Discard" }));
+
+      expect(page.getByRole("button", { name: /^Find all \d+ locations on Google$/ })).toBeTruthy();
+      expect(mocks.applyTripChanges).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("keeping Google coordinates fresh", () => {
+    const fetched: TripReadModel = {
+      ...member,
+      trip: { ...pinned, places: pinned.places.map((place, index) => (index === 0 ? { ...place, coordinateSource: "google_places" as const } : place)) },
+    };
+
+    it("asks for a refresh when a planner opens the map of a trip with Google coordinates, until no more are due", async () => {
+      mocks.lookups = true;
+      mocks.refreshPlaces
+        .mockResolvedValueOnce({ more: true, refreshed: 20, removed: 0 })
+        .mockResolvedValueOnce({ more: false, refreshed: 3, removed: 0 });
+      mocks.getTrip.mockResolvedValue(fetched);
+
+      renderMap({ model: fetched });
+
+      await waitFor(() => expect(mocks.refreshPlaces).toHaveBeenCalledTimes(2));
+      expect(mocks.refreshPlaces).toHaveBeenCalledWith(trip.id);
+    });
+
+    it("asks for nothing in Travel, without lookups, or when no coordinates are Google's", async () => {
+      mocks.lookups = true;
+      renderMap({ layout: "travel", model: fetched });
+      cleanup();
+      renderMap();
+      cleanup();
+      mocks.lookups = false;
+      renderMap({ model: fetched });
+
+      await Promise.resolve();
+      expect(mocks.refreshPlaces).not.toHaveBeenCalled();
+    });
+
+    it("stays quiet when the refresh fails", async () => {
+      mocks.lookups = true;
+      mocks.refreshPlaces.mockRejectedValueOnce(new Error("503"));
+
+      const page = renderMap({ model: fetched });
+
+      await waitFor(() => expect(mocks.refreshPlaces).toHaveBeenCalledTimes(1));
+      expect(within(page.getByTestId("canvas")).getAllByRole("button").length).toBeGreaterThan(0);
+      expect(page.queryByText("The map can't be shown right now.")).toBeNull();
+    });
   });
 });

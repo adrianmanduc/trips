@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPinnedIcon, XIcon } from "lucide-react";
+import { MapPinnedIcon, MoveIcon, XIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import {
   useCallback, useMemo, useRef, useState
@@ -8,26 +8,40 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
+import { placeOnMapChanges } from "../../../domain/edit/place-on-map";
 import { getMapFeatures } from "../../../domain/map-features";
 import { describePin, markerLinks } from "../../../domain/map-pins";
 import { mapsLinkFor } from "../../../domain/maps-url";
+import { useRecordVersion, useSaveTripChanges } from "../../edit/use-save-trip-changes";
 import { MapErrorBoundary } from "../../map/map-error-boundary";
-import { DayColorDisc, MapPinView, PLACE_KIND_ICONS } from "../../map/map-pin";
+import {
+  DayColorDisc, MapPinView, PLACE_KIND_ICONS, PlacingPinView
+} from "../../map/map-pin";
+import { MapAccessProvider, useMapSettings } from "../../map/map-settings";
 import { TripMapCanvas, useMapConfigured } from "../../map/trip-map-canvas";
+import { useOpenMap } from "../../map/use-open-map";
 import { canEdit, useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 import { ExternalLink } from "../day/day-parts";
 import { useDayLabel } from "../use-day-label";
 
 import { GuideEmpty, GuidePage } from "./guide-page";
+import { missingKey, useKeepPlacesFresh } from "./map-lookup";
+import { MissingLocations, PlacingBar } from "./map-placing";
 
-import type { MapMarker } from "../../../domain/map-features";
+import type { FoundLocation } from "./map-lookup";
+import type { PlacingTarget } from "../../../domain/edit/place-on-map";
+import type { MapMarker, MapPosition } from "../../../domain/map-features";
 import type { MapMarkerLink } from "../../../domain/map-pins";
 import type { TripDay, TripView } from "../../../domain/trip-days";
+import type { TripChange } from "../../../schema/trip-changes";
+import type { LocatedPlace } from "../../../types";
 import type { MapCanvasMarker, MapCanvasRoute, MapUnavailableReason } from "../../map/map-canvas";
+import type { MapOpening } from "../../map/use-open-map";
 
 const CHIP = `
   touch-target relative inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card py-1 ps-1.5 pe-3 text-sm
@@ -39,6 +53,18 @@ const CHIP_ON = "border-transparent bg-brand-subtle text-foreground";
 
 /** Above every other pin, so the chosen one is never hidden. */
 const SELECTED_Z = 1000;
+
+/** How many changes one save of looked-up locations carries. */
+const SAVE_CHUNK = 200;
+
+/** The marker of what is being placed; no place has this id. */
+const PLACING_ID = "placing";
+
+/**
+ * What is being placed and the spot picked for it so far. `found`: the spot
+ * is where a search found the place; a tap or a drag makes it the person's own.
+ */
+type Placing = { target: PlacingTarget, position: MapPosition | null, found: LocatedPlace | null };
 
 /** The days that have something on the map; choosing one shows only that day. */
 function DayLegend({ active, days, onChange }: { days: TripDay[], active: string | null, onChange: (sectionId: string | null) => void }) {
@@ -70,8 +96,17 @@ function DayLegend({ active, days, onChange }: { days: TripDay[], active: string
 
 /** What the chosen marker is and where the trip uses it, with a link to each of those pages. */
 function PlaceCard({
-  days, marker, onClose, onSelect, stacked, trip,
-}: { marker: MapMarker, stacked: MapMarker[], days: TripDay[], trip: TripView, onClose: () => void, onSelect: (id: string) => void }) {
+  days, marker, onClose, onMove, onSelect, stacked, trip,
+}: {
+  marker: MapMarker,
+  stacked: MapMarker[],
+  days: TripDay[],
+  trip: TripView,
+  onClose: () => void,
+  onSelect: (id: string) => void,
+  /** Starts moving the pin; given to planners in Plan only. */
+  onMove?: () => void
+}) {
   const t = useText("trips.trip.guides.map.card");
   const tKinds = useText("trips.edit.placeSheet.kinds");
   const tDay = useText("trips.trip.day");
@@ -203,6 +238,14 @@ function PlaceCard({
       >
         {t("openInMaps")}
       </ExternalLink>
+      {onMove && (
+        <div className="mt-3">
+          <Button color="secondary" size="sm" variant="outline" onClick={onMove}>
+            <MoveIcon aria-hidden="true" />
+            {t("move")}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
@@ -225,11 +268,63 @@ function MapUnavailable({ onRetry }: { onRetry?: () => void }) {
 }
 
 /**
+ * In the map's place until there is a map to draw: the "Show map" button
+ * where the map waits to be asked for (every map shown is one counted load),
+ * a placeholder while the server is asked, and the notice when the
+ * application's daily cap on map loads is reached.
+ */
+function MapNotOpen({ onOpen, status }: { status: Exclude<MapOpening["status"], "open" | "unconfigured">, onOpen: () => void }) {
+  const t = useText("trips.trip.guides.map");
+
+  if (status === "opening") {
+    return (
+      <>
+        <Skeleton className="size-full rounded-none" />
+        <span className="sr-only" role="status">{t("show.opening")}</span>
+      </>
+    );
+  }
+
+  return (
+    <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center">
+      {status === "waiting" && (
+        <>
+          <Button onClick={onOpen}>
+            <MapPinnedIcon aria-hidden="true" />
+            {t("show.button")}
+          </Button>
+          <p className="text-sm text-muted-foreground">{t("show.hint")}</p>
+        </>
+      )}
+      {status === "limit" && (
+        <p role="status">
+          <span className="block font-medium">{t("show.limit")}</span>
+          <span className="mt-1 block text-sm text-muted-foreground">{t("show.limitHint")}</span>
+        </p>
+      )}
+      {status === "failed" && (
+        <>
+          <p className="font-medium" role="status">{t("unavailable")}</p>
+          <Button color="secondary" size="sm" variant="outline" onClick={onOpen}>{t("tryAgain")}</Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** While something is being placed, tapping another pin does nothing. */
+const ignoreMarker = () => undefined;
+
+/**
  * The trip on a map: every place with a location, coloured by day and
  * numbered in visiting order, drives as lines, a day legend that filters,
  * and a card for the chosen place linking back into the trip. The features
  * come from `getMapFeatures` on the viewer's own trip, so a share-link
  * viewer's map holds only what their trip holds.
+ *
+ * Planners in Plan also place things by hand: "Move pin" on a card, or
+ * "Place on map" in the list of what has no location yet, then a tap on the
+ * map (and a drag to adjust) and Save (see `placeOnMapChanges`).
  */
 export function MapView() {
   const t = useText("trips.trip.guides.map");
@@ -246,6 +341,15 @@ export function MapView() {
   const cardRef = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState<MapUnavailableReason | null>(null);
   const configured = useMapConfigured();
+  const { open: openMap, opening } = useOpenMap();
+  const canLookUp = useMapSettings()?.lookups === true;
+
+  useKeepPlacesFresh(isEditing && canLookUp && trip.places.some((place) => place.coordinateSource === "google_places" && place.coordinates));
+  const [placing, setPlacing] = useState<Placing | null>(null);
+  const [newPlaceId, setNewPlaceId] = useState(() => crypto.randomUUID());
+  const mapRef = useRef<HTMLDivElement>(null);
+  const { isSaving, save } = useSaveTripChanges();
+  const versionOf = useRecordVersion();
 
   const all = useMemo(() => getMapFeatures(trip, { kind: "trip" }, { includeUnusedPlaces }), [includeUnusedPlaces, trip]);
   const legendDays = useMemo(
@@ -255,10 +359,11 @@ export function MapView() {
   // A day that left the map (deleted, or its places moved) falls back to all days.
   const activeDay = legendDays.some((day) => day.sectionId === dayFilter) ? dayFilter : null;
   const shown = useMemo(() => (activeDay ? getMapFeatures(trip, { kind: "day", sectionId: activeDay }) : all), [activeDay, all, trip]);
-  const selected = shown.markers.find((marker) => marker.id === selectedId) ?? null;
+  // While something is being placed the map is for picking its spot: no card, and pins don't open one.
+  const selected = placing ? null : shown.markers.find((marker) => marker.id === selectedId) ?? null;
   const stacked = shown.markers.filter((marker) => marker.id !== selectedId && stackIds.includes(marker.id));
 
-  const markers = useMemo<MapCanvasMarker[]>(() => shown.markers.map((marker, index) => {
+  const pins = useMemo<MapCanvasMarker[]>(() => shown.markers.map((marker, index) => {
     const pin = describePin(marker);
     const isSelected = marker.id === selectedId;
     const label = pin.variant === "stay"
@@ -274,6 +379,22 @@ export function MapView() {
       zIndex: isSelected ? SELECTED_Z : (pin.label === null ? 0 : shown.markers.length) + shown.markers.length - index,
     };
   }), [selectedId, shown, t]);
+  // A pin being moved leaves its old spot; the spot picked so far wears the placing pin.
+  const markers = useMemo<MapCanvasMarker[]>(() => (placing
+    ? [
+      ...pins.filter((pin) => placing.target.type !== "place" || pin.id !== placing.target.placeId),
+      ...(placing.position
+        ? [{
+          content: <PlacingPinView />,
+          draggable: true,
+          id: PLACING_ID,
+          label: t("placing.pin", { name: placing.target.name }),
+          position: placing.position,
+          zIndex: SELECTED_Z + 1,
+        }]
+        : []),
+    ]
+    : pins), [pins, placing, t]);
 
   const routes = useMemo<MapCanvasRoute[]>(() => shown.routes.map((route) => ({
     color: route.color,
@@ -290,6 +411,116 @@ export function MapView() {
   }, []);
   const missingCount = all.missing.length;
 
+  const startPlacing = (target: PlacingTarget, position: MapPosition | null = null) => {
+    setPlacing({ found: null, position, target });
+    // Placing needs the map: asking to place something is asking for the map.
+    openMap();
+    // The list is below the map; bring the map back into view to pick the spot.
+    mapRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  };
+  const pickSpot = useCallback((position: MapPosition) => {
+    setPlacing((current) => current && { ...current, found: null, position });
+    setSelectedId(null);
+  }, []);
+  const dropPin = useCallback((id: string, position: MapPosition) => {
+    if (id === PLACING_ID) {
+      setPlacing((current) => current && { ...current, found: null, position });
+    }
+  }, []);
+  const showFound = useCallback((found: LocatedPlace) => {
+    setPlacing((current) => current && { ...current, found, position: found.position });
+  }, []);
+  const savePlacing = async () => {
+    if (!placing?.position) {
+      return;
+    }
+
+    const changes = placeOnMapChanges({
+      found: placing.found ?? undefined, newPlaceId, position: placing.position, target: placing.target, trip, versionOf,
+    });
+
+    if (await save(changes, { toastOnError: "save" })) {
+      setPlacing(null);
+      setNewPlaceId(crypto.randomUUID());
+    }
+  };
+  /*
+   * Everything a lookup found. Places first, so a record at the same Google
+   * place as one of them (the hotel and its check-in entry, say) is linked
+   * to it instead of getting a pin of its own on the same spot.
+   */
+  const saveFound = async (found: FoundLocation[]) => {
+    const placeAt = new Map(trip.places.flatMap((place) => (
+      place.googlePlaceId && place.coordinates ? [[place.googlePlaceId, place.id] as const] : []
+    )));
+    let created = 0;
+    // What an earlier, partly failed save already placed is not placed again.
+    const stillMissing = new Set(all.missing.map(missingKey));
+    const wanted = found.filter((entry) => stillMissing.has(entry.key))
+      .sort((a, b) => Number(b.target.type === "place") - Number(a.target.type === "place"));
+    const changes = wanted.flatMap((entry) => {
+      const { googlePlaceId } = entry.found;
+      const linkTo = entry.target.type === "place" ? undefined : placeAt.get(googlePlaceId);
+      const placeId = entry.target.type === "place" ? entry.target.placeId : linkTo ?? crypto.randomUUID();
+      const built = placeOnMapChanges({
+        found: entry.found,
+        linkTo,
+        newPlaceId: placeId,
+        position: entry.found.position,
+        sortOrder: trip.places.length + created,
+        target: entry.target,
+        trip,
+        versionOf,
+      });
+
+      if (built.length > 0 && !placeAt.has(googlePlaceId)) {
+        placeAt.set(googlePlaceId, placeId);
+      }
+
+      created += built.some((change) => change.entity === "place" && change.op === "create") ? 1 : 0;
+
+      return built;
+    });
+
+    // A drive whose start and end were both found is one record changed twice: as one change, or the second is
+    // stale. The one change sits where the later of the two was, after both of the places it names are created.
+    const lastUpdate = new Map<string, number>();
+
+    changes.forEach((change, index) => {
+      if (change.op === "update" && "id" in change) {
+        lastUpdate.set(`${change.entity}:${change.id}`, index);
+      }
+    });
+
+    const fieldsOf = new Map<string, object>();
+    const merged = changes.flatMap((change, index): TripChange[] => {
+      if (change.op !== "update" || !("id" in change) || !("fields" in change)) {
+        return [change];
+      }
+
+      const key = `${change.entity}:${change.id}`;
+      const fields = { ...fieldsOf.get(key), ...change.fields };
+
+      fieldsOf.set(key, fields);
+
+      return lastUpdate.get(key) === index ? [{ ...change, fields } as TripChange] : [];
+    });
+
+    // A long list is saved in parts, each inside the size of one change set. A place is always created before
+    // the change that names it, so a part never needs a later one.
+    for (let start = 0; start < merged.length; start += SAVE_CHUNK) {
+      const end = Math.min(start + SAVE_CHUNK, merged.length);
+
+      if (!await save(merged.slice(start, end), { toastOnError: "save" })) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+  // Planners can place things on an empty map; everyone else is told there is nothing on it yet.
+  const canPlace = isEditing && missingCount > 0;
+
   return (
     <GuidePage description={t("description")} icon={MapPinnedIcon} title={t("title")}>
       {/* Above the switch below: a map library can throw while its map is being removed (see `MapErrorBoundary`). */}
@@ -297,7 +528,7 @@ export function MapView() {
         {unavailable || !configured
         // A failed load may pass (no connection); a refused key or a spent quota fails again at once.
           ? <MapUnavailable onRetry={unavailable === "failed" ? () => setUnavailable(null) : undefined} />
-          : all.markers.length === 0
+          : all.markers.length === 0 && !canPlace && !placing
             ? <GuideEmpty>{t("empty")}</GuideEmpty>
             : (
               <>
@@ -311,25 +542,46 @@ export function MapView() {
                     }}
                   />
                 )}
-                <div className="relative">
+                {placing && (
+                  <PlacingBar
+                    // A fresh search for each thing placed.
+                    key={JSON.stringify(placing.target)}
+                    hasSpot={placing.position !== null}
+                    isFound={placing.found !== null}
+                    isSaving={isSaving}
+                    name={placing.target.name}
+                    onCancel={() => setPlacing(null)}
+                    onFound={canLookUp ? showFound : undefined}
+                    onSave={() => void savePlacing()}
+                  />
+                )}
+                <div ref={mapRef} className="relative scroll-mt-20">
                   {/* On a phone the map ends above the tab bar without scrolling; from `sm` it takes most of the window. */}
                   <div
                     aria-label={t("canvas")}
                     className="h-[max(20rem,calc(100svh-29rem))] overflow-hidden rounded-2xl border border-border bg-muted sm:h-[min(65svh,40rem)]"
                     role="region"
                   >
-                    <TripMapCanvas
-                    // The filter only: a place added or removed must not move the view (see `MapCanvasProps.fitKey`).
-                      fitKey={activeDay ?? "all"}
-                      markers={markers}
-                      overlay={cardRef}
-                      routes={routes}
-                      selectedId={selected?.id ?? null}
-                      theme={resolvedTheme === "dark" ? "dark" : "light"}
-                      onBackgroundClick={deselect}
-                      onMarkerClick={selectMarker}
-                      onUnavailable={setUnavailable}
-                    />
+                    {opening.status === "open"
+                      ? (
+                        <MapAccessProvider value={opening.access}>
+                          <TripMapCanvas
+                            // The filter only: a place added or removed must not move the view (see `MapCanvasProps.fitKey`).
+                            fitKey={activeDay ?? "all"}
+                            focus={placing?.found?.position ?? null}
+                            markers={markers}
+                            overlay={cardRef}
+                            routes={routes}
+                            selectedId={selected?.id ?? null}
+                            theme={resolvedTheme === "dark" ? "dark" : "light"}
+                            onBackgroundClick={pickSpot}
+                            onMarkerClick={placing ? ignoreMarker : selectMarker}
+                            onMarkerDragEnd={dropPin}
+                            onUnavailable={setUnavailable}
+                          />
+                        </MapAccessProvider>
+                      )
+                      : opening.status !== "unconfigured" && <MapNotOpen status={opening.status} onOpen={openMap} />}
                   </div>
                   {/*
                   Over the map, so the card is in view where the pin was tapped: along the top on phones, a corner card from `sm`.
@@ -350,6 +602,9 @@ export function MapView() {
                         stacked={stacked}
                         trip={trip}
                         onClose={deselect}
+                        onMove={isEditing
+                          ? () => startPlacing({ name: selected.place.name, placeId: selected.id, type: "place" }, selected.position)
+                          : undefined}
                         onSelect={setSelectedId}
                       />
                     </div>
@@ -358,7 +613,9 @@ export function MapView() {
               </>
             )}
       </MapErrorBoundary>
-      {isEditing && missingCount > 0 && <p className="text-sm text-muted-foreground">{t("missing", { count: missingCount })}</p>}
+      {canPlace && (unavailable || !configured
+        ? <p className="text-sm text-muted-foreground">{t("missing", { count: missingCount })}</p>
+        : <MissingLocations disabled={placing !== null || isSaving} missing={all.missing} onPlace={startPlacing} onSaveFound={canLookUp ? saveFound : undefined} />)}
     </GuidePage>
   );
 }

@@ -641,4 +641,70 @@ describe("trip service against the database", () => {
 
     expect(JSON.stringify(await exportOf(tripId))).not.toContain(ids.lodge);
   });
+
+  it("keeps Google coordinates inside their 30 days: recorded on save, refreshed when old, out of saved versions", async () => {
+    const tripId = await importRichTrip();
+    const cafe = (await service.getTrip(member, tripId)).trip.places.find((place) => place.name === "Blue Door Cafe");
+    const googlePlaceId = "ChIJtestPlaceId0001";
+    const locate = vi.fn(async (id: string): Promise<{ googlePlaceId: string, position: { lat: number, lng: number } } | null> => (
+      { googlePlaceId: id, position: { lat: -44.75, lng: 169.25 } }
+    ));
+    const places = { find: vi.fn(), locate, suggest: vi.fn() };
+    const placeOf = async () => (await service.getTrip(member, tripId)).trip.places.find((place) => place.id === cafe?.id);
+
+    if (!cafe) {
+      throw new Error("The fixture has no Blue Door Cafe");
+    }
+
+    await service.applyChanges(member, tripId, {
+      changes: [{
+        entity: "place", fields: { coordinateSource: "google_places", googlePlaceId, lat: -44.7, lng: 169.1 }, id: cafe.id, op: "update",
+      }],
+      expectedRevision: null,
+    });
+
+    // Just fetched: nothing to refresh, and nothing asked of Google.
+    expect(await createTripService({ places, repository }).refreshPlaces(member, tripId)).toEqual({ more: false, refreshed: 0, removed: 0 });
+    expect(locate).not.toHaveBeenCalled();
+
+    // A saved version holds the Google id, not Google's coordinates.
+    await service.saveSnapshot(member, tripId, { name: "With a Google place" });
+
+    const [snapshot] = await repository.listSnapshots(tripId);
+    const saved = await repository.getSnapshotDocument(tripId, snapshot.id) as TripDocument;
+
+    expect(saved.places.find((place) => place.id === cafe.id)).toMatchObject({ googlePlaceId });
+    expect(saved.places.find((place) => place.id === cafe.id)).not.toHaveProperty("coordinates");
+
+    // Three weeks on, a planner opens the map: fetched again by id.
+    const later = createTripService({ now: () => new Date(Date.now() + 22 * 24 * 60 * 60 * 1000), places, repository });
+
+    expect(await later.refreshPlaces(member, tripId)).toEqual({ more: false, refreshed: 1, removed: 0 });
+    expect(locate).toHaveBeenCalledWith(googlePlaceId);
+    expect(await placeOf()).toMatchObject({ coordinateSource: "google_places", coordinates: { lat: -44.75, lng: 169.25 } });
+
+    // Moved by hand, the coordinates are the planner's own and are never refreshed.
+    await service.applyChanges(member, tripId, {
+      changes: [{
+        entity: "place", fields: { coordinateSource: "manual", lat: -44.76, lng: 169.26 }, id: cafe.id, op: "update",
+      }],
+      expectedRevision: null,
+    });
+    expect(await later.refreshPlaces(member, tripId)).toEqual({ more: false, refreshed: 0, removed: 0 });
+
+    // Google's again, then Google forgets the place: the coordinates go, the id stays.
+    await service.applyChanges(member, tripId, {
+      changes: [{
+        entity: "place", fields: { coordinateSource: "google_places", lat: -44.7, lng: 169.1 }, id: cafe.id, op: "update",
+      }],
+      expectedRevision: null,
+    });
+    locate.mockResolvedValueOnce(null);
+    expect(await later.refreshPlaces(member, tripId)).toEqual({ more: false, refreshed: 0, removed: 1 });
+
+    const gone = await placeOf();
+
+    expect(gone).toMatchObject({ googlePlaceId });
+    expect(gone).not.toHaveProperty("coordinates");
+  });
 });

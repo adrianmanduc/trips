@@ -1,6 +1,6 @@
 import "server-only";
 
-import { authorize, authorizeMember } from "@/features/access/authorize";
+import { AccessDeniedError, authorize, authorizeMember } from "@/features/access/authorize";
 import { actorOf, permissionsOf } from "@/features/access/viewer";
 
 import { daysBetween, eachDate } from "@/utils/calendar-dates";
@@ -8,6 +8,7 @@ import { daysBetween, eachDate } from "@/utils/calendar-dates";
 import { resolveTripDay, tripDayInput } from "../domain/current-day";
 import { planDateRangeChange } from "../domain/date-range";
 import { localDateAt } from "../domain/local-time";
+import { mapsUrlSearchText, parseMapsUrl } from "../domain/maps-url";
 import { VIEWER_SNAPSHOT_FORMAT, parseTripDocument, parseTripDocumentValue } from "../domain/parse-trip-document";
 import { projectTrip } from "../domain/project-trip";
 import { remapTripIds } from "../domain/remap-ids";
@@ -17,22 +18,33 @@ import { tripPhase } from "../domain/trip-list";
 import { validateTripDocument } from "../domain/validate-trip-document";
 import { TRIP_SCHEMA_VERSION, sectionSchema, tripDocumentSchema } from "../schema/trip-document";
 
-import { TripError } from "./errors";
+import { MapAccessError, TripError } from "./errors";
 import { applyOperations } from "./persistence/apply-operations";
 import { toDatabaseOperations } from "./persistence/change-columns";
 import { dateRangeOperations } from "./persistence/date-range-operations";
 import { documentToSnapshot, snapshotToDocument } from "./persistence/document-snapshot";
 import { assertSnapshotConstraints } from "./persistence/snapshot-constraints";
+import { PlacesLookupError, createPlacesLookup } from "./places-lookup";
+import { mapLoadLimits, refuseAllUsage } from "./usage";
 
 import type { TripChangeOperation, TripSnapshot } from "./persistence/trip-snapshot";
+import type { PlacesLookup } from "./places-lookup";
 import type { StoredTripSnapshot, TripsRepository } from "./repository";
+import type { UsageMeter } from "./usage";
 import type { NextTripWindow } from "../domain/date-range";
-import type { CreateTripRequest } from "../schema/requests";
+import type {
+  CreateTripRequest, PlaceFindTarget, PlaceLocateRequest, PlaceSuggestRequest
+} from "../schema/requests";
 import type { TripChangeSet } from "../schema/trip-changes";
 import type { TodoStatus, TripDocument } from "../schema/trip-document";
 import type {
   DateRangePreview,
+  FoundTarget,
   ImportPreview,
+  LocatedPlace,
+  MapAccess,
+  PlaceSuggestion,
+  PlacesRefreshResult,
   RestorePreview,
   TodoStatusResult,
   TripListItem,
@@ -45,6 +57,12 @@ import type { Viewer } from "@/features/access/viewer";
 type TripServiceDependencies = {
   /** Scoped to the viewer's workspace (see `server/context.ts`). */
   repository: TripsRepository,
+  /** Google place lookups; without it they answer "not set up". Only the members' web context has one. */
+  places?: PlacesLookup,
+  /** Counts what is billed (map loads) against the application's caps; without it every such use is refused. */
+  usage?: UsageMeter,
+  /** What the browser needs to draw a map (the browser key), or null when maps are not set up. */
+  mapAccess?: () => MapAccess | null,
   now?: () => Date,
   newId?: () => string
 };
@@ -65,6 +83,20 @@ function assertValidSnapshot(snapshot: TripSnapshot): void {
   }
 
   assertSnapshotConstraints(snapshot);
+}
+
+/**
+ * Looking places up with Google is billed to the project, so it has a
+ * permission of its own and is for signed-in members editing the trip:
+ * never a share link, and never anything that is not a member (MCP).
+ */
+function authorizeLookup(viewer: Viewer, tripId: string) {
+  authorize(viewer, "trip.edit", tripId);
+  authorize(viewer, "places.lookup", tripId);
+
+  if (viewer.kind !== "member") {
+    throw new AccessDeniedError("forbidden");
+  }
 }
 
 /** Snapshots hold the whole trip, private details included. */
@@ -110,6 +142,37 @@ function withCurrentTicks(restored: TripSnapshot, current: TripSnapshot): TripSn
   };
 }
 
+/**
+ * Google lets its coordinates be kept for 30 days. They are fetched again
+ * once they are this old, which leaves days for a planner to open the map
+ * before the nightly clean-up removes them (see the expiry migration).
+ */
+const REFRESH_AFTER_MS = 21 * 24 * 60 * 60 * 1000;
+/** How many places one refresh request fetches again; the browser asks again while more are due. */
+const REFRESH_BATCH = 20;
+
+const roundCoordinate = (value: number) => Number(value.toFixed(6));
+
+/**
+ * A saved version outlives Google's 30-day limit, so it holds no coordinates
+ * that came from Google: those places keep their Google id, and one lookup
+ * after a restore puts them back on the map.
+ */
+function withoutFetchedCoordinates(document: TripDocument): TripDocument {
+  return {
+    ...document,
+    places: document.places.map((place) => {
+      if (place.coordinateSource !== "google_places") {
+        return place;
+      }
+
+      const { coordinateSource: _source, coordinates: _coordinates, ...rest } = place;
+
+      return rest;
+    }),
+  };
+}
+
 /** Only a moved-on trip revision is worth a retry; other conflicts would fail the same way again. */
 const isStaleRevision = (error: unknown) => error instanceof TripError && error.details?.code === "stale";
 
@@ -120,9 +183,12 @@ const isStaleRevision = (error: unknown) => error instanceof TripError && error.
  * in UI code.
  */
 export function createTripService({
+  mapAccess = () => null,
   newId = () => globalThis.crypto.randomUUID(),
   now = () => new Date(),
+  places = createPlacesLookup({ apiKey: "", claim: () => Promise.resolve(false) }),
   repository,
+  usage = refuseAllUsage,
 }: TripServiceDependencies) {
   async function loadSnapshot(tripId: string): Promise<StoredTripSnapshot> {
     const snapshot = await repository.getSnapshot(tripId);
@@ -240,7 +306,7 @@ export function createTripService({
 
     await repository.saveSnapshot(tripId, {
       actorId: actorOf(viewer),
-      document: snapshotToDocument(snapshot),
+      document: withoutFetchedCoordinates(snapshotToDocument(snapshot)),
       expectedRevision,
       id: newId(),
       keepSnapshotId,
@@ -434,8 +500,217 @@ export function createTripService({
 
       const operations = toDatabaseOperations(changeSet.changes);
       const revision = await writeOperations(viewer, tripId, changeSet.expectedRevision, () => operations);
+      // Coordinates saved as Google's start their 30 days now.
+      const fetched = operations.flatMap((operation) => (
+        operation.table === "trip_places" && operation.op !== "delete" && operation.row.coordinate_source === "google_places"
+          ? [operation.op === "insert" ? operation.row.id : operation.id]
+          : []
+      ));
+
+      if (fetched.length > 0) {
+        await repository.markPlacesFetched(tripId, fetched);
+      }
 
       return { revision };
+    },
+
+    /**
+     * What the browser needs to draw this trip's map: the map key. Asked for
+     * when a map is about to be shown, never with the page, and counted
+     * against the application's caps on map loads first: past a cap the key
+     * is not handed out. Members and share links are counted apart.
+     */
+    async openMap(viewer: Viewer, tripId: string): Promise<MapAccess> {
+      authorize(viewer, "trip.view", tripId);
+      await loadSnapshot(tripId);
+
+      const access = mapAccess();
+
+      if (!access) {
+        throw new MapAccessError("not_configured");
+      }
+
+      if (!await usage.claim("map_load", mapLoadLimits(viewer))) {
+        throw new MapAccessError("limit");
+      }
+
+      return access;
+    },
+
+    /**
+     * Place suggestions for what a planner is typing, inside the trip's
+     * countries. Editors only: every request is billed to the project.
+     */
+    async suggestPlaces(viewer: Viewer, tripId: string, input: PlaceSuggestRequest): Promise<PlaceSuggestion[]> {
+      authorizeLookup(viewer, tripId);
+
+      const { trip } = await loadSnapshot(tripId);
+
+      return places.suggest({ ...input, countries: trip.countries ?? [] });
+    },
+
+    /** Where a Google place is, to put it on the trip's map. */
+    async locatePlace(viewer: Viewer, tripId: string, input: PlaceLocateRequest): Promise<LocatedPlace> {
+      authorizeLookup(viewer, tripId);
+      await loadSnapshot(tripId);
+
+      const located = await places.locate(input.googlePlaceId, input.sessionToken);
+
+      if (!located) {
+        throw TripError.notFound();
+      }
+
+      return located;
+    },
+
+    /**
+     * Looks up what the trip names but has no location for: a place without
+     * coordinates, or a record with no place (a hotel, a drive's stop, start
+     * or end, a timeline entry). What to search for is read from the trip,
+     * never taken from the request: a Google id it carries, else the words of
+     * its Maps link, else its name and whatever says where it is. Nothing is
+     * saved; the planner reviews what was found first, since a name can match
+     * the wrong place.
+     *
+     * When the application's cap on lookups is reached part-way, the ones
+     * already looked up are still answered and the others are left out (they
+     * were not looked for, which is not "not found"). Only when none could be
+     * looked up is the cap reported.
+     */
+    async findPlaces(viewer: Viewer, tripId: string, targets: PlaceFindTarget[]): Promise<FoundTarget[]> {
+      authorizeLookup(viewer, tripId);
+
+      const snapshot = await loadSnapshot(tripId);
+      const country = snapshot.trip.countries?.length === 1 ? snapshot.trip.countries[0] : undefined;
+      const words = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ");
+      // Google's region setting only leans a search towards the country, and a bare name ("Bike hire") is
+      // otherwise matched near wherever the server is. Naming the trip's one country in the words fixes that.
+      const countryName = country ? new Intl.DisplayNames(["en"], { type: "region" }).of(country) : undefined;
+      const inCountry = (text: string) => (
+        countryName && !text.toLowerCase().includes(countryName.toLowerCase()) ? `${text}, ${countryName}` : text
+      );
+
+      /** What to look the target up by; null when it is gone or already has a location. */
+      const lookupOf = (target: PlaceFindTarget): { googlePlaceId?: string | null, text: string } | null => {
+        switch (target.type) {
+          case "place": {
+            const place = snapshot.places.find((row) => row.id === target.placeId);
+
+            return place && place.lat === null
+              ? {
+                googlePlaceId: place.google_place_id ?? (place.maps_url ? parseMapsUrl(place.maps_url).googlePlaceId : undefined),
+                text: (place.maps_url && mapsUrlSearchText(place.maps_url)) || words(place.name, place.locality),
+              }
+              : null;
+          }
+          case "stay": {
+            const stay = snapshot.accommodations.find((row) => row.id === target.accommodationId);
+
+            return stay && !stay.place_id ? { text: words(stay.name, stay.address ?? stay.area) } : null;
+          }
+          case "stop": {
+            const stop = snapshot.driving_stops.find((row) => row.id === target.stopId);
+
+            return stop && !stop.place_id ? { text: stop.label } : null;
+          }
+          case "routeEnd": {
+            const plan = snapshot.driving_plans.find((row) => row.id === target.drivingPlanId);
+            const [text, placeId] = target.end === "origin"
+              ? [plan?.origin_text, plan?.origin_place_id]
+              : [plan?.destination_text, plan?.destination_place_id];
+
+            return text && !placeId ? { text } : null;
+          }
+          default: {
+            const item = snapshot.items.find((row) => row.id === target.itemId);
+
+            return item && !snapshot.item_places.some((link) => link.item_id === item.id)
+              ? { googlePlaceId: item.google_place_id, text: item.location ?? item.title }
+              : null;
+          }
+        }
+      };
+
+      let limit: PlacesLookupError | null = null;
+      const results = await Promise.all(targets.map(async (target, index): Promise<FoundTarget | null> => {
+        const lookup = lookupOf(target);
+
+        if (!lookup) {
+          return { found: null, index };
+        }
+
+        try {
+          // An id the trip carries can be stale or mistyped: when Google doesn't know it, the words are tried.
+          const byId = lookup.googlePlaceId ? await places.locate(lookup.googlePlaceId) : null;
+          const searched = byId ? null : await places.find(inCountry(lookup.text), country);
+
+          return { found: byId ?? (searched ? await places.locate(searched) : null), index };
+        } catch (error) {
+          if (error instanceof PlacesLookupError && error.reason === "limit") {
+            limit = error;
+
+            return null;
+          }
+
+          throw error;
+        }
+      }));
+      const lookedUp = results.filter((result): result is FoundTarget => result !== null);
+
+      if (limit && !lookedUp.some((result) => result.found)) {
+        throw limit as PlacesLookupError;
+      }
+
+      return lookedUp;
+    },
+
+    /**
+     * Fetches again, by their Google id, the coordinates that are getting
+     * old, so they never pass Google's 30-day limit while the trip is in use.
+     * A place Google no longer knows loses its coordinates. Called when a
+     * planner opens the map; when lookups are down nothing changes, and the
+     * nightly clean-up removes what was not refreshed in time.
+     */
+    async refreshPlaces(viewer: Viewer, tripId: string): Promise<PlacesRefreshResult> {
+      authorizeLookup(viewer, tripId);
+
+      const stale = await repository.stalePlaces(tripId, new Date(now().getTime() - REFRESH_AFTER_MS), REFRESH_BATCH + 1);
+      const batch = stale.slice(0, REFRESH_BATCH);
+
+      if (batch.length === 0) {
+        return { more: false, refreshed: 0, removed: 0 };
+      }
+
+      const located = await Promise.all(batch.map(async (place) => ({
+        found: place.googlePlaceId ? await places.locate(place.googlePlaceId) : null,
+        id: place.id,
+      })));
+      const operations = located.map(({ found, id }): TripChangeOperation => ({
+        id,
+        op: "update",
+        row: found
+          ? {
+            coordinate_source: "google_places",
+            google_place_id: found.googlePlaceId,
+            lat: roundCoordinate(found.position.lat),
+            lng: roundCoordinate(found.position.lng),
+          }
+          : { coordinate_source: null, lat: null, lng: null },
+        table: "trip_places",
+      }));
+
+      // A place deleted since it was listed is left out.
+      await writeOperations(viewer, tripId, null, (snapshot) => operations.filter((operation) => (
+        "id" in operation && snapshot.places.some((place) => place.id === operation.id)
+      )));
+
+      const refreshed = located.filter((entry) => entry.found).map((entry) => entry.id);
+
+      if (refreshed.length > 0) {
+        await repository.markPlacesFetched(tripId, refreshed);
+      }
+
+      return { more: stale.length > batch.length, refreshed: refreshed.length, removed: located.length - refreshed.length };
     },
 
     async setTodoStatus(viewer: Viewer, tripId: string, todoId: string, status: TodoStatus): Promise<TodoStatusResult> {
@@ -522,7 +797,7 @@ export function createTripService({
         try {
           await repository.saveSnapshot(tripId, {
             actorId: actorOf(viewer),
-            document: snapshotToDocument(snapshot),
+            document: withoutFetchedCoordinates(snapshotToDocument(snapshot)),
             expectedRevision: snapshot.revision,
             id,
             keepSnapshotId: null,

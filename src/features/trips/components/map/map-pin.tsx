@@ -57,6 +57,22 @@ export function DayColorDisc({ className, color, number }: { color: number | nul
   );
 }
 
+/** The pin of something being placed: larger than any other and in the brand colour, so it reads as the one to drag. */
+export function PlacingPinView() {
+  return (
+    <span aria-hidden="true" className="flex cursor-grab p-1 active:cursor-grabbing">
+      <span
+        className={`
+          flex size-9 items-center justify-center rounded-full border-2 border-white bg-brand text-brand-foreground shadow-lg ring-2 ring-foreground
+          ring-offset-1 ring-offset-background
+        `}
+      >
+        <MapPinIcon className="size-4.5" />
+      </span>
+    </span>
+  );
+}
+
 /**
  * A marker as drawn on the map (see `describePin`): the colour is the day,
  * the number the visiting order, the shape the kind of stop. Decorative; the

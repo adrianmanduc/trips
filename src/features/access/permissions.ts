@@ -14,6 +14,9 @@ export const PERMISSIONS = [
   "trip.share.manage",
   "trip.export.full",
   "trip.delete",
+  // Looking places up with Google, which is billed to the project. Members only: no share level has it,
+  // and a future MCP scope must not either.
+  "places.lookup",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
