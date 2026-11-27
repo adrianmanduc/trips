@@ -94,8 +94,10 @@ function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "mark
     fitted.current = fitKey;
 
     const bounds = new core.LatLngBounds();
+    // Airports the trip only flies through stay out of the frame, unless they are all there is.
+    const framed = markers.filter((marker) => marker.fit !== false);
 
-    markers.forEach((marker) => bounds.extend(marker.position));
+    (framed.length > 0 ? framed : markers).forEach((marker) => bounds.extend(marker.position));
     map.fitBounds(bounds, FIT_PADDING);
 
     // One spot would zoom all the way in; step back once the fit has settled.
@@ -206,6 +208,25 @@ function LoadWatcher({ onUnavailable }: Pick<MapCanvasProps, "onUnavailable">) {
 function Route({ route }: { route: MapCanvasRoute }) {
   const color = useMemo(() => routeColor(route.color), [route.color]);
   const line = route.encodedPolyline ? { encodedPath: route.encodedPolyline } : { path: route.path };
+
+  if (route.kind === "flight") {
+    // A dot every few pixels along the great circle: a flight path, not a road.
+    return (
+      <Polyline
+        {...line}
+        geodesic
+        clickable={false}
+        icons={[{
+          icon: {
+            fillColor: color, fillOpacity: 0.95, path: "M -1,0 a 1,1 0 1,0 2,0 a 1,1 0 1,0 -2,0", scale: 2, strokeOpacity: 0,
+          },
+          offset: "0",
+          repeat: "10px",
+        }]}
+        strokeOpacity={0}
+      />
+    );
+  }
 
   return route.dashed
     // Google has no dashed stroke: hide the line and repeat a short dash along it.

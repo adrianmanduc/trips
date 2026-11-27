@@ -1242,6 +1242,11 @@ is therefore slice 3, straight after the first map, not the last step.
   hotel and drive; a pin opens that place on the trip map; one counted load, on demand in Plan), present only when
   the day has something to draw. A timeline place with a location links to the trip map. Pins come from one hook
   (`useMapPins`) and the "Show map" gate is shared (`MapNotOpen`).
+- **Flights on the map (done).** A timeline flight with two or more places draws a dotted arc (geodesic) from
+  airport to airport in its day's colour, on the trip map and its day's map, never on the guides' maps. Airports
+  are passed through, not visited: they carry no number. On the whole-trip map an airport only flights use is drawn
+  but left out of the frame (`MapMarker.frame`, `MapCanvasMarker.fit`), so the view frames the trip on the ground; a
+  day's map frames everything. Routes carry `kind` and `id` (`toCanvasRoutes` maps them for every map).
 - **M3-4b Map everywhere (next).** A sticky map panel beside the
   list on desktop and on the Hotels, Driving and Restaurants guides; "Show on map" on the remaining
   entries (hotels, drives, restaurants) and list-to-marker highlighting. Drives stay dashed straight lines between their

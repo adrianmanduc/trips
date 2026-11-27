@@ -360,8 +360,8 @@ describe("guide editing (Plan)", () => {
     const guide = renderGuide(<RestaurantsView />, { page: "restaurants" });
     mocks.getTrip.mockResolvedValue(memberModel);
 
-    // Planners also reach the trip's other places here.
-    expect(guide.getByText("Lakefront car park")).not.toBeNull();
+    // The page is about eating: sights, parking and the like are managed on the Map page.
+    expect(guide.queryByText("Lakefront car park")).toBeNull();
     fireEvent.click(guide.getByRole("button", { name: "Add place" }));
     const sheet = within(await screen.findByRole("dialog"));
     fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Fish shack" } });

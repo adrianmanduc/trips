@@ -29,7 +29,9 @@ export type MapCanvasMarker = {
   /** The pin, centred on the position. */
   content: ReactNode,
   /** The person can drag it; where they drop it is reported by `onMarkerDragEnd`. */
-  draggable?: boolean
+  draggable?: boolean,
+  /** False: drawn, but left out when the view is fitted (unless every marker is). Default true. */
+  fit?: boolean
 };
 
 export type MapCanvasRoute = {
@@ -41,7 +43,9 @@ export type MapCanvasRoute = {
   /** Day colour 1 … DAY_COLOR_COUNT (the `--day-N` CSS variable), or null for neutral. */
   color: number | null,
   /** A straight-line stand-in for a road route. */
-  dashed: boolean
+  dashed: boolean,
+  /** A flight: drawn as a dotted arc along the earth's curve, so it never reads as a road. Default a drive. */
+  kind?: "drive" | "flight"
 };
 
 /**

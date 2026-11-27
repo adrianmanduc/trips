@@ -37,13 +37,13 @@ const TAB = `
 const ACTIVE = "bg-brand-subtle text-foreground [&>svg]:text-brand";
 
 /** Pages reached from the More sheet. */
-const MORE_PAGES = ["todos", "resources", "settings", "preview"];
+const MORE_PAGES = ["todos", "budget", "resources", "settings", "preview"];
 
 /** Guides the bar already reaches (their own tab, or More), so the Guides sheet leaves them out. */
-const TABBED_GUIDES: readonly TripGuide[] = ["summary", "map", "todos", "resources"];
+const TABBED_GUIDES: readonly TripGuide[] = ["summary", "map", "todos", "budget", "resources"];
 
 /** While Today has Summary's tab, Summary is listed among the guides. */
-const GUIDES_BESIDE_TODAY: readonly TripGuide[] = ["map", "todos", "resources"];
+const GUIDES_BESIDE_TODAY: readonly TripGuide[] = ["map", "todos", "budget", "resources"];
 
 function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) {
   return (
@@ -57,7 +57,7 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
 /**
  * The trip's navigation on phones and tablets (below `lg`, where the
  * sidebar is hidden), within thumb reach: Summary, Days and
- * Guides (both as sheets), Map and More (To-dos, Resources, Settings, the
+ * Guides (both as sheets), Map and More (To-dos, Budget, Resources, Settings, the
  * other layout, download). In Travel while the trip is in progress, Today
  * takes Summary's place (Summary moves into the Guides sheet). Five tabs is
  * the limit: the Map took the To-dos tab, and To-dos moved into More.

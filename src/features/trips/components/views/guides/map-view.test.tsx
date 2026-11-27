@@ -750,4 +750,46 @@ describe("MapView", () => {
       expect(mocks.props?.selectedId).toBeNull();
     });
   });
+
+  describe("managing places from the map", () => {
+    it("opens a place to edit from its card, and from the list of what has no location", async () => {
+      const page = renderMap();
+
+      fireEvent.click(page.getByRole("button", { name: "2. Cliff Lookout" }));
+      fireEvent.click(within(page.getByRole("region", { name: "Cliff Lookout" })).getByRole("button", { name: "Edit place" }));
+
+      const sheet = within(await screen.findByRole("dialog"));
+
+      expect((sheet.getByLabelText("Name") as HTMLInputElement).value).toBe("Cliff Lookout");
+      cleanup();
+
+      // A place without a location is not a pin, so it is edited from the list.
+      const unplaced: TripReadModel = {
+        ...member,
+        trip: { ...pinned, places: pinned.places.map(({ coordinates, ...place }) => (place.id === ids.cafeA ? place : { ...place, coordinates })) },
+      };
+      const second = renderMap({ model: unplaced });
+
+      fireEvent.click(second.getByRole("button", { name: "Edit Blue Door Cafe" }));
+      expect((within(await screen.findByRole("dialog")).getByLabelText("Name") as HTMLInputElement).value).toBe("Blue Door Cafe");
+    });
+
+    it("adds a place from the map page", async () => {
+      const page = renderMap();
+
+      fireEvent.click(page.getByRole("button", { name: "Add place" }));
+      expect(within(await screen.findByRole("dialog")).getByRole("heading", { name: "Add place" })).toBeTruthy();
+    });
+
+    it("offers none of it in Travel or to a share-link viewer", () => {
+      for (const options of [{ layout: "travel" as const }, { model: viewer }]) {
+        const page = renderMap(options);
+
+        expect(page.queryByRole("button", { name: "Add place" })).toBeNull();
+        fireEvent.click(within(page.getByTestId("canvas")).getAllByRole("button")[0]);
+        expect(page.queryByRole("button", { name: "Edit place" })).toBeNull();
+        cleanup();
+      }
+    });
+  });
 });

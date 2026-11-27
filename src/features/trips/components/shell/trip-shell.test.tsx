@@ -184,6 +184,7 @@ describe("TripBottomBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     const dialog = await screen.findByRole("dialog");
 
+    expect(within(dialog).getByRole("link", { name: "Budget" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/budget`);
     expect(within(dialog).getByRole("link", { name: "Resources" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/resources`);
     expect(within(dialog).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/settings`);
     expect(within(dialog).getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
@@ -211,7 +212,7 @@ describe("TripBottomBar", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getAllByRole("link").map((link) => link.textContent))
-      .toEqual(["Itinerary", "Hotels", "Driving", "Restaurants & cafés", "Budget"]);
+      .toEqual(["Itinerary", "Hotels", "Driving", "Restaurants & cafés"]);
   });
 
   it("shows Today in Summary's place in Travel while the trip is in progress", async () => {

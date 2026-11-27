@@ -1,6 +1,8 @@
 "use client";
 
-import { MapPinnedIcon, MoveIcon, XIcon } from "lucide-react";
+import {
+  MapPinnedIcon, MoveIcon, PencilIcon, XIcon
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import {
   useCallback, useEffect, useMemo, useRef, useState
@@ -16,10 +18,12 @@ import { placeOnMapChanges } from "../../../domain/edit/place-on-map";
 import { getMapFeatures } from "../../../domain/map-features";
 import { markerLinks } from "../../../domain/map-pins";
 import { mapsLinkFor } from "../../../domain/maps-url";
+import { PlaceSheet } from "../../edit/place-sheet";
 import { useRecordVersion, useSaveTripChanges } from "../../edit/use-save-trip-changes";
 import { MapErrorBoundary } from "../../map/map-error-boundary";
 import { MapNotOpen } from "../../map/map-not-open";
 import { DayColorDisc, PLACE_KIND_ICONS, PlacingPinView } from "../../map/map-pin";
+import { toCanvasRoutes } from "../../map/map-routes";
 import { MapAccessProvider, useMapSettings } from "../../map/map-settings";
 import { TripMapCanvas, useMapConfigured } from "../../map/trip-map-canvas";
 import { SELECTED_Z, useMapPins } from "../../map/use-map-pins";
@@ -29,7 +33,7 @@ import { useTripPage } from "../../shell/use-trip-page";
 import { ExternalLink } from "../day/day-parts";
 import { useDayLabel } from "../use-day-label";
 
-import { GuideEmpty, GuidePage } from "./guide-page";
+import { GuideAddButton, GuideEmpty, GuidePage } from "./guide-page";
 import { missingKey, useKeepPlacesFresh } from "./map-lookup";
 import { MissingLocations, PlacingBar } from "./map-placing";
 
@@ -40,7 +44,7 @@ import type { MapMarkerLink } from "../../../domain/map-pins";
 import type { TripDay, TripView } from "../../../domain/trip-days";
 import type { TripChange } from "../../../schema/trip-changes";
 import type { LocatedPlace } from "../../../types";
-import type { MapCanvasMarker, MapCanvasRoute, MapUnavailableReason } from "../../map/map-canvas";
+import type { MapCanvasMarker, MapUnavailableReason } from "../../map/map-canvas";
 
 const CHIP = `
   touch-target relative inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card py-1 ps-1.5 pe-3 text-sm
@@ -92,7 +96,7 @@ function DayLegend({ active, days, onChange }: { days: TripDay[], active: string
 
 /** What the chosen marker is and where the trip uses it, with a link to each of those pages. */
 function PlaceCard({
-  days, marker, onClose, onMove, onSelect, stacked, trip,
+  days, marker, onClose, onEdit, onMove, onSelect, stacked, trip,
 }: {
   marker: MapMarker,
   stacked: MapMarker[],
@@ -101,7 +105,9 @@ function PlaceCard({
   onClose: () => void,
   onSelect: (id: string) => void,
   /** Starts moving the pin; given to planners in Plan only. */
-  onMove?: () => void
+  onMove?: () => void,
+  /** Opens the place to edit it (name, kind, notes, links); given to planners in Plan only. */
+  onEdit?: () => void
 }) {
   const t = useText("trips.trip.guides.map.card");
   const tKinds = useText("trips.edit.placeSheet.kinds");
@@ -234,12 +240,20 @@ function PlaceCard({
       >
         {t("openInMaps")}
       </ExternalLink>
-      {onMove && (
-        <div className="mt-3">
-          <Button color="secondary" size="sm" variant="outline" onClick={onMove}>
-            <MoveIcon aria-hidden="true" />
-            {t("move")}
-          </Button>
+      {(onMove || onEdit) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {onEdit && (
+            <Button color="secondary" size="sm" variant="outline" onClick={onEdit}>
+              <PencilIcon aria-hidden="true" />
+              {t("edit")}
+            </Button>
+          )}
+          {onMove && (
+            <Button color="secondary" size="sm" variant="outline" onClick={onMove}>
+              <MoveIcon aria-hidden="true" />
+              {t("move")}
+            </Button>
+          )}
         </div>
       )}
     </section>
@@ -312,6 +326,8 @@ export function MapView() {
 
   useKeepPlacesFresh(isEditing && canLookUp && trip.places.some((place) => place.coordinateSource === "google_places" && place.coordinates));
   const [placing, setPlacing] = useState<Placing | null>(null);
+  const [editingPlace, setEditingPlace] = useState<{ placeId: string | null } | null>(null);
+  const tPlaces = useText("trips.edit.guides");
   const [newPlaceId, setNewPlaceId] = useState(() => crypto.randomUUID());
   const mapRef = useRef<HTMLDivElement>(null);
   const { isSaving, save } = useSaveTripChanges();
@@ -347,13 +363,7 @@ export function MapView() {
     ]
     : pins), [pins, placing, t]);
 
-  const routes = useMemo<MapCanvasRoute[]>(() => shown.routes.map((route) => ({
-    color: route.color,
-    dashed: !route.polyline,
-    encodedPolyline: route.polyline,
-    id: route.drivingPlanId,
-    path: route.path,
-  })), [shown]);
+  const routes = useMemo(() => toCanvasRoutes(shown.routes), [shown]);
 
   const deselect = useCallback(() => setSelectedId(null), [setSelectedId]);
   const selectMarker = useCallback((id: string, stackedIds: string[]) => {
@@ -473,7 +483,14 @@ export function MapView() {
   const canPlace = isEditing && missingCount > 0;
 
   return (
-    <GuidePage description={t("description")} icon={MapPinnedIcon} title={t("title")}>
+    <GuidePage
+      // The map is where a planner manages the trip's places: every one is a pin here, or in the list of what has no location.
+      actions={isEditing && <GuideAddButton onClick={() => setEditingPlace({ placeId: null })}>{tPlaces("addPlace")}</GuideAddButton>}
+      description={t("description")}
+      icon={MapPinnedIcon}
+      title={t("title")}
+    >
+      {editingPlace && <PlaceSheet placeId={editingPlace.placeId} onClose={() => setEditingPlace(null)} />}
       {/* Above the switch below: a map library can throw while its map is being removed (see `MapErrorBoundary`). */}
       <MapErrorBoundary fallback={<MapUnavailable />}>
         {unavailable || !configured
@@ -553,6 +570,7 @@ export function MapView() {
                         stacked={stacked}
                         trip={trip}
                         onClose={deselect}
+                        onEdit={isEditing ? () => setEditingPlace({ placeId: selected.id }) : undefined}
                         onMove={isEditing
                           ? () => startPlacing({ name: selected.place.name, placeId: selected.id, type: "place" }, selected.position)
                           : undefined}
@@ -566,7 +584,15 @@ export function MapView() {
       </MapErrorBoundary>
       {canPlace && (unavailable || !configured
         ? <p className="text-sm text-muted-foreground">{t("missing", { count: missingCount })}</p>
-        : <MissingLocations disabled={placing !== null || isSaving} missing={all.missing} onPlace={startPlacing} onSaveFound={canLookUp ? saveFound : undefined} />)}
+        : (
+          <MissingLocations
+            disabled={placing !== null || isSaving}
+            missing={all.missing}
+            onEditPlace={(placeId) => setEditingPlace({ placeId })}
+            onPlace={startPlacing}
+            onSaveFound={canLookUp ? saveFound : undefined}
+          />
+        ))}
     </GuidePage>
   );
 }

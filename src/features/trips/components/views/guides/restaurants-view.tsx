@@ -114,8 +114,6 @@ export function RestaurantsView() {
       });
   });
   const others = model.trip.places.filter((place) => EATING_KINDS.has(place.kind) && !used.has(place.id));
-  // Plan editors also reach the trip's other places (sights, parking, weather spots) here.
-  const rest = canEdit ? model.trip.places.filter((place) => !EATING_KINDS.has(place.kind) && !used.has(place.id)) : [];
 
   return (
     <GuidePage
@@ -125,8 +123,8 @@ export function RestaurantsView() {
       title={t("title")}
     >
       {editing && <PlaceSheet placeId={editing.placeId} onClose={() => setEditing(null)} />}
-      {/* Planners may still see the trip's other places below; "empty" is about eating places only when nothing is listed. */}
-      {slots.length === 0 && others.length === 0 && rest.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
+      {/* Sights, parking and other places are managed on the Map page, where each is a pin. */}
+      {slots.length === 0 && others.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
       {slots.map(({ day, entry }) => (
         <Group
           key={entry.item.id}
@@ -158,11 +156,6 @@ export function RestaurantsView() {
       {others.length > 0 && (
         <Group heading={t("otherPlaces")}>
           {others.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
-        </Group>
-      )}
-      {rest.length > 0 && (
-        <Group heading={tEdit("allPlaces")} hint={tEdit("allPlacesHint")}>
-          {rest.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
         </Group>
       )}
     </GuidePage>

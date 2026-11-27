@@ -50,13 +50,21 @@ export type MapMarker = {
   days: MapMarkerDay[],
   /** A hotel is at this place. */
   stay: boolean,
+  /**
+   * The view is fitted to include it. False for an airport the trip only flies
+   * through, on the whole-trip map: the line to it is drawn, but the view
+   * frames where the trip is on the ground. A day's map frames everything.
+   */
+  frame: boolean,
   uses: MapMarkerUse[]
 };
 
-export type MapRoute = {
-  drivingPlanId: string,
+/** A drive (its start, stops and end), or a flight (a timeline entry's airports, in order). */
+export type MapRoute = ({ kind: "drive", drivingPlanId: string } | { kind: "flight", itemId: string }) & {
+  /** Unique among the routes. */
+  id: string,
   sectionIds: string[],
-  /** The colour of the first day that drives it. */
+  /** The colour of the first day that drives it (a drive), or of its day (a flight). */
   color: number | null,
   /** The stored road route (encoded polyline), when one was fetched. */
   polyline: string | null,
@@ -142,6 +150,8 @@ export function getMapFeatures(trip: TripView, scope: MapScope = { kind: "trip" 
   const unplaced: Unplaced[] = [];
   /** sectionId → placeId → number in that day's visiting order. */
   const orders = new Map<string, Map<string, number>>();
+  /** Flights with two or more airports: a line from one to the next. */
+  const flights: { itemId: string, sectionId: string, placeIds: string[] }[] = [];
   const planSections = new Map<string, string[]>(plans.map((plan) => [plan.id, []]));
 
   for (const section of sections) {
@@ -169,7 +179,14 @@ export function getMapFeatures(trip: TripView, scope: MapScope = { kind: "trip" 
     };
 
     for (const item of section.items) {
-      visit(item.placeIds);
+      // An airport is passed through, not visited: like a hotel, it carries no number.
+      if (item.type === "flight") {
+        if (item.placeIds.length >= 2) {
+          flights.push({ itemId: item.id, placeIds: item.placeIds, sectionId: section.id });
+        }
+      } else {
+        visit(item.placeIds);
+      }
 
       for (const placeId of item.placeIds) {
         found.push({
@@ -325,6 +342,8 @@ export function getMapFeatures(trip: TripView, scope: MapScope = { kind: "trip" 
           color: day.color, dayNumber: day.dayNumber, order: orders.get(sectionId)?.get(placeId) ?? null, sectionId,
         };
       }),
+      // On the whole trip, a place only flights use is drawn but not framed.
+      frame: scope.kind !== "trip" || !uses.every((use) => use.type === "item" && use.itemType === "flight"),
       id: placeId,
       place,
       position: place.coordinates,
@@ -374,9 +393,36 @@ export function getMapFeatures(trip: TripView, scope: MapScope = { kind: "trip" 
         color: firstDay?.color ?? null,
         complete: path.length === points.length,
         drivingPlanId: plan.id,
+        id: plan.id,
+        kind: "drive",
         path,
         polyline,
         sectionIds,
+      });
+    }
+  }
+
+  // Flights belong to the timeline: on the trip and on their day, not on the guides' maps.
+  for (const flight of scope.kind === "guide" ? [] : flights) {
+    if (!inScope(scope, "timeline", [flight.sectionId], undefined)) {
+      continue;
+    }
+
+    const points = flight.placeIds.map((placeId) => placesById.get(placeId)?.coordinates);
+    const path = points.filter((point): point is MapPosition => Boolean(point));
+
+    if (path.length >= 2) {
+      const day = dayIndex.has(flight.sectionId) ? days[dayIndex.get(flight.sectionId) as number] : undefined;
+
+      routes.push({
+        color: day?.color ?? null,
+        complete: path.length === points.length,
+        id: flight.itemId,
+        itemId: flight.itemId,
+        kind: "flight",
+        path,
+        polyline: null,
+        sectionIds: [flight.sectionId],
       });
     }
   }

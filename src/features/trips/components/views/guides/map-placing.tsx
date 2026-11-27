@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPinPlusIcon } from "lucide-react";
+import { MapPinPlusIcon, PencilIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
@@ -54,11 +54,13 @@ export function PlacingBar({
  * place it by hand. Planners in Plan only.
  */
 export function MissingLocations({
-  disabled, missing, onPlace, onSaveFound,
+  disabled, missing, onEditPlace, onPlace, onSaveFound,
 }: {
   missing: MapMissing[],
   disabled: boolean,
   onPlace: (target: PlacingTarget) => void,
+  /** Opens one of the trip's places to edit it (its name, or the Maps link a lookup needs). */
+  onEditPlace?: (placeId: string) => void,
   /** Saves what a lookup found; without it no lookup is offered. */
   onSaveFound?: (found: FoundLocation[]) => Promise<boolean>
 }) {
@@ -85,6 +87,19 @@ export function MissingLocations({
               {entries.map((entry) => (
                 <li key={missingKey(entry)} className="flex min-h-11 items-center gap-2 ps-2">
                   <span className="min-w-0 flex-1 truncate text-sm">{entry.name}</span>
+                  {entry.type === "place" && onEditPlace && (
+                    <Button
+                      iconOnly
+                      aria-label={t("missingList.editNamed", { name: entry.name })}
+                      color="secondary"
+                      disabled={disabled}
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onEditPlace(entry.placeId)}
+                    >
+                      <PencilIcon aria-hidden="true" />
+                    </Button>
+                  )}
                   <Button
                     aria-label={t("missingList.placeNamed", { name: entry.name })}
                     color="secondary"

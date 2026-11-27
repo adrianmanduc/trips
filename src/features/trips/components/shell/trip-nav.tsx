@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  DownloadIcon, FolderOpenIcon, ListChecksIcon, MapIcon, PencilRulerIcon, SettingsIcon
+  DownloadIcon, FolderOpenIcon, ListChecksIcon, MapIcon, PencilRulerIcon, SettingsIcon, WalletIcon
 } from "lucide-react";
 
 import { Link } from "@/components/ui/link";
@@ -142,7 +142,7 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
 }
 
 /**
- * The phone bar's More sheet: To-dos, Resources, Settings (Plan, for editors), the
+ * The phone bar's More sheet: To-dos, Budget, Resources, Settings (Plan, for editors), the
  * other layout (in Travel, the only way to Plan on a phone, since the header
  * hides its switch), Save for offline and the trip download (members; the
  * download in Plan only) and, on a framed trip, the viewer's own items (Lock).
@@ -171,6 +171,20 @@ export function TripMoreNav({
           {t("todos")}
         </Link>
       </li>
+      {/* Like Resources, the Budget exists in the complete trip only (`guidesFor`). */}
+      {"sensitive" in trip && (
+        <li>
+          <Link
+            aria-current={isCurrent("budget") ? "page" : undefined}
+            className={cn(NAV_ITEM_CLASS, isCurrent("budget") ? CURRENT : "text-foreground/80")}
+            href={href("budget")}
+            onClick={onNavigate}
+          >
+            <WalletIcon aria-hidden="true" className={icon} />
+            {t("budget")}
+          </Link>
+        </li>
+      )}
       {"resources" in trip && (
         <li>
           <Link

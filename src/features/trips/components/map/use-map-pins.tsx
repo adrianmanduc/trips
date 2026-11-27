@@ -32,6 +32,7 @@ export function useMapPins(markers: MapMarker[], selectedId: string | null): Map
 
     return {
       content: <MapPinView kind={marker.place.kind} pin={pin} selected={isSelected} />,
+      fit: marker.frame,
       id: marker.id,
       label,
       position: marker.position,

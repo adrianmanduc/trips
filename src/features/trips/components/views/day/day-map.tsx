@@ -11,6 +11,7 @@ import { useText } from "@/hooks/use-text";
 import { getMapFeatures } from "../../../domain/map-features";
 import { MapErrorBoundary } from "../../map/map-error-boundary";
 import { MapNotOpen } from "../../map/map-not-open";
+import { toCanvasRoutes } from "../../map/map-routes";
 import { MapAccessProvider } from "../../map/map-settings";
 import { TripMapCanvas } from "../../map/trip-map-canvas";
 import { useMapPins } from "../../map/use-map-pins";
@@ -19,7 +20,6 @@ import { useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
 
 import type { MapFeatures } from "../../../domain/map-features";
-import type { MapCanvasRoute } from "../../map/map-canvas";
 
 /** Where the trip map opens on this day, and on one of its places. */
 export function mapHref(base: string, sectionId: string, placeId?: string): string {
@@ -55,9 +55,7 @@ export function DayMap({ features, sectionId }: { features: MapFeatures, section
   // Nothing is drawn over this map; the canvas only needs somewhere to look.
   const overlay = useRef<HTMLElement>(null);
   const pins = useMapPins(features.markers, null);
-  const routes = useMemo<MapCanvasRoute[]>(() => features.routes.map((route) => ({
-    color: route.color, dashed: !route.polyline, encodedPolyline: route.polyline, id: route.drivingPlanId, path: route.path,
-  })), [features.routes]);
+  const routes = useMemo(() => toCanvasRoutes(features.routes), [features.routes]);
   const openPlace = useCallback((placeId: string) => router.push(mapHref(href("map"), sectionId, placeId)), [href, router, sectionId]);
 
   if (opening.status === "unconfigured") {

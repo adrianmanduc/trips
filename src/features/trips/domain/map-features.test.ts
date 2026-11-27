@@ -126,6 +126,8 @@ describe("getMapFeatures", () => {
         color: 1,
         complete: false,
         drivingPlanId: ids.coastDrive,
+        id: ids.coastDrive,
+        kind: "drive",
         path: [marker(getMapFeatures(trip), ids.lookout).position, marker(getMapFeatures(trip), ids.lakeTown).position],
         polyline: null,
         sectionIds: [ids.day1],
@@ -137,6 +139,61 @@ describe("getMapFeatures", () => {
     const stored = getMapFeatures({ ...parsed, drivingPlans: parsed.drivingPlans.map((plan) => ({ ...plan, routePolyline: "abc" })) });
 
     expect(stored.routes.map((route) => route.polyline)).toEqual(["abc"]);
+  });
+
+  describe("flights", () => {
+    const sydney = "40000000-0000-4000-8000-000000000001";
+    const coast = "40000000-0000-4000-8000-000000000002";
+    const airport = (id: string, name: string, lat: number, lng: number) => ({
+      coordinateSource: "manual" as const, coordinates: { lat, lng }, id, kind: "airport" as const, links: [], mealTypes: [], name,
+    });
+    /** The fixture's day 1 flight, flown from Sydney to the coast's airport. */
+    const flying = {
+      ...trip,
+      places: [...trip.places, airport(sydney, "Sydney Airport", -33.94, 151.18), airport(coast, "Coast Airport", -44.1, 168.5)],
+      sections: trip.sections.map((section) => ({
+        ...section,
+        items: section.items.map((item) => (item.id === ids.flight ? { ...item, placeIds: [sydney, coast] } : item)),
+      })),
+    };
+
+    it("draws a flight from airport to airport on its day, in the day's colour", () => {
+      expect(getMapFeatures(flying).routes).toContainEqual({
+        color: 1,
+        complete: true,
+        id: ids.flight,
+        itemId: ids.flight,
+        kind: "flight",
+        path: [{ lat: -33.94, lng: 151.18 }, { lat: -44.1, lng: 168.5 }],
+        polyline: null,
+        sectionIds: [ids.day1],
+      });
+      expect(getMapFeatures(flying, { kind: "day", sectionId: ids.day1 }).routes.map((route) => route.kind)).toContain("flight");
+      expect(getMapFeatures(flying, { kind: "day", sectionId: ids.day2 }).routes.map((route) => route.kind)).not.toContain("flight");
+      // A guide's map is about hotels, drives or meals, not how the trip got there.
+      expect(getMapFeatures(flying, { guide: "driving", kind: "guide" }).routes.map((route) => route.kind)).not.toContain("flight");
+    });
+
+    it("gives airports no visiting number, and frames them only on a day's map", () => {
+      const all = getMapFeatures(flying);
+      const day = getMapFeatures(flying, { kind: "day", sectionId: ids.day1 });
+
+      expect(marker(all, sydney).days).toEqual([expect.objectContaining({ order: null, sectionId: ids.day1 })]);
+      expect(marker(all, sydney).frame).toBe(false);
+      expect(marker(day, sydney).frame).toBe(true);
+      // Everything else frames as before, and the day's first visit is still number 1.
+      expect(all.markers.filter((candidate) => ![sydney, coast].includes(candidate.id)).every((candidate) => candidate.frame)).toBe(true);
+      expect(marker(all, ids.cafeA).days[0].order).toBe(1);
+    });
+
+    it("draws no line for a flight with fewer than two located airports", () => {
+      const one = {
+        ...flying,
+        places: flying.places.map((place) => (place.id === coast ? { ...place, coordinates: undefined } : place)),
+      };
+
+      expect(getMapFeatures(one).routes.map((route) => route.kind)).not.toContain("flight");
+    });
   });
 
   it("narrows to one day", () => {

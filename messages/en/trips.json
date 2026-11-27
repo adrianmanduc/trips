@@ -355,9 +355,9 @@
         "title": "Resources"
       },
       "restaurants": {
-        "description": "Where to eat, meal by meal, then other places worth a visit.",
+        "description": "Where to eat, meal by meal, then other restaurants and cafés.",
         "empty": "No restaurants or cafés yet.",
-        "otherPlaces": "More places",
+        "otherPlaces": "More restaurants & cafés",
         "seeLocation": "See location",
         "title": "Restaurants & cafés",
         "website": "Website"
@@ -434,7 +434,8 @@
             "item": "Timeline entries ({count, number})",
             "stop": "Drive stops ({count, number})",
             "routeEnd": "Drive starts and ends ({count, number})"
-          }
+          },
+          "editNamed": "Edit {name}"
         },
         "find": {
           "start": "{count, plural, one {Find # location on Google} other {Find all # locations on Google}}",
@@ -463,7 +464,8 @@
           "hotel": "Hotel: {name}",
           "drive": "Drive: {name}",
           "rental": "Rental car: {name}",
-          "restaurants": "Restaurants & cafés"
+          "restaurants": "Restaurants & cafés",
+          "edit": "Edit place"
         },
         "show": {
           "button": "Show map",
@@ -826,9 +828,7 @@
       "addDrive": "Add drive",
       "editDrive": "Edit {name}",
       "addPlace": "Add place",
-      "editPlace": "Edit {name}",
-      "allPlaces": "Other places in this trip",
-      "allPlacesHint": "Sights, parking, weather spots and more. Only shown while planning."
+      "editPlace": "Edit {name}"
     },
     "hotel": {
       "addTitle": "Add hotel",
