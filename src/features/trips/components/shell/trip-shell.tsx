@@ -11,10 +11,11 @@ import { routes } from "@/utils/routes";
 
 import { tripQueries } from "../../api/queries";
 import { AddUndatedDayButton } from "../edit/day-actions";
-import { SaveOfflineButton, TripOfflineSupport } from "../offline/trip-offline";
+import { TripOfflineSupport } from "../offline/trip-offline";
 
 import { TripProvider, canEdit, useTripContext } from "./trip-context";
 import { useTripFrame } from "./trip-frame";
+import { MEMBER_SETTINGS_GUIDES } from "./trip-guides";
 import {
   TripDaysNav, TripGuidesNav, TripSettingsLink
 } from "./trip-nav";
@@ -100,9 +101,9 @@ function TripShellLayout({ children, offlineTag }: { children: ReactNode, offlin
         className="sticky top-24 hidden max-h-[calc(100svh-7rem)] scrollbar-subtle flex-col gap-6 self-start overflow-y-auto overscroll-contain pb-6 lg:flex"
       >
         <div className="flex flex-col gap-0.5">
-          <TripGuidesNav layout={layout} trip={model.trip} tripId={tripId} />
-          {layout === "plan" && canEdit(model) && <TripSettingsLink layout={layout} tripId={tripId} />}
-          {isMember && <SaveOfflineButton trip={model.trip} tripId={tripId} />}
+          {/* Members find Resources (and Save for offline) in Settings. */}
+          <TripGuidesNav exclude={isMember ? MEMBER_SETTINGS_GUIDES : undefined} layout={layout} trip={model.trip} tripId={tripId} />
+          {isMember && <TripSettingsLink layout={layout} tripId={tripId} />}
         </div>
         <section aria-labelledby="trip-nav-days">
           <h2 className="mb-1.5 px-2.5 text-sm font-semibold text-muted-foreground" id="trip-nav-days">{t("days")}</h2>

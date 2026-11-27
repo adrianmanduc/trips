@@ -25,8 +25,8 @@ import {
 const HOTEL_ANCHOR = /^hotel-/;
 
 /**
- * Every hotel of the trip in stay order, each folded to one row (name, dates,
- * nights and area) so the list scans quickly, opening to the full details
+ * Every hotel of the trip in stay order, each folded to its name with the
+ * dates, nights and area on a second row so the list scans quickly, opening to the full details
  * (the same block a day shows) and the days spent there. In Travel, tonight's
  * hotel is marked and starts open. Each card is the `#hotel-<id>` target of a
  * day's hotel links, which opens it.
@@ -86,7 +86,7 @@ export function HotelsView() {
           return (
             <DaySection
               key={hotel.id}
-              wrapAside
+              stackAside
               aside={(when || isTonight) && (
                 <>
                   {isTonight && <span className="font-semibold text-brand-text">{t("tonight")}</span>}

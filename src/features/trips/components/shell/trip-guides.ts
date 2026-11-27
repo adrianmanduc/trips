@@ -11,8 +11,8 @@ type GuideSpec = { key: TripGuide, page: string, icon: LucideIcon };
 
 const GUIDES: readonly GuideSpec[] = [
   { icon: LayoutListIcon, key: "summary", page: "" },
-  { icon: MapPinnedIcon, key: "map", page: "map" },
   { icon: ListOrderedIcon, key: "itinerary", page: "itinerary" },
+  { icon: MapPinnedIcon, key: "map", page: "map" },
   { icon: BedDoubleIcon, key: "accommodations", page: "accommodations" },
   { icon: CarFrontIcon, key: "driving", page: "driving" },
   { icon: UtensilsIcon, key: "restaurants", page: "restaurants" },
@@ -20,6 +20,9 @@ const GUIDES: readonly GuideSpec[] = [
   { icon: WalletIcon, key: "budget", page: "budget" },
   { icon: FolderOpenIcon, key: "resources", page: "resources" },
 ];
+
+/** Guides a member reaches in the trip's Settings rather than the guide list. */
+export const MEMBER_SETTINGS_GUIDES: readonly TripGuide[] = ["resources"];
 
 /**
  * The guide pages this viewer can open. Resources and the Budget (the trip's

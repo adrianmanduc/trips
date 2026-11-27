@@ -57,8 +57,8 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
 /**
  * The trip's navigation on phones and tablets (below `lg`, where the
  * sidebar is hidden), within thumb reach: Summary, Days and
- * Guides (both as sheets), Map and More (To-dos, Budget, Resources, Settings, the
- * other layout, download). In Travel while the trip is in progress, Today
+ * Guides (both as sheets), Map and More (To-dos, Budget, Settings, which holds
+ * a member's Resources and Save for offline, the other layout, download). In Travel while the trip is in progress, Today
  * takes Summary's place (Summary moves into the Guides sheet). Five tabs is
  * the limit: the Map took the To-dos tab, and To-dos moved into More.
  */
@@ -160,7 +160,6 @@ function TripBottomBarFor({ layout, model: loaded, tripId }: { tripId: string, l
             )}
             {sheet === "more" && (
               <TripMoreNav
-                canEdit={canEdit(model)}
                 isMember={model.audience === "member"}
                 layout={layout}
                 trip={model.trip}

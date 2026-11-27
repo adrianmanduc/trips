@@ -22,6 +22,12 @@ import type { LinkViewer } from "../server/link-access";
 import type { TripLayout } from "@/features/trips/components/shell/use-trip-page";
 import type { ReactNode } from "react";
 
+/**
+ * Whether viewers are offered the trip as a file. Off for now: the link is
+ * hidden, while `/share/<linkId>/download` and `ViewerDownloadLink` stay.
+ */
+const SHOW_VIEWER_DOWNLOAD = false;
+
 /** The header's viewer actions (Download, Lock) as icon buttons. */
 const HEADER_ACTION_CLASS = "touch-target relative size-9 justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -65,7 +71,8 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
         base: routes.shareBase(linkId),
         menuItems: (
           <>
-            <ViewerDownloadLink className={cn(NAV_ITEM_CLASS, "text-foreground/80")} linkId={linkId} />
+            {/* Download hidden for now (`SHOW_VIEWER_DOWNLOAD`); the route still works. */}
+            {SHOW_VIEWER_DOWNLOAD && <ViewerDownloadLink className={cn(NAV_ITEM_CLASS, "text-foreground/80")} linkId={linkId} />}
             <LockForm className={cn(NAV_ITEM_CLASS, "w-full text-foreground/80")} linkId={linkId} />
           </>
         ),
@@ -75,7 +82,7 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
       <TripChrome
         accountActions={(
           <div className="flex items-center gap-1">
-            <ViewerDownloadLink iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />
+            {SHOW_VIEWER_DOWNLOAD && <ViewerDownloadLink iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />}
             <LockForm iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />
           </div>
         )}

@@ -19,24 +19,27 @@ import { TripDetailsSheet } from "../edit/trip-details-sheet";
 import { DeleteTripDialog } from "../list/delete-trip-dialog";
 import { ImportTripDialog } from "../list/import-trip-dialog";
 import { useTripDates } from "../list/use-trip-dates";
+import { SaveOfflineCard } from "../offline/trip-offline";
 import { useCanEdit, useTripContext } from "../shell/trip-context";
 
 import { Facts } from "./day/day-parts";
 import { GuideEmpty, GuidePage } from "./guides/guide-page";
+import { ResourcesCard } from "./guides/resources-view";
 
 import type { ReactNode } from "react";
 
 /**
- * Trip settings, in Plan for viewers who may edit: the trip's details (name,
- * summary, countries, time zone, rental car); its dates, changed through a
- * preview of what happens to each day; Export and import (the trip as a file,
- * or replacing everything in it with a file); snapshots to go back to; share
- * links; and deleting the trip.
+ * Trip settings, for members in both layouts. Everyone gets the trip's
+ * Resources (documents and links) and Save for offline. In Plan, viewers who
+ * may edit also get the trip's details (name, summary, countries, time zone,
+ * rental car); its dates, changed through a preview of what happens to each
+ * day; Export and import (the trip as a file, or replacing everything in it
+ * with a file); snapshots to go back to; share links; and deleting the trip.
  */
 export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
   const t = useText("trips.edit.trip");
   const canEdit = useCanEdit();
-  const { model, tripId } = useTripContext();
+  const { layout, model, tripId } = useTripContext();
   const [importing, setImporting] = useState(false);
   const { trip } = model;
   const countryName = useCountryNames();
@@ -48,10 +51,19 @@ export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
   const window = trip.travelWindow;
   const exact = window && "startDate" in window ? window : null;
 
+  const isMember = model.audience === "member";
+  const everyone = (
+    <>
+      {"resources" in trip && <ResourcesCard />}
+      {isMember && <SaveOfflineCard trip={trip} tripId={tripId} />}
+    </>
+  );
+
   if (!canEdit) {
     return (
-      <GuidePage description={t("settingsDescription")} icon={SettingsIcon} title={t("settingsTitle")}>
-        <GuideEmpty>{t("readOnly")}</GuideEmpty>
+      <GuidePage description={t(layout === "plan" ? "settingsDescription" : "settingsTravelDescription")} icon={SettingsIcon} title={t("settingsTitle")}>
+        {everyone}
+        {layout === "plan" && <GuideEmpty>{t("readOnly")}</GuideEmpty>}
       </GuidePage>
     );
   }
@@ -96,6 +108,7 @@ export function SettingsView({ shareLinks }: { shareLinks?: ReactNode }) {
         </p>
         <p className="max-w-prose text-sm text-muted-foreground">{t("datesHint")}</p>
       </SettingsCard>
+      {everyone}
       <SettingsCard title={t("transfer.title")}>
         <p className="max-w-prose text-sm text-muted-foreground">{t("transfer.description")}</p>
         <div className="flex flex-wrap gap-2">

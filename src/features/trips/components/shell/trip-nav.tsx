@@ -9,7 +9,6 @@ import { useText } from "@/hooks/use-text";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
-import { SaveOfflineButton } from "../offline/trip-offline";
 import { DayBadge } from "../views/day-badge";
 import { useDayLabel } from "../views/use-day-label";
 
@@ -109,7 +108,10 @@ export function TripDaysNav({ days, layout, onNavigate, tripId }: NavProps & { d
   );
 }
 
-/** Trip settings (Plan only): the desktop sidebar and the phone's More sheet. */
+/**
+ * Trip settings, for members in both layouts (it holds Resources and Save for
+ * offline): the desktop sidebar and the phone's More sheet.
+ */
 export function TripSettingsLink({ layout, onNavigate, tripId }: NavProps) {
   const t = useText("trips.trip.nav");
   const { href, isCurrent } = useTripPage(tripId, layout);
@@ -143,14 +145,15 @@ export function TripDownloadLink({ onNavigate, tripId }: { tripId: string, onNav
 
 /**
  * The phone bar's More sheet: To-dos, Budget, Resources, Settings (Plan, for editors), the
- * other layout (in Travel, the only way to Plan on a phone, since the header
+ * other layout (members only; in Travel, the only way to Plan on a phone, since the header
  * hides its switch), Save for offline and the trip download (members; the
  * download in Plan only) and, on a framed trip, the viewer's own items (Lock).
  */
 export function TripMoreNav({
-  canEdit, isMember, layout, onNavigate, trip, tripId,
-}: NavProps & { trip: TripView, canEdit: boolean, isMember: boolean }) {
-  const menuItems = useTripFrame()?.menuItems;
+  isMember, layout, onNavigate, trip, tripId,
+}: NavProps & { trip: TripView, isMember: boolean }) {
+  const frame = useTripFrame();
+  const menuItems = frame?.menuItems;
   const t = useText("trips.trip.nav");
   const { href, isCurrent } = useTripPage(tripId, layout);
   const switchHref = useLayoutSwitch(tripId, layout);
@@ -185,7 +188,8 @@ export function TripMoreNav({
           </Link>
         </li>
       )}
-      {"resources" in trip && (
+      {/* Members find Resources (and Save for offline) in Settings. */}
+      {!isMember && "resources" in trip && (
         <li>
           <Link
             aria-current={isCurrent("resources") ? "page" : undefined}
@@ -198,20 +202,18 @@ export function TripMoreNav({
           </Link>
         </li>
       )}
-      {layout === "plan" && canEdit && (
+      {isMember && (
         <li>
           <TripSettingsLink layout={layout} tripId={tripId} onNavigate={onNavigate} />
         </li>
       )}
-      <li>
-        <Link className={cn(NAV_ITEM_CLASS, "text-foreground/80")} href={switchHref(other)} onClick={onNavigate}>
-          <OtherIcon aria-hidden="true" className={icon} />
-          {t(`switchTo.${other}`)}
-        </Link>
-      </li>
-      {isMember && (
+      {/* Share-link viewers (a framed trip) stay in the layout their link opens. */}
+      {!frame && (
         <li>
-          <SaveOfflineButton trip={trip} tripId={tripId} />
+          <Link className={cn(NAV_ITEM_CLASS, "text-foreground/80")} href={switchHref(other)} onClick={onNavigate}>
+            <OtherIcon aria-hidden="true" className={icon} />
+            {t(`switchTo.${other}`)}
+          </Link>
         </li>
       )}
       {/* Exporting the trip file is planning work; Travel keeps its More sheet short. */}

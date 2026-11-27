@@ -51,8 +51,10 @@ describe("TripShell", () => {
     const nav = screen.getByRole("navigation", { name: "Trip" });
     expect(within(nav).getByRole("link", { name: "Summary" }).getAttribute("href")).toBe(`/trips/${tripId}/plan`);
     expect(within(nav).getByRole("link", { name: /Lake day/ }).getAttribute("href")).toBe(`/trips/${tripId}/plan/days/${ids.day2}`);
-    // The complete trip has resources, so its guide is listed.
-    expect(within(nav).getByRole("link", { name: "Resources" })).not.toBeNull();
+    // A member finds Resources and Save for offline in Settings, not the guide list.
+    expect(within(nav).queryByRole("link", { name: "Resources" })).toBeNull();
+    expect(within(nav).queryByRole("button", { name: /Save for offline/ })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/settings`);
     expect(screen.getByText("Page body")).not.toBeNull();
   });
 
@@ -114,10 +116,17 @@ describe("ModeSwitch", () => {
   });
 
   it("opens the Travel summary from a Plan-only page", () => {
-    mocks.pathname = `/trips/${tripId}/plan/settings`;
+    mocks.pathname = `/trips/${tripId}/plan/preview/full`;
     renderWith(<ModeSwitch layout="plan" tripId={tripId} />);
 
     expect(screen.getByRole("link", { name: "Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel`);
+  });
+
+  it("keeps Settings when switching layout: both layouts have it", () => {
+    mocks.pathname = `/trips/${tripId}/plan/settings`;
+    renderWith(<ModeSwitch layout="plan" tripId={tripId} />);
+
+    expect(screen.getByRole("link", { name: "Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/settings`);
   });
 });
 
@@ -177,7 +186,7 @@ describe("TripBottomBar", () => {
     expect(within(await screen.findByRole("dialog")).getByRole("link", { name: "To-dos" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/todos`);
   });
 
-  it("keeps Resources, Settings, the other layout and the download under More", async () => {
+  it("keeps Settings (with Resources and Save for offline), the other layout and the download under More", async () => {
     mocks.pathname = `/trips/${tripId}/plan/days/${ids.day2}`;
     renderWith(<TripBottomBar layout="plan" tripId={tripId} />);
 
@@ -185,14 +194,14 @@ describe("TripBottomBar", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getByRole("link", { name: "Budget" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/budget`);
-    expect(within(dialog).getByRole("link", { name: "Resources" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/resources`);
+    expect(within(dialog).queryByRole("link", { name: "Resources" })).toBeNull();
     expect(within(dialog).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/settings`);
     expect(within(dialog).getByRole("link", { name: "Switch to Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/days/${ids.day2}`);
     expect(within(dialog).getByRole("link", { name: "Export trip file" }).getAttribute("href")).toBe(`/trips/${tripId}/export`);
-    expect(within(dialog).getByRole("button", { name: /Save for offline/ })).not.toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Save for offline/ })).toBeNull();
   });
 
-  it("keeps More short in Travel: the way to Plan, no Settings and no trip file", async () => {
+  it("keeps More short in Travel: Settings, the way to Plan and no trip file", async () => {
     mocks.pathname = `/trips/${tripId}/travel/days/${ids.day2}`;
     renderWith(<TripBottomBar layout="travel" tripId={tripId} />);
 
@@ -200,8 +209,7 @@ describe("TripBottomBar", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(within(dialog).getByRole("link", { name: "Switch to Plan" }).getAttribute("href")).toBe(`/trips/${tripId}/plan/days/${ids.day2}`);
-    expect(within(dialog).getByRole("button", { name: /Save for offline/ })).not.toBeNull();
-    expect(within(dialog).queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(within(dialog).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe(`/trips/${tripId}/travel/settings`);
     expect(within(dialog).queryByRole("link", { name: "Export trip file" })).toBeNull();
   });
 
@@ -285,11 +293,18 @@ describe("TripShell for a share-link viewer", () => {
     expect(within(nav).queryByRole("link", { name: "Resources" })).toBeNull();
   });
 
-  it("switches layouts within the share link", () => {
+  it("shows no Plan/Travel switch to a viewer, in the header or under More", async () => {
     mocks.pathname = `/share/${linkId}/travel/days/${ids.day2}`;
-    renderWithTrip(asViewer(<ModeSwitch layout="travel" tripId={tripId} />));
+    renderWithTrip(asViewer(<>
+      <ModeSwitch layout="travel" tripId={tripId} />
+      <TripBottomBar layout="travel" tripId={tripId} />
+    </>));
 
-    expect(screen.getByRole("link", { name: "Plan" }).getAttribute("href")).toBe(`/share/${linkId}/plan/days/${ids.day2}`);
+    expect(screen.queryByRole("link", { name: "Plan" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const sheet = within(await screen.findByRole("dialog"));
+
+    expect(sheet.queryByRole("link", { name: /plan/i })).toBeNull();
   });
 
   it("offers the frame's own items (Lock), but no Settings or member download, under More", async () => {
@@ -303,6 +318,17 @@ describe("TripShell for a share-link viewer", () => {
     expect(sheet.queryByRole("link", { name: "Settings" })).toBeNull();
     expect(sheet.queryByRole("link", { name: "Export trip file" })).toBeNull();
     expect(mocks.getTrip).not.toHaveBeenCalled();
+  });
+
+  it("lists Resources under More for a Full trip link, whose viewers have no Settings", async () => {
+    mocks.pathname = `/share/${linkId}/travel`;
+    renderWithTrip(asViewer(<TripBottomBar layout="travel" tripId={tripId} />, { audience: "viewer", content: "complete", today: model.today, trip }));
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const sheet = within(await screen.findByRole("dialog"));
+
+    expect(sheet.getByRole("link", { name: "Resources" }).getAttribute("href")).toBe(`/share/${linkId}/travel/resources`);
+    expect(sheet.queryByRole("link", { name: "Settings" })).toBeNull();
   });
 
   it("closes More after one of the frame's links, but leaves it open for its buttons", async () => {
