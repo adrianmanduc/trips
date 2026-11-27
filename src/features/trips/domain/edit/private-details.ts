@@ -7,14 +7,19 @@ import type { TripSensitive } from "../../schema/trip-document";
  * viewers only; never shared. Edited as a list inside the record's sheet.
  */
 
-export type PrivateCategory = TripSensitive["category"];
+/** A private detail a record has. The budget's settings are a private detail too, but belong to no record. */
+export type RecordDetail = Exclude<TripSensitive, { category: "budget_settings" }>;
 
+export type PrivateCategory = RecordDetail["category"];
+
+/** The kinds a person adds to a record. `budget_settings` is not one: the budget page owns it. */
 export const PRIVATE_CATEGORIES: readonly PrivateCategory[] = ["booking_reference", "price", "personal", "private_note"];
 
 /** What a private detail belongs to; null is trip-wide. */
 export type PrivateTarget = { type: NonNullable<TripSensitive["target"]>["type"], id: string } | null;
 
-const TARGET_KEYS: Record<NonNullable<PrivateTarget>["type"], PrivateDetailTarget> = {
+/** The change field that names each kind of target. */
+export const TARGET_KEYS: Record<NonNullable<PrivateTarget>["type"], PrivateDetailTarget> = {
   accommodation: "accommodationId",
   bookingItem: "bookingItemId",
   carRental: "carRentalId",
@@ -35,12 +40,16 @@ export type PrivateDetailValues = {
   reference: string,
   provider: string,
   value: string,
-  text: string
+  text: string,
+  /** A price's budget group, or "" (see the budget page). */
+  expenseCategory: string,
+  /** "true" when a price is paid, else "". */
+  paid: string
 };
 
 export function newPrivateDetail(category: PrivateCategory, currency = ""): PrivateDetailValues {
   return {
-    amount: "", category, currency, id: crypto.randomUUID(), label: "", note: "", provider: "", reference: "", text: "", value: "",
+    amount: "", category, currency, expenseCategory: "", id: crypto.randomUUID(), label: "", note: "", paid: "", provider: "", reference: "", text: "", value: "",
   };
 }
 
@@ -48,14 +57,18 @@ function isFor(detail: TripSensitive, target: PrivateTarget): boolean {
   return target ? detail.target?.type === target.type && detail.target.id === target.id : !detail.target;
 }
 
-/** The details that belong to `target`, in stored order. */
-export function privateDetailsFor(all: readonly TripSensitive[], target: PrivateTarget): TripSensitive[] {
-  return all.filter((detail) => isFor(detail, target));
+/**
+ * The details that belong to `target`, in stored order. The budget's
+ * settings are left out: they are not something a record "has", and a sheet
+ * that lists a record's details must neither show nor delete them.
+ */
+export function privateDetailsFor(all: readonly TripSensitive[], target: PrivateTarget): RecordDetail[] {
+  return all.filter((detail): detail is RecordDetail => detail.category !== "budget_settings" && isFor(detail, target));
 }
 
-export function privateDetailValuesOf(detail: TripSensitive): PrivateDetailValues {
+export function privateDetailValuesOf(detail: RecordDetail): PrivateDetailValues {
   const values: PrivateDetailValues = {
-    amount: "", category: detail.category, currency: "", id: detail.id, label: "", note: "", provider: "", reference: "", text: "", value: "",
+    amount: "", category: detail.category, currency: "", expenseCategory: "", id: detail.id, label: "", note: "", paid: "", provider: "", reference: "", text: "", value: "",
   };
   const fields = detail.fields as Record<string, unknown>;
 
@@ -69,7 +82,7 @@ export function privateDetailValuesOf(detail: TripSensitive): PrivateDetailValue
 }
 
 /** "12,50" or "12.50" → 12.5; NaN when not a non-negative number. */
-function parseAmount(amount: string): number {
+export function parseAmount(amount: string): number {
   const normalized = amount.trim().replace(/\s/g, "").replace(",", ".");
 
   return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : Number.NaN;
@@ -123,7 +136,13 @@ export function privateFields(detail: PrivateDetailValues): Record<string, unkno
     switch (detail.category) {
       case "price": {
         return {
-          amount: parseAmount(detail.amount), currency: detail.currency.trim().toUpperCase(), label: optional(detail.label), note: optional(detail.note),
+          amount: parseAmount(detail.amount),
+          currency: detail.currency.trim().toUpperCase(),
+          // Set on the budget page; a record's own sheet keeps them as they are.
+          expenseCategory: detail.expenseCategory || undefined,
+          label: optional(detail.label),
+          note: optional(detail.note),
+          paid: detail.paid === "true" ? true : undefined,
         };
       }
       case "booking_reference": {

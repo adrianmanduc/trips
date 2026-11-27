@@ -12,10 +12,12 @@ import { createClient } from "@/lib/supabase/server";
 import { routes } from "@/utils/routes";
 
 import { tripQueries } from "../api/queries";
+import { MapSettingsProvider } from "../components/map/map-settings";
 import { TripShell } from "../components/shell/trip-shell";
 import { TripShellSkeleton } from "../components/shell/trip-shell-states";
 import { createTripsContext } from "../server/context";
 import { isTripNotFound } from "../server/errors";
+import { getMapSettings } from "../server/map-settings";
 
 import { TripChrome } from "./trip-chrome";
 
@@ -53,7 +55,12 @@ export async function TripLayout({ children, layout, tripId }: TripLayoutProps) 
     notFound();
   }
 
-  const shell = <TripShell layout={layout} offlineTag={offlineAccountTag(access.userId)} tripId={tripId}>{children}</TripShell>;
+  // No map key here: the page asks for it when a map is about to be shown (in Plan, when the planner asks for the map).
+  const shell = (
+    <MapSettingsProvider value={getMapSettings({ accessPath: routes.tripMapAccess(tripId), onDemand: layout === "plan" })}>
+      <TripShell layout={layout} offlineTag={offlineAccountTag(access.userId)} tripId={tripId}>{children}</TripShell>
+    </MapSettingsProvider>
+  );
 
   return (
     <TripChrome accountActions={<AccountMenu email={access.email} />} layout={layout} tripId={tripId}>

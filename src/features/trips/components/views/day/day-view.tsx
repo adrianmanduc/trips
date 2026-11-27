@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  BedDoubleIcon, CalendarX2Icon, CloudSunIcon, FootprintsIcon, LightbulbIcon, ListChecksIcon, ListOrderedIcon, MessageSquareTextIcon, PencilIcon,
+  BedDoubleIcon, CalendarX2Icon, CloudSunIcon, FootprintsIcon, LightbulbIcon, ListChecksIcon, ListOrderedIcon, MapPinnedIcon, MessageSquareTextIcon, PencilIcon,
   PlusIcon, RouteIcon, TicketIcon, UmbrellaIcon
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -28,6 +28,7 @@ import {
 } from "./day-extras";
 import { DayGettingAround, hasGettingAround } from "./day-getting-around";
 import { DayIntro } from "./day-intro";
+import { DayMap, useDayMapFeatures } from "./day-map";
 import { DayNowNextCard } from "./day-now-next-card";
 import { DaySection } from "./day-parts";
 import { DayStay } from "./day-stay";
@@ -40,7 +41,7 @@ import type { TripLayout } from "../../shell/use-trip-page";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-type SectionId = "timeline" | "stay" | "getting-around" | "bookings" | "todos" | "notes" | "ideas" | "plan-b" | "walks" | "weather";
+type SectionId = "timeline" | "map" | "stay" | "getting-around" | "bookings" | "todos" | "notes" | "ideas" | "plan-b" | "walks" | "weather";
 
 type SectionSpec = { id: SectionId, icon: LucideIcon, title: string, aside?: string, body: ReactNode };
 
@@ -64,12 +65,21 @@ function useDaySections(detail: DayDetail, edit?: EditRecord): SectionSpec[] {
   const { details } = detail.section;
   const bookingNote = "bookingNote" in detail.section ? detail.section.bookingNote : undefined;
   const openTodos = detail.todos.filter((todo) => todo.status !== "done").length;
+  const mapFeatures = useDayMapFeatures(detail.section.id);
   const sections: (SectionSpec | false | undefined | null)[] = [
     {
       body: <DayTimelineSection detail={detail} onEditItem={editAs("item")} onEditNote={editAs("note")} />,
       icon: ListOrderedIcon,
       id: "timeline",
       title: t("sections.timeline"),
+    },
+    // Only a day that has something to draw: the section is absent, not empty.
+    mapFeatures.markers.length > 0 && {
+      aside: t("map.places", { count: mapFeatures.markers.length }),
+      body: <DayMap features={mapFeatures} sectionId={detail.section.id} />,
+      icon: MapPinnedIcon,
+      id: "map",
+      title: t("sections.map"),
     },
     detail.stay && {
       aside: detail.stay.name, body: <DayStay stay={detail.stay} />, icon: BedDoubleIcon, id: "stay", title: t("sections.stay"),

@@ -81,7 +81,8 @@ request → resolve Viewer → permissions(viewer) → authorize(action) → loa
   - Reserved for later, not built in v1: named viewer accounts, and `{ kind: "mcp", … }` for M2
     (resolves to a member with scopes).
 - **Permissions** are a fixed, code-defined vocabulary: `trip.view`, `trip.viewPrivate`,
-  `todo.setStatus`, `trip.edit`, `trip.create`, `trip.share.manage`, `trip.export.full`, `trip.delete`.
+  `todo.setStatus`, `trip.edit`, `trip.create`, `trip.share.manage`, `trip.export.full`, `trip.delete`,
+  `places.lookup` (looking places up with Google, which is billed: workspace roles only).
 - **Roles and access levels** map to permission sets in one registry (`src/features/access/permissions.ts`):
 
   | Role or access level | Permissions |
@@ -185,11 +186,11 @@ apply to **every** UI work package (WP6–WP10) and are part of its definition o
 | --- | --- |
 | `/` | Signed-out: blank branded page. Admin: trip list (create, import, duplicate). Non-admin: no-access page. Replaces `/dashboard`. |
 | `/sign-in` | Google button only. |
-| `/trips/[tripId]/plan/…` | Admin, Plan layout with edit controls. Sub-pages: summary (index), `itinerary`, `days/[sectionId]`, `accommodations`, `driving`, `restaurants`, `todos`, `resources`, `settings` (trip settings, share links, date range, delete), `preview/[accessLevel]` (what a Full trip or Highlights viewer sees). |
-| `/trips/[tripId]/travel/…` | Admin, Travel layout. Same content sub-pages; to-do ticks only, no edit controls. |
+| `/trips/[tripId]/plan/…` | Admin, Plan layout with edit controls. Sub-pages: summary (index), `itinerary`, `days/[sectionId]`, `accommodations`, `driving`, `restaurants`, `todos`, `settings` (Resources, Save for offline, trip settings, share links, date range, delete; `resources` redirects here), `preview/[accessLevel]` (what a Full trip or Highlights viewer sees). |
+| `/trips/[tripId]/travel/…` | Admin, Travel layout. Same content sub-pages; to-do ticks only, no edit controls. `settings` holds only Resources (read-only) and Save for offline. |
 | `/trips/[tripId]/export` | Route handler: canonical JSON attachment. |
 | `/share/[linkId]` | Generic password gate. After unlock it redirects into the viewer's Travel layout. `unlock` and `lock` POST handlers nested here. |
-| `/share/[linkId]/travel/…`, `/share/[linkId]/plan/…` | Link viewer, both layouts, read-only, content projected for the link's access level. Same content sub-pages as admins (no `settings`, no `preview`). |
+| `/share/[linkId]/travel/…`, `/share/[linkId]/plan/…` | Link viewer, both layouts, read-only, content projected for the link's access level. Same content sub-pages as admins (no `settings`, no `preview`); Full trip links keep `resources` as its own page. |
 | `/api/trips…` | `GET/POST /api/trips`; `import/preview`, `import/confirm`; `[tripId]` (GET, PATCH, DELETE); `[tripId]/changes` (typed change set); `[tripId]/todos/[todoId]/status` (PUT, done/open; used from both modes); `[tripId]/duplicate`; `[tripId]/date-range/preview|confirm`; `[tripId]/share-links` (GET, POST) and `[tripId]/share-links/[linkId]` (PATCH name/level/enabled, POST `rotate`, DELETE). |
 
 The same page components render both route trees: admins and link viewers differ only in the
@@ -899,6 +900,35 @@ viewers. Booking references, personal details and the hotel address get a copy b
 now in `src/hooks/`) for members and Full trip viewers only. Phone (`tel:`) links wait for a phone
 field in the trip schema.
 
+### Budget (done, before WP11)
+
+A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs.
+
+- **No new table.** An expense is a `price` private detail, whatever it is attached to (a hotel, a booking, a
+  rental, or the trip itself). Trip JSON v5 adds two optional fields to a price, `expenseCategory` (flights,
+  accommodation, car_rental, experiences, food, transport, other) and `paid`, and one more private-detail category,
+  `budget_settings` (`{ baseCurrency, rates }`): trip-wide, at most one per trip (`invalid_budget_settings`). The
+  only migration adds that enum value (`20261127090000`); `fields` is JSONB. v4 files import unchanged
+  (`fixtures/rich-trip.v4.json`).
+- **Totals** (`domain/budget.ts`, pure): each cost is converted to the home currency with the planner's own planning
+  rates (home-currency units for one unit of the other currency) and rounded to cents; a currency without a rate is in
+  no total and the page names it. Costs in a single currency need no settings. A cost without a category follows what
+  it is attached to (hotel, rental), else Other.
+- **Editing** (planners in Plan): "Add expense" creates a cost of the trip itself; editing a hotel's or booking's cost
+  changes that same record, which its own sheet also edits. "Currency and rates" saves the settings record.
+  `privateDetailsFor` leaves the settings out, so no record's sheet can show or delete them.
+- **Who sees it.** Costs are private details: members and Full trip links (read-only there). The navigation entry and
+  the share routes (`requireFullTrip`, shared with Resources) are absent for Highlights, whose read path never touches
+  private details.
+- **The page is one ledger** for every width: a four-column sheet from `sm` (expense, status, amount, home-currency
+  amount) whose rows fold to two lines on a phone, so there is one list and no view switch. It filters by words,
+  category and paid status, orders by category (with subtotals), amount or name, and its last line sums what is
+  shown (`filterEntries`, `sortEntries`, `sumEntries`). Planners in Plan tick a cost paid on its row and open a row to
+  edit it. Filters are for every viewer who has the page. Each category has its own icon (`budget-icons.ts`; hotels, the
+  car and food reuse their guides' icons). Once the summary scrolls away a slim bar sticks under the app header with
+  the total (or the shown sum when filtered) and "Add expense", so both stay in reach on a phone.
+- **Not built:** a per-day spending log, receipts, splitting between travellers, live exchange rates.
+
 ### WP11 — End-to-end acceptance (after WP9, WP10)
 - Playwright against a production build + local Supabase with seeded admin sessions and synthetic
   trips (`e2e/`, `pnpm test:e2e`). Two projects: **mobile (iPhone-size, touch) runs first and is the
@@ -984,31 +1014,259 @@ field in the trip schema.
   ticked through MCP showing as done in the web app (and the reverse). Then connect in ChatGPT
   against **synthetic trips** before real data (live-only).
 
-## Milestone 3 — Maps (V2, after M1; independent of M2)
+## Milestone 3 — Maps (in progress; before WP11 and M2)
 
-- **M3-1 Setup and checks (no code).** Google Cloud project with billing and budget alerts; enable
-  Maps JavaScript API, Places API (New) and Routes API; a browser key restricted to the production
-  and local origins and to those APIs (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`), a Map ID with light and
-  dark map styles (`NEXT_PUBLIC_GOOGLE_MAP_ID`). Confirm current pricing and the storage terms for
-  place IDs and coordinates. Embedded iframes cannot show custom markers, so the Maps JavaScript API
-  with Advanced Markers is the target.
-- **M3-2 Map features.** A pure selector `getMapFeatures(tripView, scope)` (scope: trip, one day,
-  one guide such as Restaurants) returns markers (place, day colour, order number, kind icon,
-  label) and route lines (driving plans in stop order). It runs on the projected view, so access
-  levels are respected automatically. Unit-tested with the fixtures.
-- **M3-3 `TripMap` component.** Lazy-loaded only when a map is opened (saves mobile data); Advanced
-  Markers drawn as custom HTML in the TRIPS style (day colour, order number, kind icon), clustering
-  for dense areas, tap a marker for a bottom-sheet place card with "Open in Google Maps" and
-  directions; follows the app theme.
-- **M3-4 Where maps appear.** Map tab in the Travel bottom bar (today's day by default, day filter);
-  a map strip on the day view; a sticky map panel beside the list on desktop Plan and Travel layouts
-  and on guide pages (Accommodations, Driving, Restaurants & cafés). Same for share-link viewers.
-- **M3-5 Placing things on the map.** Plan editor gets Places autocomplete to pick a place (stores
-  `google_place_id`, name and address), drag-to-adjust pins, and a "missing location" list to fill
-  in places without coordinates. Driving plans can fetch a route polyline once and store it.
-- **M3-6 MCP.** Read tools include place coordinates and IDs (as allowed by the terms), and the
-  change set can set a place's location, so ChatGPT can help place things on the map.
-- **Verification.** Selector tests; Playwright on the mobile profile with the Maps API stubbed
+Moved ahead of WP11 and the MCP milestone (decided 2026-11-26). The map is a central part of the
+trip: every objective and the day-by-day plan on one map, linked both ways with days, hotels,
+drives and restaurants, in the style of Wanderlog. Map export is out of scope for now.
+
+**Provider and cost.** Google Maps (Maps JavaScript API with Advanced Markers), as decided. It needs
+a Google Cloud project with a billing account. Since March 2025 every SKU has its own free monthly
+allowance in place of the $200 credit: 10,000 map loads (Dynamic Maps), 10,000 Autocomplete
+requests, 10,000 Place Details Essentials, 10,000 Geocoding and 10,000 Compute Routes Essentials
+calls; Text Search and Place Details that return IDs only are free. A two-admin app stays inside
+these. Set a budget alert and daily quota caps per API. Re-check prices when the key is created.
+
+**Storage terms** (Places API policies, read 2026-11-26; re-check at M3-2): a Google place ID may be
+stored indefinitely; coordinates fetched from the Places API may be cached for at most 30
+consecutive days. So the place ID is the durable link, fetched coordinates
+(`coordinate_source = google_places`) carry a fetched-at time and are refreshed, and coordinates
+that are typed, pasted, imported or dragged are the trip's own data.
+
+**Starting point.** The schema is ready, the data is not: the real trip has 47 places, none with
+coordinates (their Maps links are search links), and its sights (timeline entries with only a
+location text), driving stops and hotels are not linked to places at all. Placing things on the map
+is therefore slice 3, straight after the first map, not the last step.
+
+- **M3-1 Map data (done).** `getMapFeatures(trip, scope, options)` in `domain/map-features.ts`, a
+  pure selector on the `TripView` (so each viewer's map holds only what their trip holds). Scope: the
+  trip, one day, or a guide (Hotels, Driving, Restaurants & cafés). It returns:
+  - **markers**: one per place with coordinates, with the days that use it (day colour, day number
+    and the place's number in that day's visiting order) and its `uses` (timeline entry, hotel,
+    stop, drive start or end, parking, rental pick-up or drop-off) for links to those records;
+  - **routes**: one per drive, with the stored polyline when there is one and the pinned start,
+    stops and end as a straight-line fallback (`complete` says whether any are missing);
+  - **missing**: places without coordinates (and whether a place ID or Maps link can find them) and
+    records with no place (entries that name a location, hotels, stops, drive starts and ends).
+
+  Visiting order: a day's timeline places are numbered from 1; a meal slot's options share a
+  number; a drive's stops are numbered where its timeline entry sits, else after the timeline; a
+  repeat visit keeps its first number; hotels, parking, depots and drive ends carry no number;
+  places without coordinates still count, so numbers don't shift as locations are filled in. A
+  place only used for weather is not on the map. Unused restaurants and cafés show for everyone
+  (as on the Restaurants page); other unused places only with `includeUnusedPlaces` (planners).
+  Without a rental car, drives, parking and rentals are left out.
+- **M3-2 The map page (built; the live map awaits the key).** A `map` page under `plan`, `travel`
+  and both share trees (`MapView`, `components/views/guides/map-view.tsx`), listed with the guides in
+  the sidebar. On phones **Map** took the To-dos tab and To-dos moved into More. The page shows a day
+  legend (chips with each day's colour disc; tapping one shows only that day, again shows all), the
+  map, and a card for the chosen place: its kind, address, the days that use it (with the stop
+  number) and links to its hotel, drive, rental car and the Restaurants guide, plus "Open in Google
+  Maps". The card sits over the top of the map (Google's logo and credits along the bottom stay
+  visible) and the map moves the chosen pin out from under it. Pins drawn on one spot hide each
+  other, so the card lists the others under "Also at this spot". Planners in Plan also read how
+  many places and entries have no location yet (the list comes with M3-3). With nothing placed the
+  page says so and loads no map; when maps aren't configured or the map can't be shown it shows a
+  plain notice and the rest of the trip keeps working. A load that failed (no connection) offers
+  "Try again"; a refused key or a spent quota does not, and stays refused for the browser session,
+  because Google reports a refusal once and a map made afterwards would show Google's own error box.
+  A refused map is left half-built and can throw inside Google's code as it is removed, so
+  `MapErrorBoundary` keeps such errors inside the map area and the trip page stays up.
+  The view is fitted to the pins when the map opens and when the day filter changes, never because a
+  place was added, moved or removed, so editing doesn't move the view. The Map page is not part of
+  "Save for offline".
+  - **Pins** (`describePin` in `domain/map-pins.ts`, drawn by `components/map/map-pin.tsx`): the
+    colour is the day, the number the visiting order. A meal slot's options are hollow; a hotel is a
+    neutral bed disc with no number; parking, depots and drive ends are small discs with the kind's
+    icon; an unused place is small and grey; an optional stop has a dashed edge; a must-see carries a
+    star. A place used on several days is split between their colours. Drives are lines in the day's
+    colour, dashed while they are straight-line stand-ins for a road route. Not built yet: fanning
+    out pins that sit on top of each other, and clustering.
+  - **Changing provider.** The app never talks to a map library directly. `components/map/map-canvas.ts`
+    is the contract (markers as positions with ready-made React content, routes, theme, fit, clicks,
+    why a map is unavailable); `map-geometry.ts` holds the screen rules every adapter shares (which
+    pins are stacked, how far a pin moves to clear the card), pure and tested;
+    `components/map/google/google-map-canvas.tsx` is the Google adapter and the only file that imports
+    `@vis.gl/react-google-maps` (the one new dependency); `trip-map-canvas.tsx` picks the adapter from
+    `appConfig.maps.provider` and loads it only when a map is shown. Another provider (for example
+    MapLibre with OpenStreetMap tiles) is one more adapter file, an entry in `CANVASES` and its
+    settings in `MapSettings` (`components/map/map-settings.tsx`, filled by `getMapSettings`); the
+    selector, pins, legend, card and tests stay as they are.
+  - **Set-up.** `GOOGLE_MAPS_BROWSER_KEY` (a browser key restricted to the site's origins and
+    to the Maps JavaScript API; one key per environment, so the local key is never public) and
+    `GOOGLE_MAP_ID` (type JavaScript, vector; light and dark come from the map's colour
+    scheme, no custom style). Cap the API's "Map loads per day" quota at 300 (10,000 free loads a
+    month / 31), and set the unused "3D Map loads" and "Maps Grounding Widget" quotas to 0. Quotas
+    can't be edited during the Google Cloud free trial, which never bills; set them right after
+    upgrading. A map load is counted when a map is created: once per page load, since the map
+    instance is reused between pages (`reuseMaps`); a theme switch creates another.
+  - **Who receives the key.** A map key has to reach the browser that draws the map, but only an
+    authorised one, only when a map is about to be shown, and only after the load was counted
+    (see M3-3d). The two variables are not `NEXT_PUBLIC_`, so the build copies them into no script
+    file, and no page carries the key either: a trip page is told only that there is a map and
+    where to ask for it (`MapSettings`: `accessPath`, `onDemand`, `lookups`). The browser then
+    asks: `POST /api/trips/{id}/map/access` for a member, `POST /share/{linkId}/map` for a
+    share-link viewer (needs the link's session, so the password). Both call the trip service's
+    `openMap`, the one way the key leaves the server. `map-settings.test.ts` fails if another
+    file reads the variables, calls `getMapAccess` or calls `openMap`.
+  - **Verified:** selector, pin and page tests (the page against a stand-in canvas), and the page,
+    the Map tab and the notice in the browser at 375px. **Not yet verified:** the Google map itself
+    (markers, lines, fitting, theme, reuse across pages), which needs the key; then on real phones.
+- **M3-3 Placing things on the map**, in two parts.
+  - **M3-3a By hand (done; no Google lookups, so no new cost).** Planners in Plan place things on
+    the Map page. The list of what has no location yet is now **Missing locations**: the selector's
+    `missing`, grouped by kind (places, hotels, timeline entries, drive stops, drive starts and
+    ends), each row with "Place on map". That starts placing: a bar above the map says what to do,
+    a tap on the map picks the spot, the pin there can be dragged (or the map tapped again), and
+    "Save location" saves. A pin already on the map is moved the same way from "Move pin" on its
+    card. While placing, the card is closed and other pins don't open one. With nothing placed yet,
+    a planner in Plan gets the (world-wide) map and the list in place of the empty notice.
+    `placeOnMapChanges` (`domain/edit/place-on-map.ts`) builds the change set: a place gets the
+    spot as its own coordinates (`manual`, 6 decimals); a hotel, stop, drive start or end, or
+    timeline entry without a place gets a new place there (named after it, with the hotel's or
+    entry's address) and is linked to it in the same change set, so no new change types or
+    database changes were needed and MCP can do the same. The canvas contract gained the position
+    of a background click, `draggable` markers and `onMarkerDragEnd`.
+  - **M3-3b Looked up (done).** Google's Places API (New), called from the server only with a
+    second key (`GOOGLE_MAPS_PLACES_SERVER_KEY`, restricted to that API; read in
+    `server/places-lookup.ts` and nowhere else, which a test guards). The browser learns only
+    whether lookups are set up (`MapSettings.lookups`).
+    - **Cost rules.** Google bills by the fields asked for, so the three field lists are constants
+      (`PLACES_FIELD_MASKS`) pinned by a test: an ids-only text search (not charged), Place Details
+      with id, coordinates and address ("Essentials", 10,000 a month free), and Autocomplete
+      (10,000 requests a month free). `displayName` is never requested: it is a "Pro" field, and
+      a search session ended on one is billed at the dearest tier, so names come from the trip.
+      A search runs when it is submitted, never per keystroke, and nothing is retried. Prices
+      checked 2026-11-26; check them again before adding a field.
+    - **Endpoints** (signed-in members with `trip.edit` and `places.lookup`, through
+      `suggestPlaces`, `locatePlace` and `findPlaces` in the trip service): `POST /api/trips/{id}/places/suggest` (within the trip's
+      countries), `.../places/locate` (a Google place id to coordinates and address) and
+      `.../places/find` (up to 10 of the trip's own places; what to search for is read from the
+      trip, never from the request: the Google id, else the words of the Maps link, else name and
+      locality). A refused or failing lookup answers 503 `places_unavailable` without Google's
+      text, and the page says to place by hand.
+    - **On the map page.** The placing bar has a search (prefilled with the name); a picked result
+      puts the pin there and moves the view (`MapCanvasProps.focus`). Saved untouched it is stored
+      as `google_places` with Google's id (and its address when the record has none); tapped or
+      dragged afterwards it is the person's own (`manual`). "Find all N locations on Google" above the
+      missing list looks up everything the map is missing: a place by its Google id or Maps link
+      (else its name and locality), and a record without a place (hotel, drive stop, start or
+      end, timeline entry) by its own words. The request names ids only
+      (`placesFindRequestSchema.targets`); the server reads what to search for from the trip.
+      An id Google doesn't know falls back to the words. It lists what it found with addresses,
+      since a name can match the wrong place, and saves only what the planner keeps. A record
+      gets a new place there and is linked to it; two records at one Google place share one
+      place (`placeOnMapChanges` `linkTo`). A long list is saved in parts of 200 changes.
+    - **Canvas rules found the hard way.** Markers are given `draggable` outright: with a drag
+      handler and no `draggable`, the library makes every marker draggable. A map opened with
+      no markers is fitted when the first ones arrive; after that only the filter refits.
+  - **M3-3c Expiry (done).** Google lets fetched coordinates be kept for 30 consecutive days at
+    most (place ids for good), so `google_places` coordinates have a recorded age and a limit.
+    - **The record.** `trip_place_fetches` (trip, place, fetched-at), a table of its own because
+      it is not part of the trip: never exported, imported, snapshotted or edited. A place with
+      no record has an unknown age and is treated as old. A trigger drops the record when the
+      place's coordinates or their source change; `applyChanges` records the fetch
+      (`trip_places_mark_fetched`) for every place it saves as `google_places`.
+    - **Refresh (trips in use).** When a planner opens the map in Plan, the page calls
+      `POST /api/trips/{id}/places/refresh` (`refreshPlaces`): places fetched more than 21 days
+      ago (`trip_places_stale`) are fetched again by id, 20 a request, until none are due. A place
+      Google no longer knows loses its coordinates and keeps its id. One Place Details
+      (Essentials) call a place, about once every three weeks.
+    - **Clean-up (trips nobody opens).** A nightly `pg_cron` job
+      (`trip_places_expire_coordinates`) removes Google coordinates older than 29 days or of
+      unknown age, in every workspace, and moves those trips to a new revision. The places keep
+      their Google id, so "Find on Google" puts them back. An imported or duplicated trip
+      arrives without records, so its Google coordinates last until that night unless the map
+      is opened first.
+    - **Saved versions** hold no Google coordinates (`withoutFetchedCoordinates`): snapshots
+      outlive the limit. Restoring one leaves those places to be found again.
+    - **Not covered:** an exported Trip JSON file still contains them; that file is the
+      planner's own copy. Search in the place sheet is not built.
+  - **M3-3d Cost safety nets (done).** Google's quotas are a setting someone has to make in its
+    console; these hold whatever that setting is, so a missed or wrong quota cannot become a bill.
+    - **The counter.** `usage_counters` and `usage_claim` (migration `20261126200000`): before the
+      server hands out the map key or calls the Places API it claims the use, counted against
+      several limits at once, all or none. Past a limit the claim is refused and nothing is
+      counted, handed out or sent. The meter (`server/usage.ts`) fails closed: if the count cannot
+      be taken, the use is refused. A service given no meter refuses too. Counters older than the
+      previous month are removed nightly.
+    - **The caps** (`USAGE_LIMITS`, per UTC day and month; a test checks a month at every cap stays
+      inside Google's free allowances):
+
+      | Use | Per day | Whole project per month |
+      | --- | --- | --- |
+      | Map shown to a member | 150 per workspace | 5,000 (all map loads) |
+      | Map shown on a share link | 50 per link, 100 for all links | (the same 5,000) |
+      | Place Details (`locate`, refresh) | 300 per workspace | 1,000 |
+      | Text search, ids only (`find`) | 300 per workspace | 1,000 |
+      | Autocomplete (`suggest`) | 300 per workspace | 5,000 |
+
+      Members and share links are counted apart, so visitors can't use up the members' maps, nor
+      one link the others'. Raising a number can cost money: check Google's prices first. The
+      map cap is half of Google's free 10,000 on purpose: one counted load is one page handed
+      the key, and that page can make Google count a second (switching between light and dark
+      creates a second map).
+    - **Map loads.** The key is handed out by `openMap` only (see "Who receives the key"), one
+      claim per answer; past a cap it is 429 `map_limit` and the page says the map has reached
+      today's limit. The browser keeps the answer while the page is open (`mapQueries.access`:
+      never refetched or retried), so moving between a trip's pages costs nothing; a reload asks
+      again. The share-link endpoint is also rate limited per link and address, so a loop past
+      the cap cannot pile work on the database. This bounds page loads and refreshes. It cannot bound someone who copies the key out
+      of their browser and replays it elsewhere: only Google's own quota (300 map loads a day)
+      and the key's website restriction do that, so both still have to be set.
+    - **Map on demand.** In Plan and on every share link the map waits for "Show map"
+      (`MapSettings.onDemand`, `useOpenMap`); asking to place or move something asks for the map
+      too. A member in Travel gets the map with the page.
+    - **Place lookups.** Members only, twice over: the use-cases need the `places.lookup`
+      permission (workspace roles have it, no share level does) and a member viewer, and only the
+      members' web context (`createTripsContext`) is given a Places client at all. The share
+      links' service (`createTripServiceFor`) has none, and an MCP context must be built the same
+      way: without `places`, and with no scope that grants `places.lookup`. MCP can still save
+      coordinates it is given, which calls nobody. `createPlacesLookup` requires a `claim`, so
+      every request to Google is counted first; past a cap it fails as `limit` (429
+      `places_limit`), nothing is sent, and the page says lookups have reached today's limit. A bulk
+      find that reaches the cap part-way still answers the places it looked up and leaves the
+      others out; it reports the cap only when it looked up none. The
+      30-day refresh is a member opening the map in Plan, counted like any lookup; when it is
+      refused nothing changes and the nightly clean-up (which calls nobody) removes what expired.
+      Tests guard the key, Google's address, the field lists and where the client is made.
+    - **Off switches.** Empty `GOOGLE_MAPS_PLACES_SERVER_KEY` turns every lookup off; empty
+      `GOOGLE_MAPS_BROWSER_KEY` turns maps off. Placing by hand and the rest of the trip still work.
+    - **Still to do at Google when leaving the free trial** (the application's caps do not replace
+      these, they back them up): per-day quotas on the Maps JavaScript API (300 map loads) and the
+      Places API (New), and a budget alert. The app's route rate limiter is still a placeholder.
+- **M3-4a Linked maps (done).** The Map page's chosen day and place live in the address (`?day=`, `?place=`,
+  `useSearchParam`: replaces the history entry, follows Back), so a link opens the map on a day or a place; arriving
+  with either asks for the map at once and, for a place, opens on it. A page can hold several maps (`mapKey`; map
+  children reach their own map through context). Each day's page has a Map section (`DayMap`, the day's places,
+  hotel and drive; a pin opens that place on the trip map; one counted load, on demand in Plan), present only when
+  the day has something to draw. A timeline place with a location links to the trip map. Pins come from one hook
+  (`useMapPins`) and the "Show map" gate is shared (`MapNotOpen`).
+- **Flights on the map (done).** A timeline flight with two or more places draws a dotted arc (geodesic) from
+  airport to airport in its day's colour, on the trip map and its day's map, never on the guides' maps. Airports
+  are passed through, not visited: they carry no number. On the whole-trip map an airport only flights use is drawn
+  but left out of the frame (`MapMarker.frame`, `MapCanvasMarker.fit`), so the view frames the trip on the ground; a
+  day's map frames everything. Routes carry `kind` and `id` (`toCanvasRoutes` maps them for every map).
+- **M3-4b Maps beside the lists (done).** Hotels, Driving and Restaurants each carry their places on a map
+  (`GuideWithMap`): beside the list and sticky from `xl`, above it on narrower screens, absent when nothing on the
+  page has a location. It always waits for "Show map" (one counted load) unless a map was already opened in the
+  visit. A pin opens its row: a hotel's or a drive's section through the address (`useScrollToHash` now follows
+  `hashchange`), a restaurant's row by scrolling. A hotel's section and a restaurant's row have "Show on map",
+  which selects the pin and moves the map to it; drives have no per-stop button. Drives stay dashed straight lines between their
+  stops: road routes (Google's Routes API, stored in `route_polyline`) were dropped on 2026-11-27 as not needed
+  for now. If they come back: 10 intermediate stops at most per request keeps it in the cheapest tier, and Google's
+  policy page does not clearly allow storing a computed route, so check the terms first.
+- **Clusters (done).** Zoomed out, markers that would cover one another are one pill with their count, in the
+  day's colour when they share one; a click zooms in until they part. Worked out from positions and the zoom alone
+  (`worldPoint`, `clusterPoints` in `map-geometry.ts`), on every map, with no added library. The chosen marker and
+  the one being placed never join a cluster, and from zoom 14 nothing is clustered, so pins still on one spot are
+  the place card's "Also at this spot". The address state (`useSearchParam`) is read after the page is on screen, so
+  a link naming a day or a place takes effect on a full page load too.
+- **M3-5 On the road.** Today's Now / Next entries pulse on the map, past days dim, an optional "my
+  location" dot, and a plain list of the day's places when offline (Google maps aren't kept offline).
+- **M3-6 MCP** (with M2). Read tools include place coordinates and IDs (as the terms allow), and the
+  change set can set a place's location.
+- **Verification.** Selector tests (done); Playwright on the mobile profile with the Maps API stubbed
   (markers, day filter, place card, theme); a live check on real phones with the real key.
 
 ## Verification summary

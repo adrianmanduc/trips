@@ -27,7 +27,7 @@ import type { TripDay } from "../../domain/trip-days";
 /** A day's rhythm in a word: its travel time, or else when it starts, labelled. */
 type DayRhythm = { kind: "travel" | "start", value: string } | null;
 
-function DayRow({ day, href, rhythm }: { day: TripDay, href: string, rhythm: DayRhythm }) {
+function DayRow({ day, description, href, rhythm }: { day: TripDay, description?: string, href: string, rhythm: DayRhythm }) {
   const t = useText("trips.trip.day");
   const tSummary = useText("trips.trip.summary");
   const label = useDayLabel()(day);
@@ -55,6 +55,8 @@ function DayRow({ day, href, rhythm }: { day: TripDay, href: string, rhythm: Day
             </span>
           )}
           <span className="text-base font-medium wrap-anywhere">{label.title}</span>
+          {/* The day's description, cut with an ellipsis (five lines on phones, three from 640px); the day page shows it whole. */}
+          {description && <span className="line-clamp-5 text-sm wrap-anywhere text-foreground/85 sm:line-clamp-3">{description}</span>}
           {/* Where the night is spent: beside the row from 480px, on its own line on narrower phones. */}
           {day.overnight && (
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground min-[480px]:hidden">
@@ -165,7 +167,7 @@ function TripPrivateDetails() {
 
 /**
  * The Summary: the trip at a glance, then every day as a row (colour and
- * number, date, title, travel time, where the night is spent; rows open the
+ * number, date, title, description, travel time, where the night is spent; rows open the
  * day), then the trip-wide planning notes and private details. Same content
  * in both layouts.
  */
@@ -191,6 +193,7 @@ export function SummaryView() {
                   <DayRow
                     key={day.sectionId}
                     day={day}
+                    description={section?.summary}
                     href={href(`days/${day.sectionId}`)}
                     rhythm={section?.travel
                       ? { kind: "travel", value: section.travel }

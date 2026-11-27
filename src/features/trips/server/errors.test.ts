@@ -4,6 +4,7 @@ import { AccessDeniedError } from "@/features/access/authorize";
 import { ApiError } from "@/lib/api/errors";
 
 import { TripError, toApiError } from "./errors";
+import { PlacesLookupError } from "./places-lookup";
 import { mapDatabaseError } from "./repository";
 
 vi.mock("server-only", () => ({}));
@@ -56,6 +57,7 @@ describe("API error mapping", () => {
     [TripError.notFound(), 404],
     [TripError.stale(), 409],
     [TripError.invalid("invalid_change"), 422],
+    [new PlacesLookupError("refused"), 503],
   ])("maps %s to %i", (error, status) => {
     const mapped = toApiError(error);
 

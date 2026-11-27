@@ -22,6 +22,7 @@ import { BOOKING_CHIP } from "../day/day-stay";
 import { DayBadge } from "../day-badge";
 import { PrivateDetails } from "../private-details";
 
+import { GuideWithMap } from "./guide-map";
 import {
   GuideAddButton, GuideEditButton, GuideEmpty, GuidePage, useScrollToHash
 } from "./guide-page";
@@ -233,34 +234,36 @@ export function DrivingView() {
       {editing?.kind === "drive" && <DriveSheet planId={editing.id} onClose={() => setEditing(null)} />}
       {!model.trip.rentsCar && <GuideEmpty>{t("noRentalCar")}</GuideEmpty>}
       {model.trip.rentsCar && groups.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
-      {groups.map((group) => (
-        <div key={group.rental?.id ?? "other"} className="flex flex-col gap-3">
-          {group.rental
-            ? <RentalCard rental={group.rental} onEdit={canEdit ? () => setEditing({ id: group.rental?.id ?? null, kind: "rental" }) : undefined} />
-            : <h2 className="mt-2 text-lg font-semibold tracking-tight">{t("otherDrives")}</h2>}
-          {group.drives.map(({ plan, sectionIds }) => {
-            const day = days.find((candidate) => candidate.sectionId === sectionIds[0]);
+      <GuideWithMap guide="driving">
+        {groups.map((group) => (
+          <div key={group.rental?.id ?? "other"} className="flex flex-col gap-3">
+            {group.rental
+              ? <RentalCard rental={group.rental} onEdit={canEdit ? () => setEditing({ id: group.rental?.id ?? null, kind: "rental" }) : undefined} />
+              : <h2 className="mt-2 text-lg font-semibold tracking-tight">{t("otherDrives")}</h2>}
+            {group.drives.map(({ plan, sectionIds }) => {
+              const day = days.find((candidate) => candidate.sectionId === sectionIds[0]);
 
-            return (
-              <DaySection
-                key={plan.id}
-                aside={plan.estimatedTravel}
-                className="scroll-mt-24"
-                editLabel={tEdit("editDrive", { name: plan.title })}
-                icon={day ? undefined : CarFrontIcon}
-                id={`drive-${plan.id}`}
-                leading={day ? <DayBadge className="size-8" isToday={day.isToday} number={day.dayNumber} /> : undefined}
-                open={open.has(plan.id)}
-                title={plan.title}
-                onEdit={canEdit ? () => setEditing({ id: plan.id, kind: "drive" }) : undefined}
-                onOpenChange={(isOpen) => setDriveOpen(plan.id, isOpen)}
-              >
-                <DriveBody plan={plan} />
-              </DaySection>
-            );
-          })}
-        </div>
-      ))}
+              return (
+                <DaySection
+                  key={plan.id}
+                  aside={plan.estimatedTravel}
+                  className="scroll-mt-24"
+                  editLabel={tEdit("editDrive", { name: plan.title })}
+                  icon={day ? undefined : CarFrontIcon}
+                  id={`drive-${plan.id}`}
+                  leading={day ? <DayBadge className="size-8" isToday={day.isToday} number={day.dayNumber} /> : undefined}
+                  open={open.has(plan.id)}
+                  title={plan.title}
+                  onEdit={canEdit ? () => setEditing({ id: plan.id, kind: "drive" }) : undefined}
+                  onOpenChange={(isOpen) => setDriveOpen(plan.id, isOpen)}
+                >
+                  <DriveBody plan={plan} />
+                </DaySection>
+              );
+            })}
+          </div>
+        ))}
+      </GuideWithMap>
     </GuidePage>
   );
 }

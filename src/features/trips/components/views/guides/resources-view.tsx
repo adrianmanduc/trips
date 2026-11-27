@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { SettingsCard } from "@/components/common/settings-card";
 import { useText } from "@/hooks/use-text";
 
 import { ResourceSheet } from "../../edit/planning-sheets";
@@ -20,24 +21,70 @@ const KIND_ICON = { google_drive: HardDriveIcon, link: LinkIcon } as const;
 
 /**
  * The trip's documents and links (tickets, booking folders, maps), opening in
- * a new tab. Resources exist only in the complete trip; for a shareable view
- * the page says there is nothing here, and its navigation entry is absent.
+ * a new tab, with an editor's add and edit buttons. Resources exist only in
+ * the complete trip; a shareable view has none.
  */
-export function ResourcesView() {
-  const t = useText("trips.trip.guides.resources");
-  const tEdit = useText("trips.edit.resource");
+function useResources() {
   const { model } = useTripContext();
   const canEdit = useCanEdit();
   const [editing, setEditing] = useState<{ resourceId: string | null } | null>(null);
   const resources: TripResource[] = "resources" in model.trip ? model.trip.resources : [];
 
+  return {
+    canEdit, editing, resources, setEditing,
+  };
+}
+
+/**
+ * Members find Resources on the trip's Settings, in both layouts; this card is
+ * that section.
+ */
+export function ResourcesCard() {
+  const t = useText("trips.trip.guides.resources");
+  const tEdit = useText("trips.edit.resource");
+  const state = useResources();
+
+  return (
+    <SettingsCard
+      action={state.canEdit && <GuideAddButton onClick={() => state.setEditing({ resourceId: null })}>{tEdit("add")}</GuideAddButton>}
+      title={t("title")}
+    >
+      <p className="max-w-prose text-sm text-muted-foreground">{t("description")}</p>
+      <ResourcesList {...state} />
+    </SettingsCard>
+  );
+}
+
+/**
+ * The Resources guide page, for Full-trip share-link viewers (members have
+ * the Settings card instead). For a shareable view the page says there is
+ * nothing here, and its navigation entry is absent.
+ */
+export function ResourcesView() {
+  const t = useText("trips.trip.guides.resources");
+  const tEdit = useText("trips.edit.resource");
+  const state = useResources();
+
   return (
     <GuidePage
-      actions={canEdit && <GuideAddButton onClick={() => setEditing({ resourceId: null })}>{tEdit("add")}</GuideAddButton>}
+      actions={state.canEdit && <GuideAddButton onClick={() => state.setEditing({ resourceId: null })}>{tEdit("add")}</GuideAddButton>}
       description={t("description")}
       icon={FolderOpenIcon}
       title={t("title")}
     >
+      <ResourcesList {...state} />
+    </GuidePage>
+  );
+}
+
+function ResourcesList({
+  canEdit, editing, resources, setEditing,
+}: ReturnType<typeof useResources>) {
+  const t = useText("trips.trip.guides.resources");
+  const tEdit = useText("trips.edit.resource");
+
+  return (
+    <>
       {editing && <ResourceSheet resourceId={editing.resourceId} onClose={() => setEditing(null)} />}
       {resources.length === 0
         ? <GuideEmpty>{t("empty")}</GuideEmpty>
@@ -76,6 +123,6 @@ export function ResourcesView() {
             })}
           </ul>
         )}
-    </GuidePage>
+    </>
   );
 }

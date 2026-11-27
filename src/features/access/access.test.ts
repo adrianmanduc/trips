@@ -31,7 +31,9 @@ describe("permissions", () => {
 
   it("never lets a link viewer change anything", () => {
     for (const viewer of [fullLink, highlightsLink]) {
-      for (const permission of ["todo.setStatus", "trip.edit", "trip.create", "trip.share.manage", "trip.export.full", "trip.delete"] as const) {
+      for (const permission of [
+        "todo.setStatus", "trip.edit", "trip.create", "trip.share.manage", "trip.export.full", "trip.delete", "places.lookup",
+      ] as const) {
         expect(can(viewer, permission, tripId)).toBe(false);
       }
     }

@@ -32,6 +32,10 @@ export const routes = {
   shareUnlock: (linkId: string) => `${routes.shareBase(linkId)}/unlock`,
   shareLock: (linkId: string) => `${routes.shareBase(linkId)}/lock`,
   shareDownload: (linkId: string) => `${routes.shareBase(linkId)}/download`,
+  /** Where a share-link viewer's page asks for what its map needs (POST; one counted map load). */
+  shareMap: (linkId: string) => `${routes.shareBase(linkId)}/map`,
+  /** The same for a member's trip page. */
+  tripMapAccess: (tripId: string) => `/api/trips/${tripId}/map/access`,
   /** A share-link viewer opening the trip: today's day while it's in progress, else the Summary. */
   shareTravel: (linkId: string) => routes.pageUnder(routes.shareBase(linkId), "travel", "today"),
   /** The trip's canonical Trip JSON, as a download. */

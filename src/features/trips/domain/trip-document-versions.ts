@@ -75,6 +75,9 @@ export const TRIP_DOCUMENT_UPGRADES: readonly TripDocumentUpgrade[] = [
   { from: 2, upgrade: upgradeWeatherPlaces },
   // v4 added `rentsCar`, `carRentals` and an item's `googlePlaceId`.
   { from: 3, upgrade: upgradeCarRentals },
+  // v5 added the budget: a price's optional `expenseCategory` and `paid`, and the `budget_settings` private
+  // detail. All optional, so a v4 document is already a v5 one.
+  { from: 4, upgrade: (document) => document },
 ];
 
 export type UpgradeResult =

@@ -46,3 +46,6 @@ next-env.d.ts
 # next-intl generated message declarations
 messages/**/*.d.json.ts
 /src/features/trips/server/dev-trip.local.json
+
+# exported trips kept as backups: real travel plans with private details, never committed
+/backups/

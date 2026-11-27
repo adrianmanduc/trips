@@ -305,6 +305,27 @@ export type Database = {
           }
         ]
       },
+      trip_place_fetches: {
+        Row: {
+          fetched_at: string, place_id: string, trip_id: string
+        },
+        ComputedFields: never,
+        Insert: {
+          fetched_at?: string, place_id: string, trip_id: string
+        },
+        Update: {
+          fetched_at?: string, place_id?: string, trip_id?: string
+        },
+        Relationships: [
+          {
+            foreignKeyName: "trip_place_fetches_trip_id_place_id_fkey",
+            columns: ["trip_id", "place_id"],
+            isOneToOne: true,
+            referencedRelation: "trip_places",
+            referencedColumns: ["trip_id", "id"]
+          }
+        ]
+      },
       trip_places: {
         Row: {
           address: string | null, coordinate_source: Database["public"]["Enums"]["coordinate_source"] | null, created_at: string, google_place_id: string | null, id: string, kind: Database["public"]["Enums"]["place_kind"], lat: number | null, links: NonNullable<Json>, lng: number | null, locality: string | null, maps_url: string | null, meal_types: (string)[], name: string, notes: string | null, sort_order: number, trip_id: string, updated_at: string, version: number
@@ -599,6 +620,21 @@ export type Database = {
           }
         ]
       },
+      usage_counters: {
+        Row: {
+          kind: string, period_start: string, scope: string, used: number
+        },
+        ComputedFields: never,
+        Insert: {
+          kind: string, period_start: string, scope: string, used?: number
+        },
+        Update: {
+          kind?: string, period_start?: string, scope?: string, used?: number
+        },
+        Relationships: [
+
+        ]
+      },
       user_preferences: {
         Row: {
           created_at: string, key: string, updated_at: string, user_id: string, value: NonNullable<Json>
@@ -705,6 +741,15 @@ export type Database = {
       { Args: { p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_mutable_columns:
       { Args: { p_table: string }, Returns: (string)[] },
+      trip_places_expire_coordinates:
+      { Args: { p_before: string }, Returns: number },
+      trip_places_mark_fetched:
+      { Args: { p_place_ids: (string)[], p_trip_id: string, p_workspace_id: string }, Returns: undefined },
+      trip_places_stale:
+      { Args: { p_before: string, p_limit: number, p_trip_id: string, p_workspace_id: string },
+        Returns: {
+          google_place_id: string, id: string
+        }[] },
       trip_replace_from_snapshot:
       { Args: { p_actor: string, p_expected_revision: number, p_snapshot: Json, p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_set_todo_status:
@@ -723,10 +768,14 @@ export type Database = {
           created_at: string, created_by: string, id: string, kind: string, name: string, trip_revision: number
         }[] },
       trip_validate:
-      { Args: { p_trip_id: string }, Returns: undefined }
+      { Args: { p_trip_id: string }, Returns: undefined },
+      usage_claim:
+      { Args: { p_count: number, p_kind: string, p_limits: (number)[], p_periods: (string)[], p_scopes: (string)[] }, Returns: boolean },
+      usage_forget:
+      { Args: { p_before: string }, Returns: number }
     },
     Enums: {
-      booking_status: "booked_paid" | "booked" | "required" | "optional" | "no_booking" | "pending", content_visibility: "shareable" | "private", coordinate_source: "manual" | "maps_url" | "import" | "google_places", item_priority: "must" | "flexible" | "optional" | "booked", item_state: "idea" | "tentative" | "confirmed", item_type: "flight" | "drive" | "lodging" | "activity" | "venue" | "meal" | "note", note_kind: "note" | "tip" | "warning" | "decision" | "preference" | "open_question" | "idea", overnight_kind: "place" | "in_transit" | "none", place_kind: "restaurant" | "cafe" | "attraction" | "parking" | "weather" | "lodging" | "airport" | "stop" | "other", private_detail_category: "price" | "personal" | "booking_reference" | "private_note", resource_kind: "google_drive" | "link", section_pace: "relaxed" | "moderate" | "busy" | "travel_day" | "flexible", share_access_level: "full" | "highlights", todo_status: "open" | "done", trip_status: "draft" | "planned" | "archived", workspace_role: "owner" | "admin"
+      booking_status: "booked_paid" | "booked" | "required" | "optional" | "no_booking" | "pending", content_visibility: "shareable" | "private", coordinate_source: "manual" | "maps_url" | "import" | "google_places", item_priority: "must" | "flexible" | "optional" | "booked", item_state: "idea" | "tentative" | "confirmed", item_type: "flight" | "drive" | "lodging" | "activity" | "venue" | "meal" | "note", note_kind: "note" | "tip" | "warning" | "decision" | "preference" | "open_question" | "idea", overnight_kind: "place" | "in_transit" | "none", place_kind: "restaurant" | "cafe" | "attraction" | "parking" | "weather" | "lodging" | "airport" | "stop" | "other", private_detail_category: "price" | "personal" | "booking_reference" | "private_note" | "budget_settings", resource_kind: "google_drive" | "link", section_pace: "relaxed" | "moderate" | "busy" | "travel_day" | "flexible", share_access_level: "full" | "highlights", todo_status: "open" | "done", trip_status: "draft" | "planned" | "archived", workspace_role: "owner" | "admin"
     },
     CompositeTypes: Record<never, never>
   }
@@ -840,7 +889,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      booking_status: ["booked_paid", "booked", "required", "optional", "no_booking", "pending"], content_visibility: ["shareable", "private"], coordinate_source: ["manual", "maps_url", "import", "google_places"], item_priority: ["must", "flexible", "optional", "booked"], item_state: ["idea", "tentative", "confirmed"], item_type: ["flight", "drive", "lodging", "activity", "venue", "meal", "note"], note_kind: ["note", "tip", "warning", "decision", "preference", "open_question", "idea"], overnight_kind: ["place", "in_transit", "none"], place_kind: ["restaurant", "cafe", "attraction", "parking", "weather", "lodging", "airport", "stop", "other"], private_detail_category: ["price", "personal", "booking_reference", "private_note"], resource_kind: ["google_drive", "link"], section_pace: ["relaxed", "moderate", "busy", "travel_day", "flexible"], share_access_level: ["full", "highlights"], todo_status: ["open", "done"], trip_status: ["draft", "planned", "archived"], workspace_role: ["owner", "admin"]
+      booking_status: ["booked_paid", "booked", "required", "optional", "no_booking", "pending"], content_visibility: ["shareable", "private"], coordinate_source: ["manual", "maps_url", "import", "google_places"], item_priority: ["must", "flexible", "optional", "booked"], item_state: ["idea", "tentative", "confirmed"], item_type: ["flight", "drive", "lodging", "activity", "venue", "meal", "note"], note_kind: ["note", "tip", "warning", "decision", "preference", "open_question", "idea"], overnight_kind: ["place", "in_transit", "none"], place_kind: ["restaurant", "cafe", "attraction", "parking", "weather", "lodging", "airport", "stop", "other"], private_detail_category: ["price", "personal", "booking_reference", "private_note", "budget_settings"], resource_kind: ["google_drive", "link"], section_pace: ["relaxed", "moderate", "busy", "travel_day", "flexible"], share_access_level: ["full", "highlights"], todo_status: ["open", "done"], trip_status: ["draft", "planned", "archived"], workspace_role: ["owner", "admin"]
     }
   }
 } as const;

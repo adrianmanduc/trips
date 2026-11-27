@@ -30,6 +30,7 @@ export type TripDocumentIssueCode =
   | "invalid_date"
   | "invalid_time_zone"
   | "invalid_currency"
+  | "invalid_budget_settings"
   | "end_before_start"
   | "window_too_long"
   | "dated_day_without_dates"

@@ -87,3 +87,37 @@ export function parseMapsUrl(value: string): MapsUrlInfo {
 
   return info;
 }
+
+/**
+ * The words a Google Maps link searches for ("Blue Door Cafe, Lake Town"),
+ * when it is a search or a place link; coordinates and place ids are not
+ * words. Used to look the place up, never fetched.
+ */
+export function mapsUrlSearchText(value: string): string | undefined {
+  let url: URL;
+
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return undefined;
+  }
+
+  if (url.protocol !== "https:" || !isGoogleMapsHost(url.hostname)) {
+    return undefined;
+  }
+
+  let fromPath: string | undefined;
+
+  try {
+    fromPath = /^\/maps\/(?:search|place)\/([^/@]+)/.exec(url.pathname)?.[1];
+    fromPath = fromPath && decodeURIComponent(fromPath.replaceAll("+", " "));
+  } catch {
+    fromPath = undefined;
+  }
+
+  const text = [url.searchParams.get("query"), url.searchParams.get("q"), fromPath]
+    .map((candidate) => candidate?.trim())
+    .find((candidate) => candidate && !PAIR.test(candidate) && !candidate.startsWith("place_id:"));
+
+  return text || undefined;
+}

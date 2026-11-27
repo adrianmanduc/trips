@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CalendarDaysIcon, EllipsisIcon, LayoutListIcon, ListChecksIcon, NotebookTabsIcon, SunIcon
+  CalendarDaysIcon, EllipsisIcon, LayoutListIcon, MapPinnedIcon, NotebookTabsIcon, SunIcon
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -37,13 +37,13 @@ const TAB = `
 const ACTIVE = "bg-brand-subtle text-foreground [&>svg]:text-brand";
 
 /** Pages reached from the More sheet. */
-const MORE_PAGES = ["resources", "settings", "preview"];
+const MORE_PAGES = ["todos", "budget", "resources", "settings", "preview"];
 
 /** Guides the bar already reaches (their own tab, or More), so the Guides sheet leaves them out. */
-const TABBED_GUIDES: readonly TripGuide[] = ["summary", "todos", "resources"];
+const TABBED_GUIDES: readonly TripGuide[] = ["summary", "map", "todos", "budget", "resources"];
 
 /** While Today has Summary's tab, Summary is listed among the guides. */
-const GUIDES_BESIDE_TODAY: readonly TripGuide[] = ["todos", "resources"];
+const GUIDES_BESIDE_TODAY: readonly TripGuide[] = ["map", "todos", "budget", "resources"];
 
 function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) {
   return (
@@ -57,10 +57,10 @@ function TabContent({ icon: Icon, label }: { icon: LucideIcon, label: string }) 
 /**
  * The trip's navigation on phones and tablets (below `lg`, where the
  * sidebar is hidden), within thumb reach: Summary, Days and
- * Guides (both as sheets), To-dos and More (Resources, Settings, the other
- * layout, download). In Travel while the trip is in progress, Today takes
- * Summary's place (Summary moves into the Guides sheet). Five tabs is the
- * limit; the Map (Milestone 3) must replace one rather than add a sixth.
+ * Guides (both as sheets), Map and More (To-dos, Budget, Settings, which holds
+ * a member's Resources and Save for offline, the other layout, download). In Travel while the trip is in progress, Today
+ * takes Summary's place (Summary moves into the Guides sheet). Five tabs is
+ * the limit: the Map took the To-dos tab, and To-dos moved into More.
  */
 export function TripBottomBar({ layout, tripId }: { tripId: string, layout: TripLayout }) {
   // Reads the trip the shell loads; never fetches, nor creates the query, on its own.
@@ -85,7 +85,7 @@ function TripBottomBarFor({ layout, model: loaded, tripId }: { tripId: string, l
   const onDay = page.startsWith("days/") && !(showToday && onToday);
   const onMore = MORE_PAGES.some((morePage) => page === morePage || page.startsWith(`${morePage}/`));
   // A guide page other than those with their own tab or in More (Summary is a guide while Today has its tab).
-  const onGuide = !page.startsWith("days/") && !onMore && page !== "todos" && (page !== "" || showToday);
+  const onGuide = !page.startsWith("days/") && !onMore && page !== "map" && (page !== "" || showToday);
 
   // Straight to today's day; the server's `today` redirect stays for links from outside the app.
   const todayHref = todaySectionId ? href(`days/${todaySectionId}`) : routes.pageUnder(base, "travel", "today");
@@ -116,11 +116,11 @@ function TripBottomBarFor({ layout, model: loaded, tripId }: { tripId: string, l
             <TabContent icon={NotebookTabsIcon} label={t("guides")} />
           </button>
           <Link
-            aria-current={isCurrent("todos") ? "page" : undefined}
-            className={cn(TAB, isCurrent("todos") && ACTIVE)}
-            href={href("todos")}
+            aria-current={isCurrent("map") ? "page" : undefined}
+            className={cn(TAB, isCurrent("map") && ACTIVE)}
+            href={href("map")}
           >
-            <TabContent icon={ListChecksIcon} label={t("todos")} />
+            <TabContent icon={MapPinnedIcon} label={t("map")} />
           </Link>
           <button aria-haspopup="dialog" className={cn(TAB, onMore && ACTIVE)} type="button" onClick={() => setSheet("more")}>
             <TabContent icon={EllipsisIcon} label={t("more")} />
@@ -160,7 +160,6 @@ function TripBottomBarFor({ layout, model: loaded, tripId }: { tripId: string, l
             )}
             {sheet === "more" && (
               <TripMoreNav
-                canEdit={canEdit(model)}
                 isMember={model.audience === "member"}
                 layout={layout}
                 trip={model.trip}

@@ -93,3 +93,40 @@ export type TodoStatusResult = {
   completedAt: string | null,
   version: number
 };
+
+/** A place Google suggests for what a planner typed. */
+export type PlaceSuggestion = {
+  googlePlaceId: string,
+  /** The place's name as Google suggests it. */
+  name: string,
+  /** Where it is (town, region), when Google says. */
+  detail?: string
+};
+
+/** Where a Google place is. The coordinates may be kept for 30 days at most; the id for good. */
+export type LocatedPlace = {
+  googlePlaceId: string,
+  position: { lat: number, lng: number },
+  address?: string
+};
+
+/**
+ * What the browser needs to draw a map with the configured provider. Handed
+ * out by the server when a map is about to be shown (`openMap`), after the
+ * load was counted; never part of a page.
+ */
+export type MapAccess = {
+  provider: "google",
+  google: {
+    /** Browser key, restricted to this site and the Maps JavaScript API. */
+    apiKey: string,
+    /** Map ID (JavaScript, vector); the custom markers need one. */
+    mapId: string
+  }
+};
+
+/** What a lookup found for one of the things asked about, if anything. `index`: its position in the request. */
+export type FoundTarget = { index: number, found: LocatedPlace | null };
+
+/** What a refresh of the trip's Google coordinates did. `more`: others are still due; ask again. */
+export type PlacesRefreshResult = { refreshed: number, removed: number, more: boolean };

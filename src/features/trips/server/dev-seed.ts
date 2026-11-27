@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { addDays, daysBetween } from "@/utils/calendar-dates";
 
-import { richTripDocument } from "../fixtures/rich-trip";
+import { RICH_TRIP_IDS, richTripDocument } from "../fixtures/rich-trip";
 
 import { createTripsRepository } from "./repository";
 import { createTripService } from "./use-cases";
@@ -46,18 +46,46 @@ function shiftDates(value: unknown, days: number): unknown {
 type SeedDocument = { title?: string, sections?: { date?: string }[] };
 
 /**
- * The two trips a dev workspace gets: the trip as planned, and a copy moved
- * so one of its days is today ("…, in progress"). Uses the local trip file's
- * text when given, else the synthetic test trip.
+ * Where the synthetic trip's invented places sit on the map in development, so
+ * the Map page has pins, a drive and a hotel to draw. The committed fixture
+ * keeps a single pinned place for the tests.
+ */
+const SAMPLE_PINS: Record<string, { lat: number, lng: number }> = {
+  [RICH_TRIP_IDS.cafeA]: { lat: -44.697, lng: 169.135 },
+  [RICH_TRIP_IDS.cafeB]: { lat: -44.7, lng: 169.142 },
+  [RICH_TRIP_IDS.cafeC]: { lat: -44.693, lng: 169.127 },
+  [RICH_TRIP_IDS.lookout]: { lat: -44.6, lng: 168.1 },
+  [RICH_TRIP_IDS.carPark]: { lat: -44.704, lng: 169.131 },
+  [RICH_TRIP_IDS.lakeTown]: { lat: -44.698, lng: 169.138 },
+  [RICH_TRIP_IDS.hillTown]: { lat: -44.61, lng: 169.27 },
+};
+
+/** The synthetic trip with its places pinned (see `SAMPLE_PINS`). */
+function pinnedSyntheticTrip() {
+  return {
+    ...richTripDocument,
+    places: richTripDocument.places?.map((place) => (SAMPLE_PINS[place.id]
+      ? { ...place, coordinateSource: "manual" as const, coordinates: SAMPLE_PINS[place.id] }
+      : place)),
+  };
+}
+
+/**
+ * The trips a dev workspace gets: the trip as planned, and a copy moved so
+ * one of its days is today ("…, in progress"). Uses the local trip file's
+ * text when given, else the synthetic test trip with its places pinned. With
+ * a local file the pinned synthetic trip is seeded too, so there is always a
+ * trip with something on the map.
  */
 export function devSeedDocuments(localTripText: string | null, today: string): string[] {
-  const source = (localTripText ? JSON.parse(localTripText) : richTripDocument) as SeedDocument;
+  const synthetic = pinnedSyntheticTrip();
+  const source = (localTripText ? JSON.parse(localTripText) : synthetic) as SeedDocument;
   const todayDay = localTripText ? TODAY_DAY.local : TODAY_DAY.synthetic;
   const firstDay = source.sections?.find((section) => section.date)?.date;
   const offset = firstDay ? daysBetween(firstDay, today) - (todayDay - 1) : 0;
   const inProgress = { ...(shiftDates(source, offset) as SeedDocument), title: `${source.title ?? "Trip"}, in progress` };
 
-  return [JSON.stringify(source), JSON.stringify(inProgress)];
+  return [source, inProgress, ...(localTripText ? [synthetic] : [])].map((document) => JSON.stringify(document));
 }
 
 async function readLocalTrip(): Promise<string | null> {

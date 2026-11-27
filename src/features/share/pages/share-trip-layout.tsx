@@ -2,6 +2,7 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
+import { MapSettingsProvider } from "@/features/trips/components/map/map-settings";
 import { NAV_ITEM_CLASS } from "@/features/trips/components/shell/nav-styles";
 import { TripFrameProvider } from "@/features/trips/components/shell/trip-frame";
 import { TripShell } from "@/features/trips/components/shell/trip-shell";
@@ -9,6 +10,7 @@ import { TripChrome } from "@/features/trips/pages/trip-chrome";
 import { todayPath } from "@/features/trips/pages/trip-today";
 import { createTripServiceFor } from "@/features/trips/server/context";
 import { isTripNotFound } from "@/features/trips/server/errors";
+import { getMapSettings } from "@/features/trips/server/map-settings";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
@@ -19,6 +21,12 @@ import { canonicalLinkId, resolveLinkViewer } from "../server/link-access";
 import type { LinkViewer } from "../server/link-access";
 import type { TripLayout } from "@/features/trips/components/shell/use-trip-page";
 import type { ReactNode } from "react";
+
+/**
+ * Whether viewers are offered the trip as a file. Off for now: the link is
+ * hidden, while `/share/<linkId>/download` and `ViewerDownloadLink` stay.
+ */
+const SHOW_VIEWER_DOWNLOAD = false;
 
 /** The header's viewer actions (Download, Lock) as icon buttons. */
 const HEADER_ACTION_CLASS = "touch-target relative size-9 justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
@@ -63,7 +71,8 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
         base: routes.shareBase(linkId),
         menuItems: (
           <>
-            <ViewerDownloadLink className={cn(NAV_ITEM_CLASS, "text-foreground/80")} linkId={linkId} />
+            {/* Download hidden for now (`SHOW_VIEWER_DOWNLOAD`); the route still works. */}
+            {SHOW_VIEWER_DOWNLOAD && <ViewerDownloadLink className={cn(NAV_ITEM_CLASS, "text-foreground/80")} linkId={linkId} />}
             <LockForm className={cn(NAV_ITEM_CLASS, "w-full text-foreground/80")} linkId={linkId} />
           </>
         ),
@@ -73,7 +82,7 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
       <TripChrome
         accountActions={(
           <div className="flex items-center gap-1">
-            <ViewerDownloadLink iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />
+            {SHOW_VIEWER_DOWNLOAD && <ViewerDownloadLink iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />}
             <LockForm iconOnly className={HEADER_ACTION_CLASS} linkId={linkId} />
           </div>
         )}
@@ -81,7 +90,10 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
         logoHref={routes.shareTravel(linkId)}
         tripId={tripId}
       >
-        <TripShell layout={layout} tripId={tripId}>{children}</TripShell>
+        {/* No map key in any page: a viewer's page asks for it when they press "Show map" (see `openSharedMap`). */}
+        <MapSettingsProvider value={getMapSettings({ accessPath: routes.shareMap(linkId), onDemand: true })}>
+          <TripShell layout={layout} tripId={tripId}>{children}</TripShell>
+        </MapSettingsProvider>
       </TripChrome>
     </TripFrameProvider>
   );
@@ -96,8 +108,11 @@ export async function redirectViewerToToday(rawLinkId: string): Promise<never> {
   }));
 }
 
-/** Resources are never part of Highlights: the page doesn't exist for those viewers. */
-export async function requireResources(rawLinkId: string): Promise<void> {
+/**
+ * For pages that exist in the complete trip only (Resources, the Budget):
+ * they are never part of Highlights, so the page doesn't exist for those viewers.
+ */
+export async function requireFullTrip(rawLinkId: string): Promise<void> {
   if ((await requireViewer(rawLinkId)).accessLevel !== "full") {
     notFound();
   }

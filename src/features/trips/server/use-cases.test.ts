@@ -4,8 +4,10 @@ import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
 import richTripV3 from "../fixtures/rich-trip.v3.json";
 import { tripDocumentSchema } from "../schema/trip-document";
 
-import { TripError } from "./errors";
+import { MapAccessError, TripError } from "./errors";
 import { documentToSnapshot } from "./persistence/document-snapshot";
+import { PlacesLookupError } from "./places-lookup";
+import { USAGE_LIMITS } from "./usage";
 import { createTripService } from "./use-cases";
 
 import type { TripSnapshot } from "./persistence/trip-snapshot";
@@ -57,7 +59,9 @@ function fakeRepository(overrides: Partial<TripsRepository> = {}) {
     getHighlightsSnapshot: vi.fn(async () => documentToSnapshot(document)),
     getSnapshot: vi.fn(async (tripId: string) => (tripId === document.id ? snapshot : null)),
     listTrips: vi.fn(async () => []),
+    markPlacesFetched: vi.fn(async () => undefined),
     mutableColumns: vi.fn(async () => null),
+    stalePlaces: vi.fn(async () => [] as { id: string, googlePlaceId: string | null }[]),
     setTodoStatus: vi.fn(async () => ({ completedAt: null, id: ids.visaTodo, status: "open" as const, version: 2 })),
     ...overrides,
   } as unknown as TripsRepository;
@@ -446,5 +450,342 @@ describe("trip service", () => {
       expectedRevision: null,
     })).resolves.toEqual({ revision: 7 });
     expect(applyChanges).toHaveBeenCalledTimes(2);
+  });
+
+  describe("the map key", () => {
+    const access = { google: { apiKey: "browser-key", mapId: "map" }, provider: "google" as const };
+
+    function maps(allowed = true) {
+      const usage = { claim: vi.fn(async () => allowed) };
+
+      return { service: createTripService({ mapAccess: () => access, repository: fakeRepository().repository, usage }), usage };
+    }
+
+    it("is handed to a member after the load is counted for their workspace and the project", async () => {
+      const { service, usage } = maps();
+
+      expect(await service.openMap(member, document.id)).toEqual(access);
+      expect(usage.claim).toHaveBeenCalledWith("map_load", [
+        { limit: USAGE_LIMITS.mapLoadMember.workspacePerDay, period: "day", scope: `workspace:${workspaceId}` },
+        { limit: USAGE_LIMITS.mapLoad.projectPerMonth, period: "month", scope: "project" },
+      ]);
+    });
+
+    it("counts a share link's load apart: for the link, for all links and for the project", async () => {
+      const { service, usage } = maps();
+
+      expect(await service.openMap(highlights, document.id)).toEqual(access);
+      expect(usage.claim).toHaveBeenCalledWith("map_load", [
+        { limit: USAGE_LIMITS.mapLoadLink.linkPerDay, period: "day", scope: "link:link" },
+        { limit: USAGE_LIMITS.mapLoadLink.allLinksPerDay, period: "day", scope: "links" },
+        { limit: USAGE_LIMITS.mapLoad.projectPerMonth, period: "month", scope: "project" },
+      ]);
+    });
+
+    it("is withheld once a cap is reached", async () => {
+      await expect(maps(false).service.openMap(member, document.id)).rejects.toEqual(new MapAccessError("limit"));
+    });
+
+    it("is withheld, and nothing counted, for another trip, when maps are off, and when no meter is wired", async () => {
+      const { service, usage } = maps();
+
+      await expect(service.openMap(full, "99999999-0000-4000-8000-000000000000")).rejects.toThrow();
+      expect(usage.claim).not.toHaveBeenCalled();
+
+      await expect(createTripService({ repository: fakeRepository().repository, usage }).openMap(member, document.id))
+        .rejects.toEqual(new MapAccessError("not_configured"));
+      expect(usage.claim).not.toHaveBeenCalled();
+
+      // Without a meter nothing billed is let through uncounted.
+      await expect(createTripService({ mapAccess: () => access, repository: fakeRepository().repository }).openMap(member, document.id))
+        .rejects.toEqual(new MapAccessError("limit"));
+    });
+
+    it("keeps a month of loads at every cap inside Google's free allowances", () => {
+      const days = 31;
+
+      expect((USAGE_LIMITS.mapLoadMember.workspacePerDay + USAGE_LIMITS.mapLoadLink.allLinksPerDay) * days).toBeLessThan(10_000);
+      expect(USAGE_LIMITS.mapLoadLink.linkPerDay).toBeLessThanOrEqual(USAGE_LIMITS.mapLoadLink.allLinksPerDay);
+      expect(USAGE_LIMITS.mapLoad.projectPerMonth).toBeLessThan(10_000);
+      expect(USAGE_LIMITS.placeLocate.projectPerMonth).toBeLessThan(10_000);
+      expect(USAGE_LIMITS.placeSuggest.projectPerMonth).toBeLessThan(10_000);
+    });
+  });
+
+  describe("place lookups", () => {
+    const googleId = "ChIJtestPlaceId0001";
+    const located = { address: "1 Lake Road", googlePlaceId: googleId, position: { lat: -44.7, lng: 169.1 } };
+    const sessionToken = "40000000-0000-4000-8000-000000000001";
+
+    const cafe = (placeId: string) => ({ placeId, type: "place" as const });
+
+    function lookups() {
+      const places = {
+        find: vi.fn(async () => googleId as string | null),
+        locate: vi.fn(async () => located as typeof located | null),
+        suggest: vi.fn(async () => [{ googlePlaceId: googleId, name: "Blue Door Cafe" }]),
+      };
+
+      return { places, service: createTripService({ places, repository: fakeRepository().repository }) };
+    }
+
+    it("suggests places inside the trip's countries, to editors only", async () => {
+      const { places, service } = lookups();
+
+      expect(await service.suggestPlaces(member, document.id, { sessionToken, text: "blue door" })).toEqual([
+        { googlePlaceId: googleId, name: "Blue Door Cafe" },
+      ]);
+      expect(places.suggest).toHaveBeenCalledWith({ countries: document.countries, sessionToken, text: "blue door" });
+
+      for (const viewer of [full, highlights]) {
+        await expect(service.suggestPlaces(viewer, document.id, { sessionToken, text: "blue door" })).rejects.toThrow();
+        await expect(service.locatePlace(viewer, document.id, { googlePlaceId: googleId })).rejects.toThrow();
+        await expect(service.findPlaces(viewer, document.id, [cafe(ids.cafeA)])).rejects.toThrow();
+      }
+
+      expect(places.suggest).toHaveBeenCalledTimes(1);
+      expect(places.locate).not.toHaveBeenCalled();
+      expect(places.find).not.toHaveBeenCalled();
+    });
+
+    it("locates a place for a trip of the viewer's workspace only", async () => {
+      const { places, service } = lookups();
+
+      expect(await service.locatePlace(member, document.id, { googlePlaceId: googleId, sessionToken })).toEqual(located);
+      await expect(service.locatePlace(member, "30000000-0000-4000-8000-000000000999", { googlePlaceId: googleId }))
+        .rejects.toMatchObject({ kind: "not_found" });
+      expect(places.locate).toHaveBeenCalledTimes(1);
+
+      places.locate.mockResolvedValueOnce(null);
+      await expect(service.locatePlace(member, document.id, { googlePlaceId: googleId })).rejects.toMatchObject({ kind: "not_found" });
+    });
+
+    it("finds the trip's own unplaced places by what the trip says about them", async () => {
+      const { places, service } = lookups();
+      const unknown = "30000000-0000-4000-8000-000000000998";
+
+      expect(await service.findPlaces(member, document.id, [cafe(ids.cafeA), cafe(unknown)])).toEqual([
+        { found: located, index: 0 },
+        { found: null, index: 1 },
+      ]);
+      // No Google id or Maps link on the place: its name and locality are searched for, once.
+      expect(places.find).toHaveBeenCalledTimes(1);
+      expect(places.find).toHaveBeenCalledWith("Blue Door Cafe, Lake Town", document.countries.length === 1 ? document.countries[0] : undefined);
+      expect(places.locate).toHaveBeenCalledWith(googleId);
+    });
+
+    it("finds records that have no place by their own words, and skips the ones that have one", async () => {
+      // The hotel and the drive's start as the fixture has them (linked), and unlinked.
+      const loose = documentToSnapshot(document);
+      const unlinked = {
+        ...loose,
+        accommodations: loose.accommodations.map((stay) => ({ ...stay, place_id: null })),
+        driving_plans: loose.driving_plans.map((plan) => ({ ...plan, origin_place_id: null, origin_text: "Airport" })),
+        revision: 5,
+        versions: {},
+      };
+      const places = {
+        find: vi.fn(async () => googleId as string | null),
+        locate: vi.fn(async () => located as typeof located | null),
+        suggest: vi.fn(),
+      };
+      const service = createTripService({
+        places,
+        repository: fakeRepository({ getSnapshot: vi.fn(async () => unlinked) } as Partial<TripsRepository>).repository,
+      });
+      const country = document.countries.length === 1 ? document.countries[0] : undefined;
+
+      expect(await service.findPlaces(member, document.id, [
+        { accommodationId: ids.lodge, type: "stay" },
+        { stopId: ids.stop2, type: "stop" },
+        { drivingPlanId: ids.coastDrive, end: "origin", type: "routeEnd" },
+        { itemId: ids.walk, type: "item" },
+        { stopId: "30000000-0000-4000-8000-000000000997", type: "stop" },
+      ])).toEqual([
+        { found: located, index: 0 },
+        { found: located, index: 1 },
+        { found: located, index: 2 },
+        { found: located, index: 3 },
+        { found: null, index: 4 },
+      ]);
+      // The hotel by its name and address, a stop by its label, the start by its text.
+      expect(places.find.mock.calls).toEqual([
+        ["Lakeside Lodge, 1 Lakeside Road, Lake Town", country],
+        ["Fruit stand", country],
+        ["Airport", country],
+      ]);
+      // The entry carries a Google id, so it is located by that with no search.
+      expect(places.locate).toHaveBeenCalledWith("ChIJ-example-glow-worm-cave");
+
+      // When Google doesn't know the id the trip carries, the entry's words are searched for.
+      places.find.mockClear();
+      places.locate.mockResolvedValueOnce(null);
+      expect(await service.findPlaces(member, document.id, [{ itemId: ids.walk, type: "item" }])).toEqual([{ found: located, index: 0 }]);
+      expect(places.find.mock.calls).toEqual([["Glow-worm walk", country]]);
+
+      // As the fixture has it, the hotel already has a place: nothing is looked up for it.
+      const linked = createTripService({ places, repository: fakeRepository().repository });
+
+      places.find.mockClear();
+      expect(await linked.findPlaces(member, document.id, [{ accommodationId: ids.lodge, type: "stay" }])).toEqual([{ found: null, index: 0 }]);
+      expect(places.find).not.toHaveBeenCalled();
+    });
+
+    it("names the trip's one country in a name search, so a bare name isn't matched near the server", async () => {
+      const oneCountry = { ...documentToSnapshot({ ...document, countries: ["NZ"] }), revision: 5, versions: {} };
+      const places = { find: vi.fn(async () => null as string | null), locate: vi.fn(), suggest: vi.fn() };
+      const service = createTripService({
+        places,
+        repository: fakeRepository({ getSnapshot: vi.fn(async () => oneCountry) } as Partial<TripsRepository>).repository,
+      });
+
+      await service.findPlaces(member, document.id, [{ stopId: ids.stop2, type: "stop" }]);
+
+      expect(places.find).toHaveBeenCalledWith("Fruit stand, New Zealand", "NZ");
+    });
+
+    it("keeps what was looked up when the cap is reached part-way, and reports the cap only when nothing was", async () => {
+      const { places, service } = lookups();
+      const capped = new PlacesLookupError("limit");
+
+      // The first place is found; the cap refuses the second.
+      places.find.mockResolvedValueOnce(googleId).mockRejectedValueOnce(capped);
+
+      expect(await service.findPlaces(member, document.id, [cafe(ids.cafeA), cafe(ids.cafeB)])).toEqual([{ found: located, index: 0 }]);
+
+      places.find.mockRejectedValue(capped);
+      await expect(service.findPlaces(member, document.id, [cafe(ids.cafeA), cafe(ids.cafeB)])).rejects.toBe(capped);
+
+      // Any other failure is still a failure.
+      places.find.mockReset().mockRejectedValue(new PlacesLookupError("failed"));
+      await expect(service.findPlaces(member, document.id, [cafe(ids.cafeA)])).rejects.toMatchObject({ reason: "failed" });
+    });
+
+    it("answers that lookups are not set up when the service has none", async () => {
+      const service = createTripService({ repository: fakeRepository().repository });
+
+      await expect(service.findPlaces(member, document.id, [cafe(ids.cafeA)])).rejects.toMatchObject({ reason: "not_configured" });
+    });
+  });
+
+  describe("Google coordinates and their 30 days", () => {
+    const googleId = "ChIJtestPlaceId0001";
+    const day = 24 * 60 * 60 * 1000;
+    const now = new Date("2030-06-01T00:00:00Z");
+
+    it("records the fetch when coordinates are saved as Google's, and only then", async () => {
+      const { repository } = fakeRepository();
+      const service = createTripService({ repository });
+
+      await service.applyChanges(member, document.id, {
+        changes: [
+          {
+            entity: "place", fields: { coordinateSource: "google_places", googlePlaceId: googleId, lat: -44.7, lng: 169.1 }, id: ids.cafeA, op: "update",
+          },
+          {
+            entity: "place", fields: { coordinateSource: "manual", lat: -44.8, lng: 169.2 }, id: ids.cafeB, op: "update",
+          },
+        ],
+        expectedRevision: null,
+      });
+
+      expect(repository.markPlacesFetched).toHaveBeenCalledTimes(1);
+      expect(repository.markPlacesFetched).toHaveBeenCalledWith(document.id, [ids.cafeA]);
+
+      await service.applyChanges(member, document.id, {
+        changes: [{ entity: "place", fields: { name: "Renamed" }, id: ids.cafeA, op: "update" }],
+        expectedRevision: null,
+      });
+      expect(repository.markPlacesFetched).toHaveBeenCalledTimes(1);
+    });
+
+    it("fetches old coordinates again by id, and removes those of a place Google no longer knows", async () => {
+      const { repository } = fakeRepository({
+        stalePlaces: vi.fn(async () => [
+          { googlePlaceId: googleId, id: ids.cafeA },
+          { googlePlaceId: "ChIJgonePlaceId0002", id: ids.cafeB },
+          // Deleted since it was listed.
+          { googlePlaceId: googleId, id: "30000000-0000-4000-8000-000000000997" },
+        ]),
+      } as Partial<TripsRepository>);
+      const places = {
+        find: vi.fn(),
+        locate: vi.fn(async (id: string) => (id === googleId ? { googlePlaceId: id, position: { lat: -44.70000049, lng: 169.1 } } : null)),
+        suggest: vi.fn(),
+      };
+      const service = createTripService({ now: () => now, places, repository });
+
+      expect(await service.refreshPlaces(member, document.id)).toEqual({ more: false, refreshed: 2, removed: 1 });
+      // Three weeks old is old; one more than a batch is asked for, to know whether more are due.
+      expect(repository.stalePlaces).toHaveBeenCalledWith(document.id, new Date(now.getTime() - 21 * day), 21);
+      expect(repository.applyChanges).toHaveBeenCalledWith(document.id, 5, [
+        {
+          id: ids.cafeA, op: "update", row: { coordinate_source: "google_places", google_place_id: googleId, lat: -44.7, lng: 169.1 }, table: "trip_places",
+        },
+        {
+          id: ids.cafeB, op: "update", row: { coordinate_source: null, lat: null, lng: null }, table: "trip_places",
+        },
+      ], userId);
+      expect(repository.markPlacesFetched).toHaveBeenCalledWith(document.id, [ids.cafeA, "30000000-0000-4000-8000-000000000997"]);
+    });
+
+    it("does nothing when no coordinates are old, and says when more are due than one batch", async () => {
+      const quiet = fakeRepository();
+      const places = { find: vi.fn(), locate: vi.fn(async (id: string) => ({ googlePlaceId: id, position: { lat: 1, lng: 2 } })), suggest: vi.fn() };
+
+      expect(await createTripService({ places, repository: quiet.repository }).refreshPlaces(member, document.id))
+        .toEqual({ more: false, refreshed: 0, removed: 0 });
+      expect(places.locate).not.toHaveBeenCalled();
+      expect(quiet.repository.applyChanges).not.toHaveBeenCalled();
+
+      const busy = fakeRepository({
+        stalePlaces: vi.fn(async () => Array.from({ length: 21 }, () => ({ googlePlaceId: googleId, id: ids.cafeA }))),
+      } as Partial<TripsRepository>);
+
+      expect(await createTripService({ places, repository: busy.repository }).refreshPlaces(member, document.id))
+        .toMatchObject({ more: true, refreshed: 20 });
+      expect(places.locate).toHaveBeenCalledTimes(20);
+    });
+
+    it("refreshes for editors only, and changes nothing while lookups are down", async () => {
+      const { repository } = fakeRepository({
+        stalePlaces: vi.fn(async () => [{ googlePlaceId: googleId, id: ids.cafeA }]),
+      } as Partial<TripsRepository>);
+
+      for (const viewer of [full, highlights]) {
+        await expect(createTripService({ repository }).refreshPlaces(viewer, document.id)).rejects.toThrow();
+      }
+
+      expect(repository.stalePlaces).not.toHaveBeenCalled();
+      await expect(createTripService({ repository }).refreshPlaces(member, document.id)).rejects.toMatchObject({ reason: "not_configured" });
+      expect(repository.applyChanges).not.toHaveBeenCalled();
+    });
+
+    it("keeps Google coordinates out of saved versions, which outlive the 30 days", async () => {
+      const withGoogle = {
+        ...document,
+        places: document.places.map((place) => {
+          if (place.id === ids.cafeA) {
+            return {
+              ...place, coordinateSource: "google_places" as const, coordinates: { lat: -44.7, lng: 169.1 }, googlePlaceId: googleId,
+            };
+          }
+
+          return place.id === ids.cafeB ? { ...place, coordinateSource: "manual" as const, coordinates: { lat: -44.8, lng: 169.2 } } : place;
+        }),
+      };
+      const { repository, saved } = fakeRepository({
+        getSnapshot: vi.fn(async () => ({ ...documentToSnapshot(withGoogle), revision: 5, versions: {} })),
+      } as Partial<TripsRepository>);
+
+      await createTripService({ repository }).saveSnapshot(member, document.id, {});
+
+      const kept = (saved[0].document as typeof withGoogle).places;
+
+      expect(kept.find((place) => place.id === ids.cafeA)).toMatchObject({ googlePlaceId: googleId, name: "Blue Door Cafe" });
+      expect(kept.find((place) => place.id === ids.cafeA)).not.toHaveProperty("coordinates");
+      expect(kept.find((place) => place.id === ids.cafeA)).not.toHaveProperty("coordinateSource");
+      expect(kept.find((place) => place.id === ids.cafeB)).toMatchObject({ coordinateSource: "manual", coordinates: { lat: -44.8, lng: 169.2 } });
+    });
   });
 });

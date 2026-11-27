@@ -13,6 +13,11 @@ export const appConfig: AppConfig = {
   site: {
     url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3090").replace(/\/+$/, ""),
   },
+  // The trip map's provider; see src/features/trips/components/map/map-canvas.ts. Its key is not
+  // here: this file is part of the public build (see src/features/trips/server/map-settings.ts).
+  maps: {
+    provider: "google",
+  },
   // Where each page loads its data; see docs/agent-rules/project-architecture.md (Data loading).
   dataLoading: {
     tripList: "server",
@@ -35,8 +40,14 @@ export type AppConfig = {
   site: {
     url: string
   },
+  maps: {
+    /** Which adapter draws trip maps. Adding one: see `map-canvas.ts`. */
+    provider: MapProvider
+  },
   dataLoading: Record<DataLoadingPage, DataLoadingMode>
 };
+
+export type MapProvider = "google";
 
 /**
  * `server`: the page fetches while rendering and hands the data to React

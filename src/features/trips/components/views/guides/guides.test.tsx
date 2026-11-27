@@ -360,8 +360,8 @@ describe("guide editing (Plan)", () => {
     const guide = renderGuide(<RestaurantsView />, { page: "restaurants" });
     mocks.getTrip.mockResolvedValue(memberModel);
 
-    // Planners also reach the trip's other places here.
-    expect(guide.getByText("Lakefront car park")).not.toBeNull();
+    // The page is about eating: sights, parking and the like are managed on the Map page.
+    expect(guide.queryByText("Lakefront car park")).toBeNull();
     fireEvent.click(guide.getByRole("button", { name: "Add place" }));
     const sheet = within(await screen.findByRole("dialog"));
     fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Fish shack" } });
@@ -716,5 +716,24 @@ describe("SettingsView dates and delete (WP9)", () => {
 
     expect(guide.queryByRole("button", { name: "Change dates" })).toBeNull();
     expect(guide.queryByRole("button", { name: "Delete trip" })).toBeNull();
+  });
+
+  it("holds the trip's Resources and Save for offline in Plan", () => {
+    const guide = renderGuide(<SettingsView />, { page: "settings" });
+
+    expect(guide.getByRole("region", { name: "Resources" })).not.toBeNull();
+    expect(guide.getByRole("button", { name: "Add resource" })).not.toBeNull();
+    expect(within(guide.getByRole("region", { name: "Save for offline" })).getByRole("button", { name: "Save for offline" })).not.toBeNull();
+  });
+
+  it("in Travel, shows only Resources (to read) and Save for offline", () => {
+    const guide = renderGuide(<SettingsView />, { layout: "travel", page: "settings" });
+
+    expect(guide.getByRole("region", { name: "Resources" })).not.toBeNull();
+    expect(guide.queryByRole("button", { name: "Add resource" })).toBeNull();
+    expect(guide.getByRole("button", { name: "Save for offline" })).not.toBeNull();
+    expect(guide.queryByRole("button", { name: "Edit details" })).toBeNull();
+    expect(guide.queryByRole("button", { name: "Delete trip" })).toBeNull();
+    expect(guide.queryByText("Only people who plan this trip can change its settings.")).toBeNull();
   });
 });

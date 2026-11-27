@@ -5,19 +5,19 @@ import { CloudDownloadIcon, WifiOffIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useFormatter, useNow } from "next-intl";
 import {
-  useEffect, useId, useState, useSyncExternalStore
+  useEffect, useState, useSyncExternalStore
 } from "react";
 
+import { SettingsCard } from "@/components/common/settings-card";
+import { Button } from "@/components/ui/button";
 import { toastManager } from "@/components/ui/toast";
 import { useIsOnline } from "@/hooks/use-is-online";
 import { useText } from "@/hooks/use-text";
 import {
   canSaveOffline, keepPage, offlineSavedAt, onWorkerControl, registerOfflineWorker, saveForOffline, setOfflineSavedAt
 } from "@/lib/offline";
-import { cn } from "@/utils/styles";
 
 import { tripQueries } from "../../api/queries";
-import { NAV_ITEM_CLASS } from "../shell/nav-styles";
 import { useTripContext } from "../shell/trip-context";
 
 import { offlinePagesFor } from "./offline-pages";
@@ -88,18 +88,17 @@ export function TripOfflineSupport() {
 }
 
 /**
- * "Save for offline": keeps every Travel page of the trip (and the trip list)
- * on this device in one go, with progress, then remembers when. For members,
- * in the phone's More sheet and the desktop sidebar.
+ * "Save for offline" on the trip's Settings (members, both layouts): keeps
+ * every Travel page of the trip (and the trip list) on this device in one go,
+ * with progress, then remembers when.
  */
-export function SaveOfflineButton({ className, trip, tripId }: { tripId: string, trip: TripView, className?: string }) {
+export function SaveOfflineCard({ trip, tripId }: { tripId: string, trip: TripView }) {
   const t = useText("offline");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const isOnline = useIsOnline();
   const savedAt = useSavedAt(tripId);
   const [progress, setProgress] = useState<SaveProgress | null>(null);
-  const hintId = useId();
   const saving = progress !== null;
 
   const save = async () => {
@@ -138,26 +137,22 @@ export function SaveOfflineButton({ className, trip, tripId }: { tripId: string,
   };
 
   return (
-    <>
-      <button
-        aria-describedby={hintId}
-        className={cn(NAV_ITEM_CLASS, "w-full text-start text-foreground/80 disabled:opacity-60", className)}
-        disabled={saving || !isOnline}
-        title={t("saveHint")}
-        type="button"
-        onClick={() => void save()}
-      >
-        <CloudDownloadIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span className="flex min-w-0 flex-col">
-          <span>{saving ? t("saving", progress) : t("save")}</span>
-          {!saving && savedAt && (
-            <span className="truncate text-xs text-muted-foreground">{t("savedAt", { when: format.relativeTime(new Date(savedAt), now) })}</span>
-          )}
-        </span>
-      </button>
-      <span className="sr-only" id={hintId}>{t("saveHint")}</span>
+    <SettingsCard title={t("save")}>
+      <p className="max-w-prose text-sm text-muted-foreground">{t("saveHint")}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button color="secondary" disabled={saving || !isOnline} size="sm" variant="outline" onClick={() => void save()}>
+          <CloudDownloadIcon aria-hidden="true" />
+          {saving ? t("saving", progress) : t("save")}
+        </Button>
+        {!saving && (
+          <span className="text-sm text-muted-foreground">
+            {savedAt ? t("savedAt", { when: format.relativeTime(new Date(savedAt), now) }) : t("notSaved")}
+          </span>
+        )}
+      </div>
+      {!isOnline && <p className="text-sm text-muted-foreground">{t("needsConnection")}</p>}
       {/* Always present, so screen readers announce progress from the first update. */}
       <span aria-live="polite" className="sr-only">{saving ? t("saving", progress) : ""}</span>
-    </>
+    </SettingsCard>
   );
 }

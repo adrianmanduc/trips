@@ -12,6 +12,7 @@ import { useOptionalTripContext } from "../shell/trip-context";
 import { CopyButton } from "./copy-button";
 
 import type { PrivateTarget } from "../../domain/edit/private-details";
+import type { RecordDetail } from "../../domain/edit/private-details";
 import type { TripSensitive } from "../../schema/trip-document";
 
 /** Details with a copy button beside the value. */
@@ -22,7 +23,7 @@ function useDetailLine() {
   const t = useText("trips.trip.private");
   const format = useFormatter();
 
-  return (detail: TripSensitive): { label: string, value: string, note?: string } => {
+  return (detail: RecordDetail): { label: string, value: string, note?: string } => {
     switch (detail.category) {
       case "price": {
         return {

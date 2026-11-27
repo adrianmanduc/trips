@@ -261,6 +261,17 @@ export function validateTripDocument(document: TripDocument): TripDocumentIssue[
     if (detail.category === "price" && !isKnownCurrency(detail.fields.currency)) {
       add("invalid_currency", `${path}.fields.currency`);
     }
+
+    if (detail.category === "budget_settings") {
+      // One per trip, belonging to the trip itself.
+      if (detail.target || document.sensitive.findIndex((other) => other.category === "budget_settings") !== d) {
+        add("invalid_budget_settings", path);
+      }
+
+      if (![detail.fields.baseCurrency, ...Object.keys(detail.fields.rates)].every(isKnownCurrency)) {
+        add("invalid_currency", `${path}.fields`);
+      }
+    }
   });
 
   return issues;

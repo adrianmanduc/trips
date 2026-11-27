@@ -96,15 +96,19 @@ export function MarkChip({ mark }: { mark: Mark }) {
 /** A meal option's link to its row on the Restaurants page, when the timeline is inside a trip. */
 type OptionHref = (itemId: string, placeId: string) => string;
 
+/** A place's link to the trip map, opened on that place. */
+type PlaceHref = (placeId: string) => string;
+
 function TimelineEntry({
-  controls, dim = false, entry, mark, onEditNote, optionHref,
+  controls, dim = false, entry, mark, onEditNote, optionHref, placeHref,
 }: {
   entry: DayTimelineEntry,
   dim?: boolean,
   mark?: Mark,
   controls?: ReactNode,
   onEditNote?: (noteId: string) => void,
-  optionHref?: OptionHref
+  optionHref?: OptionHref,
+  placeHref?: PlaceHref
 }) {
   const t = useText("trips.trip.day");
   const tNote = useText("trips.edit.note");
@@ -163,7 +167,22 @@ function TimelineEntry({
                         {label}
                       </Link>
                     )
-                    : <span className="block rounded-lg border border-border bg-background/60 px-2.5 py-1 text-sm">{label}</span>}
+                    // Any other place with a location opens on the trip map.
+                    : placeHref && place.coordinates
+                      ? (
+                        <Link
+                          aria-label={t("map.showPlace", { name: place.name })}
+                          className={`
+                            touch-target relative inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1
+                            text-sm outline-none hover:border-brand/40 hover:bg-brand-subtle focus-visible:ring-2 focus-visible:ring-ring
+                          `}
+                          href={placeHref(place.id)}
+                        >
+                          <MapPinIcon aria-hidden="true" className="size-3.5 shrink-0 text-brand-text" />
+                          <span>{label}</span>
+                        </Link>
+                      )
+                      : <span className="block rounded-lg border border-border bg-background/60 px-2.5 py-1 text-sm">{label}</span>}
                 </li>
               );
             })}
@@ -261,6 +280,9 @@ export function DayTimeline({
   const optionHref: OptionHref | undefined = trip
     ? (itemId, placeId) => `${routes.pageUnder(base, trip.layout, "restaurants")}#${mealOptionAnchor(itemId, placeId)}`
     : undefined;
+  const placeHref: PlaceHref | undefined = trip
+    ? (placeId) => `${routes.pageUnder(base, trip.layout, "map")}?${new URLSearchParams({ place: placeId }).toString()}`
+    : undefined;
 
   const markOf = (row: DayTimelineRow): Mark | undefined => {
     const key = timelineRowKey(row);
@@ -287,6 +309,7 @@ export function DayTimeline({
             entry={row}
             mark={markOf(row)}
             optionHref={optionHref}
+            placeHref={placeHref}
             onEditNote={onEditNote}
           />
         )

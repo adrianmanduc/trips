@@ -18,6 +18,7 @@ import { DayBadge } from "../day-badge";
 import { PrivateDetails } from "../private-details";
 import { useDayLabel } from "../use-day-label";
 
+import { GuideWithMap, ShowOnMapButton } from "./guide-map";
 import {
   GuideAddButton, GuideEditButton, GuideEmpty, GuidePage
 } from "./guide-page";
@@ -53,7 +54,7 @@ function PlaceRow({
 
   return (
     // A day's timeline links here; the linked row's name is highlighted.
-    <li className="flex scroll-mt-24 gap-3 py-3 first:pt-0 last:pb-0" id={anchor}>
+    <li className="flex scroll-mt-24 gap-3 py-3 first:pt-0 last:pb-0" data-place-id={place.id} id={anchor}>
       <Icon aria-hidden="true" className={cn("mt-0.5 size-4.5 shrink-0", highlighted ? "text-brand-text" : "text-muted-foreground")} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start gap-2">
@@ -70,6 +71,7 @@ function PlaceRow({
           >
             {t("seeLocation")}
           </ExternalLink>
+          <ShowOnMapButton name={place.name} placeId={place.id} />
         </div>
       </div>
     </li>
@@ -114,8 +116,6 @@ export function RestaurantsView() {
       });
   });
   const others = model.trip.places.filter((place) => EATING_KINDS.has(place.kind) && !used.has(place.id));
-  // Plan editors also reach the trip's other places (sights, parking, weather spots) here.
-  const rest = canEdit ? model.trip.places.filter((place) => !EATING_KINDS.has(place.kind) && !used.has(place.id)) : [];
 
   return (
     <GuidePage
@@ -125,46 +125,43 @@ export function RestaurantsView() {
       title={t("title")}
     >
       {editing && <PlaceSheet placeId={editing.placeId} onClose={() => setEditing(null)} />}
-      {/* Planners may still see the trip's other places below; "empty" is about eating places only when nothing is listed. */}
-      {slots.length === 0 && others.length === 0 && rest.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
-      {slots.map(({ day, entry }) => (
-        <Group
-          key={entry.item.id}
-          heading={(
-            <>
-              <Link
-                aria-label={labelOf(day).title}
-                className="touch-target relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                href={href(`days/${day.sectionId}`)}
-              >
-                <DayBadge className="size-7 text-xs" isToday={day.isToday} number={day.dayNumber} />
-              </Link>
-              <span className="min-w-0 truncate">{entry.item.title}</span>
-              {entry.item.timeLabel && <span className="shrink-0 text-sm font-normal text-muted-foreground">{entry.item.timeLabel}</span>}
-            </>
-          )}
-        >
-          {entry.places.map((place) => (
-            <PlaceRow
-              key={place.id}
-              anchor={mealOptionAnchor(entry.item.id, place.id)}
-              highlighted={hash === mealOptionAnchor(entry.item.id, place.id)}
-              place={place}
-              onEdit={editPlace(place.id)}
-            />
-          ))}
-        </Group>
-      ))}
-      {others.length > 0 && (
-        <Group heading={t("otherPlaces")}>
-          {others.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
-        </Group>
-      )}
-      {rest.length > 0 && (
-        <Group heading={tEdit("allPlaces")} hint={tEdit("allPlacesHint")}>
-          {rest.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
-        </Group>
-      )}
+      {/* Sights, parking and other places are managed on the Map page, where each is a pin. */}
+      {slots.length === 0 && others.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
+      <GuideWithMap guide="restaurants">
+        {slots.map(({ day, entry }) => (
+          <Group
+            key={entry.item.id}
+            heading={(
+              <>
+                <Link
+                  aria-label={labelOf(day).title}
+                  className="touch-target relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  href={href(`days/${day.sectionId}`)}
+                >
+                  <DayBadge className="size-7 text-xs" isToday={day.isToday} number={day.dayNumber} />
+                </Link>
+                <span className="min-w-0 truncate">{entry.item.title}</span>
+                {entry.item.timeLabel && <span className="shrink-0 text-sm font-normal text-muted-foreground">{entry.item.timeLabel}</span>}
+              </>
+            )}
+          >
+            {entry.places.map((place) => (
+              <PlaceRow
+                key={place.id}
+                anchor={mealOptionAnchor(entry.item.id, place.id)}
+                highlighted={hash === mealOptionAnchor(entry.item.id, place.id)}
+                place={place}
+                onEdit={editPlace(place.id)}
+              />
+            ))}
+          </Group>
+        ))}
+        {others.length > 0 && (
+          <Group heading={t("otherPlaces")}>
+            {others.map((place) => <PlaceRow key={place.id} place={place} onEdit={editPlace(place.id)} />)}
+          </Group>
+        )}
+      </GuideWithMap>
     </GuidePage>
   );
 }

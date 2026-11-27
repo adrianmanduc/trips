@@ -7,19 +7,25 @@ import { useText } from "@/hooks/use-text";
 
 import { useLayoutSwitch } from "./mode-switch";
 import { canEdit } from "./trip-context";
-import { useShellModel } from "./trip-frame";
+import { useShellModel, useTripFrame } from "./trip-frame";
 
 /**
  * A full-width strip above the site header saying you're in Plan mode, where
  * the trip is edited, with one tap to the read-only Travel layout (same
  * page). It reads the trip the shell loads (never fetching itself) to say
  * whether edits are on. Travel shows no strip: it stays clean for use on the
- * road, and the header's Plan/Travel switch shows which is on.
+ * road, and the header's Plan/Travel switch shows which is on. Share-link
+ * viewers get no strip: they have no layout switch.
  */
 export function PlanModeStrip({ tripId }: { tripId: string }) {
   const t = useText("trips.trip.planMode");
   const switchHref = useLayoutSwitch(tripId, "plan");
   const model = useShellModel(tripId);
+  const isViewer = useTripFrame() !== null;
+
+  if (isViewer) {
+    return null;
+  }
 
   return (
     <div className="border-b border-brand/25 bg-brand-subtle" role="note">

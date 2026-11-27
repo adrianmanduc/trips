@@ -105,6 +105,7 @@
       "invalid_date": "An invalid date",
       "invalid_time_zone": "An unknown time zone",
       "invalid_currency": "An unknown currency",
+      "invalid_budget_settings": "Budget settings that are repeated or attached to something",
       "end_before_start": "An end is before its start",
       "window_too_long": "The trip is longer than a year",
       "dated_day_without_dates": "A day has a date but the trip has no dates",
@@ -160,6 +161,7 @@
       "guides": "Guides",
       "days": "Days",
       "summary": "Summary",
+      "map": "Map",
       "itinerary": "Itinerary",
       "accommodations": "Hotels",
       "driving": "Driving",
@@ -176,7 +178,8 @@
       },
       "today": "Today",
       "todayBefore": "{count, plural, one {The trip starts tomorrow.} other {The trip starts in # days.}} Today’s day opens here once it begins.",
-      "todayAfter": "This trip is over, so there is no today’s day."
+      "todayAfter": "This trip is over, so there is no today’s day.",
+      "budget": "Budget"
     },
     "day": {
       "number": "Day {number, number}",
@@ -210,7 +213,8 @@
         "ideas": "Optional ideas",
         "planB": "Plan B",
         "walks": "Walks & trails",
-        "weather": "Weather"
+        "weather": "Weather",
+        "map": "Map"
       },
       "driveRoute": "{from} to {to}",
       "openDrivingGuide": "Driving guide",
@@ -301,7 +305,13 @@
         "dropOffTitle": "Drop off {what}",
         "seeLocation": "See location"
       },
-      "highlightMustSees": "Highlight must-sees"
+      "highlightMustSees": "Highlight must-sees",
+      "map": {
+        "canvas": "Map of the day",
+        "places": "{count, plural, one {# place} other {# places}}",
+        "openTripMap": "Open this day on the trip map",
+        "showPlace": "Show {name} on the map"
+      }
     },
     "summary": {
       "daysTitle": "Day by day",
@@ -345,9 +355,9 @@
         "title": "Resources"
       },
       "restaurants": {
-        "description": "Where to eat, meal by meal, then other places worth a visit.",
+        "description": "Where to eat, meal by meal, then other restaurants and cafés.",
         "empty": "No restaurants or cafés yet.",
-        "otherPlaces": "More places",
+        "otherPlaces": "More restaurants & cafés",
         "seeLocation": "See location",
         "title": "Restaurants & cafés",
         "website": "Website"
@@ -385,6 +395,149 @@
         "time": "Time",
         "title": "Driving",
         "to": "To"
+      },
+      "map": {
+        "title": "Map",
+        "description": "Every place in the trip, coloured by day and numbered in the order you visit them.",
+        "legend": "Days on the map",
+        "allDays": "All days",
+        "canvas": "Map of the trip",
+        "empty": "Nothing in this trip has a location on the map yet.",
+        "unavailable": "The map can't be shown right now.",
+        "unavailableHint": "The rest of the trip is still here. Try the map again later.",
+        "tryAgain": "Try again",
+        "missing": "{count, plural, one {# place or entry has no location yet, so it isn't on the map.} other {# places and entries have no location yet, so they aren't on the map.}}",
+        "placing": {
+          "tap": "Tap the map where {name} is.",
+          "adjust": "Drag the pin or tap again to adjust where {name} is, then save.",
+          "pin": "New spot for {name}",
+          "save": "Save location",
+          "cancel": "Cancel",
+          "found": "Found {name}. Drag the pin to adjust, then save."
+        },
+        "search": {
+          "label": "Search Google for {name}",
+          "placeholder": "Name or address",
+          "submit": "Search",
+          "results": "Search results",
+          "none": "Nothing found. Try other words, or tap the map.",
+          "unavailable": "Search isn't available right now. You can still tap the map.",
+          "paused": "Search has reached today's limit. You can still tap the map."
+        },
+        "missingList": {
+          "title": "Missing locations",
+          "place": "Place on map",
+          "placeNamed": "Place {name} on the map",
+          "groups": {
+            "place": "Places ({count, number})",
+            "stay": "Hotels ({count, number})",
+            "item": "Timeline entries ({count, number})",
+            "stop": "Drive stops ({count, number})",
+            "routeEnd": "Drive starts and ends ({count, number})"
+          },
+          "editNamed": "Edit {name}"
+        },
+        "find": {
+          "start": "{count, plural, one {Find # location on Google} other {Find all # locations on Google}}",
+          "hint": "Looks each one up by its Google Maps link, or by its name and address. A name can match the wrong place, so check what it finds. Nothing is saved until you confirm.",
+          "progress": "Looking up {done, number} of {total, number}…",
+          "result": "{count, plural, =0 {None of them were found. Place them by hand.} one {Found # location. Check it, then save.} other {Found # locations. Check them, then save.}}",
+          "notFound": "{count, plural, one {# wasn't found; place it by hand.} other {# weren't found; place them by hand.}}",
+          "remove": "Don't use the location found for {name}",
+          "save": "{count, plural, one {Save # location} other {Save # locations}}",
+          "discard": "Discard",
+          "unavailable": "Looking places up isn't available right now. You can still place them by hand.",
+          "paused": "Looking places up has reached today's limit. You can still place them by hand, or try again tomorrow."
+        },
+        "marker": {
+          "numbered": "{number, number}. {name}",
+          "hotel": "Hotel: {name}"
+        },
+        "cluster": "{count, number} places close together. Zoom in to see them.",
+        "card": {
+          "close": "Close",
+          "openInMaps": "Open in Google Maps",
+          "inTrip": "In this trip",
+          "unused": "Not part of a day yet.",
+          "alsoHere": "Also at this spot",
+          "move": "Move pin",
+          "stop": "Stop {number, number}",
+          "hotel": "Hotel: {name}",
+          "drive": "Drive: {name}",
+          "rental": "Rental car: {name}",
+          "restaurants": "Restaurants & cafés",
+          "edit": "Edit place"
+        },
+        "show": {
+          "button": "Show map",
+          "hint": "The map loads when you ask for it.",
+          "opening": "Loading the map…",
+          "limit": "The map has reached today's limit.",
+          "limitHint": "It will be back tomorrow. Everything else in the trip still works."
+        },
+        "panel": "Map of these places",
+        "showOnMap": "Show on map",
+        "showNamed": "Show {name} on the map"
+      },
+      "budget": {
+        "title": "Budget",
+        "description": "Every cost the trip records, in one total. Search or filter the list; the last line sums what is shown.",
+        "empty": "No costs recorded yet.",
+        "summary": "Budget summary",
+        "total": "Known costs",
+        "paid": "Paid",
+        "toPay": "Still to pay",
+        "statusPaid": "Paid",
+        "statusToPay": "Not paid",
+        "untitled": "Expense",
+        "rates": "Currency and rates",
+        "chooseBase": "These costs are in several currencies. Choose a home currency and rates to see one total.",
+        "noRate": "No rate yet",
+        "missingRates": "Not in the total: costs in {currencies}, which have no rate yet.",
+        "ratesUsed": "Planning rates, not bank rates: {rates}.",
+        "rate": "1 {currency} = {rate, number, ::.######} {base}",
+        "categories": {
+          "flights": "Flights",
+          "accommodation": "Accommodation",
+          "car_rental": "Car rental",
+          "experiences": "Experiences",
+          "food": "Food & drink",
+          "transport": "Transport",
+          "other": "Other"
+        },
+        "ledger": "Expenses",
+        "markPaid": "Mark {name} as paid",
+        "markUnpaid": "Mark {name} as not paid",
+        "noMatches": "No expenses match these filters.",
+        "clear": "Clear filters",
+        "shownTotal": "Total of the {shown, number} shown, of {total, number}",
+        "allTotal": "{total, plural, one {Total of # expense} other {Total of all # expenses}}",
+        "columns": {
+          "what": "Expense",
+          "status": "Status",
+          "amount": "Amount",
+          "converted": "In {currency}",
+          "total": "Total"
+        },
+        "filters": {
+          "search": "Search expenses",
+          "status": "Paid status",
+          "category": "Category",
+          "allCategories": "All categories",
+          "statuses": {
+            "all": "All",
+            "paid": "Paid",
+            "toPay": "Not paid"
+          }
+        },
+        "sort": {
+          "label": "Order",
+          "category": "By category",
+          "amount": "Most expensive first",
+          "name": "By name"
+        },
+        "bar": "Budget total",
+        "shownLabel": "Shown"
       }
     },
     "planMode": {
@@ -438,7 +591,8 @@
     },
     "trip": {
       "settingsTitle": "Trip settings",
-      "settingsDescription": "The trip's details and dates, its file to export or import, saved versions to go back to, and deleting it.",
+      "settingsDescription": "The trip's details and dates, its resources, saving it for offline, its file to export or import, saved versions to go back to, and deleting it.",
+      "settingsTravelDescription": "The trip's resources, and saving it to open without a signal.",
       "readOnly": "Only people who plan this trip can change its settings.",
       "title": "Trip details",
       "editDetails": "Edit details",
@@ -679,9 +833,7 @@
       "addDrive": "Add drive",
       "editDrive": "Edit {name}",
       "addPlace": "Add place",
-      "editPlace": "Edit {name}",
-      "allPlaces": "Other places in this trip",
-      "allPlacesHint": "Sights, parking, weather spots and more. Only shown while planning."
+      "editPlace": "Edit {name}"
     },
     "hotel": {
       "addTitle": "Add hotel",
@@ -1000,7 +1152,38 @@
       "invalidOther": "These dates don't fit the rest of the trip."
     },
     "moreDetails": "More details",
-    "moreFilled": "{count, plural, one {# filled} other {# filled}}"
+    "moreFilled": "{count, plural, one {# filled} other {# filled}}",
+    "expense": {
+      "addTitle": "Add expense",
+      "editTitle": "Edit expense",
+      "add": "Add expense",
+      "edit": "Edit {name}",
+      "title": "What it is",
+      "label": "Label",
+      "attachedHint": "This cost belongs to {name}. A label is optional.",
+      "titleRequired": "Say what the expense is.",
+      "amount": "Amount",
+      "amountInvalid": "Enter an amount, like 120 or 120.50.",
+      "currency": "Currency",
+      "currencyInvalid": "Use a three-letter code, like EUR.",
+      "category": "Category",
+      "paid": "Paid",
+      "paidHint": "Off means it is still to pay.",
+      "note": "Note",
+      "deleteTitle": "Delete this expense?",
+      "deleteDescription": "The cost is removed from the budget, and from the hotel or booking it belongs to.",
+      "deleteConfirm": "Delete expense"
+    },
+    "budgetRates": {
+      "title": "Currency and rates",
+      "description": "Totals are shown in your home currency. Rates are planning rates you type, not live ones.",
+      "base": "Home currency",
+      "baseHint": "A three-letter code, like EUR.",
+      "currencyInvalid": "Use a three-letter code, like EUR.",
+      "rate": "Rate for {currency}",
+      "rateHint": "How many {base} is 1 {currency}? Leave empty to keep {currency} costs out of the total.",
+      "rateInvalid": "Enter a rate above zero, like 0.51."
+    }
   },
   "share": {
     "title": "Share links",

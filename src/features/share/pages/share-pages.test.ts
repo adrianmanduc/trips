@@ -3,7 +3,7 @@ import {
 } from "vitest";
 
 import { ShareGatePage } from "./share-gate";
-import { ShareTripLayout, redirectViewerToToday, requireResources } from "./share-trip-layout";
+import { ShareTripLayout, redirectViewerToToday, requireFullTrip } from "./share-trip-layout";
 
 import type { LinkViewer } from "../server/link-access";
 import type { ShareLinkState } from "../server/link-session";
@@ -112,7 +112,7 @@ describe("the shared trip's pages", () => {
   it("has Resources for Full trip viewers only", async () => {
     mocks.resolveLinkViewer.mockResolvedValueOnce(viewer("highlights")).mockResolvedValueOnce(viewer("full"));
 
-    await expect(requireResources(linkId)).rejects.toThrow("NOT_FOUND");
-    await expect(requireResources(linkId)).resolves.toBeUndefined();
+    await expect(requireFullTrip(linkId)).rejects.toThrow("NOT_FOUND");
+    await expect(requireFullTrip(linkId)).resolves.toBeUndefined();
   });
 });
