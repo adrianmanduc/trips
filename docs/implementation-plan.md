@@ -920,6 +920,13 @@ A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs
 - **Who sees it.** Costs are private details: members and Full trip links (read-only there). The navigation entry and
   the share routes (`requireFullTrip`, shared with Resources) are absent for Highlights, whose read path never touches
   private details.
+- **The page is one ledger** for every width: a four-column sheet from `sm` (expense, status, amount, home-currency
+  amount) whose rows fold to two lines on a phone, so there is one list and no view switch. It filters by words,
+  category and paid status, orders by category (with subtotals), amount or name, and its last line sums what is
+  shown (`filterEntries`, `sortEntries`, `sumEntries`). Planners in Plan tick a cost paid on its row and open a row to
+  edit it. Filters are for every viewer who has the page. Each category has its own icon (`budget-icons.ts`; hotels, the
+  car and food reuse their guides' icons). Once the summary scrolls away a slim bar sticks under the app header with
+  the total (or the shown sum when filtered) and "Add expense", so both stay in reach on a phone.
 - **Not built:** a per-day spending log, receipts, splitting between travellers, live exchange rates.
 
 ### WP11 — End-to-end acceptance (after WP9, WP10)

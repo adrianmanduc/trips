@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { RICH_TRIP_IDS as ids, richTripDocument } from "../fixtures/rich-trip";
 import { tripDocumentSchema } from "../schema/trip-document";
 
-import { expenseCategoryOf, getBudget } from "./budget";
+import {
+  NO_BUDGET_FILTER, expenseCategoryOf, filterEntries, getBudget, sortEntries, sumEntries
+} from "./budget";
 import { parseTripDocumentValue } from "./parse-trip-document";
 
 import type { TripSensitive } from "../schema/trip-document";
@@ -85,6 +87,37 @@ describe("getBudget", () => {
 
   it("is empty without prices, whatever else is private", () => {
     expect(getBudget(withDetails(trip.sensitive.filter((detail) => detail.category !== "price")))).toMatchObject({ count: 0, groups: [], total: 0 });
+  });
+});
+
+describe("filtering and ordering the ledger", () => {
+  const entries = getBudget(withDetails([
+    settings({ NZD: 0.5 }),
+    price(1, { amount: 100, expenseCategory: "flights", label: "Outbound flight", paid: true }),
+    price(2, {
+      amount: 400, currency: "NZD", expenseCategory: "food", label: "Winery lunch", note: "Mudbrick, two people"
+    }),
+    price(3, { amount: 50, currency: "RON", label: "Airport taxi" }),
+  ])).groups.flatMap((group) => group.entries);
+  const titles = (list: typeof entries) => list.map((entry) => entry.title);
+
+  it("keeps the costs that hold every word, in the category and status asked for", () => {
+    expect(titles(filterEntries(entries, NO_BUDGET_FILTER))).toEqual(["Outbound flight", "Winery lunch", "Airport taxi"]);
+    expect(titles(filterEntries(entries, { ...NO_BUDGET_FILTER, query: "  MUDBRICK two " }))).toEqual(["Winery lunch"]);
+    expect(titles(filterEntries(entries, { ...NO_BUDGET_FILTER, category: "flights" }))).toEqual(["Outbound flight"]);
+    expect(titles(filterEntries(entries, { ...NO_BUDGET_FILTER, status: "toPay" }))).toEqual(["Winery lunch", "Airport taxi"]);
+    expect(filterEntries(entries, { category: "food", query: "taxi", status: "all" })).toEqual([]);
+  });
+
+  it("orders by home-currency amount with unconverted costs last, or by name", () => {
+    expect(titles(sortEntries(entries, "amount"))).toEqual(["Winery lunch", "Outbound flight", "Airport taxi"]);
+    expect(titles(sortEntries(entries, "name"))).toEqual(["Airport taxi", "Outbound flight", "Winery lunch"]);
+    expect(titles(sortEntries(entries, "category"))).toEqual(titles(entries));
+  });
+
+  it("sums what could be converted", () => {
+    expect(sumEntries(entries)).toBe(300);
+    expect(sumEntries(filterEntries(entries, { ...NO_BUDGET_FILTER, status: "paid" }))).toBe(100);
   });
 });
 

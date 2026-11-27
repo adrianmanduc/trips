@@ -1,5 +1,5 @@
 import {
-  cleanup, fireEvent, screen, waitFor, within
+  act, cleanup, fireEvent, screen, waitFor, within
 } from "@testing-library/react";
 import {
   afterEach, describe, expect, it, vi
@@ -56,7 +56,11 @@ afterEach(() => {
 });
 
 describe("BudgetView", () => {
-  it("totals the trip's costs in the home currency, by category, and says what has no rate", () => {
+  /** The ledger's rows as text, one string per row. */
+  const rowsOf = (page: ReturnType<typeof renderBudget>) => within(page.getByRole("table", { name: "Expenses" }))
+    .getAllByRole("row").map((row) => row.textContent ?? "");
+
+  it("totals the trip's costs in the home currency and says what has no rate", () => {
     const page = renderBudget();
     const summary = within(page.getByRole("region", { name: "Budget summary" }));
 
@@ -66,16 +70,63 @@ describe("BudgetView", () => {
     expect(summary.getByText("€640.00")).toBeTruthy();
     expect(summary.getByText("Not in the total: costs in RON, which have no rate yet.")).toBeTruthy();
     expect(summary.getByText("Planning rates, not bank rates: 1 NZD = 0.51 EUR.")).toBeTruthy();
+  });
 
-    expect(page.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Flights", "Accommodation", "Other"]);
+  it("lists every cost in one ledger, under its category, ending with the sum of what is shown", () => {
+    const rows = rowsOf(renderBudget());
 
-    const flights = within(page.getByRole("region", { name: "Flights" }));
+    expect(rows).toEqual([
+      "ExpenseStatusAmountIn EUR",
+      "Flights1€601.80",
+      expect.stringMatching(/^Sydney → Queenstown.*Paid.*NZ\$1,180\.00.*€601\.80$/),
+      "Accommodation1€640.00",
+      expect.stringMatching(/^Lakeside Lodge.*Not paid.*€640\.00.*€640\.00$/),
+      "Other1€0.00",
+      expect.stringMatching(/^Airport taxi.*Not paid.*RON\s500\.00.*No rate yet$/),
+      "Total of all 3 expenses€1,241.80",
+    ]);
+  });
 
-    expect(flights.getByText("Sydney → Queenstown")).toBeTruthy();
-    expect(flights.getByText("NZ$1,180.00")).toBeTruthy();
-    expect(flights.getByText("Paid")).toBeTruthy();
-    expect(within(page.getByRole("region", { name: "Accommodation" })).getByText("Lakeside Lodge")).toBeTruthy();
-    expect(within(page.getByRole("region", { name: "Other" })).getByText("No rate yet")).toBeTruthy();
+  it("narrows the ledger by words, category and paid status, and sums only what is shown", () => {
+    const page = renderBudget();
+
+    fireEvent.click(within(page.getByRole("group", { name: "Paid status" })).getByRole("button", { name: "Paid" }));
+    expect(rowsOf(page)).toEqual([
+      "ExpenseStatusAmountIn EUR", "Flights1€601.80", expect.stringContaining("Sydney → Queenstown"), "Total of the 1 shown, of 3€601.80",
+    ]);
+
+    fireEvent.click(within(page.getByRole("group", { name: "Paid status" })).getByRole("button", { name: "All" }));
+    fireEvent.click(within(page.getByRole("group", { name: "Category" })).getByRole("button", { name: /^Accommodation/ }));
+    expect(rowsOf(page).at(-1)).toBe("Total of the 1 shown, of 3€640.00");
+
+    fireEvent.click(within(page.getByRole("group", { name: "Category" })).getByRole("button", { name: "All categories" }));
+    fireEvent.change(page.getByRole("searchbox", { name: "Search expenses" }), { target: { value: "taxi" } });
+    expect(rowsOf(page).filter((row) => row.includes("Airport taxi"))).toHaveLength(1);
+    expect(rowsOf(page).some((row) => row.includes("Lakeside Lodge"))).toBe(false);
+
+    // Nothing matches: the ledger says so and offers the way back.
+    fireEvent.change(page.getByRole("searchbox", { name: "Search expenses" }), { target: { value: "nothing like this" } });
+    expect(page.getByText("No expenses match these filters.")).toBeTruthy();
+    fireEvent.click(page.getByRole("button", { name: "Clear filters" }));
+    expect(rowsOf(page).at(-1)).toBe("Total of all 3 expenses€1,241.80");
+  });
+
+  it("ticks a cost paid from the ledger, keeping everything else about it", async () => {
+    mocks.applyTripChanges.mockResolvedValue({ revision: 2 });
+
+    const page = renderBudget();
+
+    mocks.getTrip.mockResolvedValue(member);
+    fireEvent.click(page.getByRole("button", { name: "Mark Lakeside Lodge as paid" }));
+
+    await waitFor(() => expect(mocks.applyTripChanges).toHaveBeenCalledTimes(1));
+
+    const [, changeSet] = mocks.applyTripChanges.mock.calls[0] as [string, { changes: { id: string, op: string, fields: Record<string, unknown> }[] }];
+
+    expect(changeSet.changes).toEqual([expect.objectContaining({ id: ids.lodgePrice, op: "update" })]);
+    expect(changeSet.changes[0].fields).toMatchObject({
+      accommodationId: ids.lodge, fields: { amount: 640, currency: "EUR", label: "SENTINEL-PRICE", paid: true },
+    });
   });
 
   it("lets a planner in Plan add an expense, saved as a cost of the trip itself", async () => {
@@ -152,14 +203,56 @@ describe("BudgetView", () => {
     })]);
   });
 
+  it("keeps the total and Add expense in reach once the summary has scrolled away", async () => {
+    let report: ((entries: Partial<IntersectionObserverEntry>[]) => void) | null = null;
+
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+        report = callback;
+      }
+
+      observe = vi.fn();
+
+      disconnect = vi.fn();
+    });
+
+    try {
+      const page = renderBudget();
+      const bar = screen.getByRole("article").querySelector<HTMLElement>("[aria-label='Budget total']") as HTMLElement;
+
+      // At the top the bar is out of the way: hidden from assistive tech and not focusable.
+      expect(bar.getAttribute("aria-hidden")).toBe("true");
+      expect(bar.hasAttribute("inert")).toBe(true);
+
+      act(() => report?.([{ boundingClientRect: { top: -200 } as DOMRect, isIntersecting: false }]));
+
+      expect(bar.getAttribute("aria-hidden")).toBe("false");
+      expect(page.getByRole("region", { name: "Budget total" })).toBe(bar);
+      expect(within(bar).getByText("€1,241.80")).toBeTruthy();
+
+      // Filtered, it sums what is shown, next to the whole.
+      fireEvent.click(within(page.getByRole("group", { name: "Paid status" })).getByRole("button", { name: "Paid" }));
+      expect(within(bar).getByText("Shown")).toBeTruthy();
+      expect(within(bar).getByText("€601.80")).toBeTruthy();
+
+      fireEvent.click(within(bar).getByRole("button", { name: "Add expense" }));
+      expect(await screen.findByRole("dialog", { name: "Add expense" })).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("is read-only in Travel and for a Full trip link", () => {
     for (const options of [{ layout: "travel" as const }, { model: full }]) {
       const page = renderBudget(options);
 
-      expect(page.getByText("€1,241.80")).toBeTruthy();
+      expect(within(page.getByRole("region", { name: "Budget summary" })).getByText("€1,241.80")).toBeTruthy();
       expect(page.queryByRole("button", { name: "Add expense" })).toBeNull();
       expect(page.queryByRole("button", { name: "Currency and rates" })).toBeNull();
       expect(page.queryByRole("button", { name: /^Edit / })).toBeNull();
+      expect(page.queryByRole("button", { name: /^Mark / })).toBeNull();
+      // Filtering is reading, so it is there for everyone who has the page.
+      expect(page.getByRole("searchbox", { name: "Search expenses" })).toBeTruthy();
       cleanup();
     }
   });

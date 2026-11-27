@@ -468,14 +468,14 @@
       },
       "budget": {
         "title": "Budget",
-        "description": "What the trip costs: every recorded price, by category, in one total.",
+        "description": "Every cost the trip records, in one total. Search or filter the list; the last line sums what is shown.",
         "empty": "No costs recorded yet.",
         "summary": "Budget summary",
         "total": "Known costs",
         "paid": "Paid",
         "toPay": "Still to pay",
         "statusPaid": "Paid",
-        "statusToPay": "Not paid yet",
+        "statusToPay": "Not paid",
         "untitled": "Expense",
         "rates": "Currency and rates",
         "chooseBase": "These costs are in several currencies. Choose a home currency and rates to see one total.",
@@ -491,7 +491,40 @@
           "food": "Food & drink",
           "transport": "Transport",
           "other": "Other"
-        }
+        },
+        "ledger": "Expenses",
+        "markPaid": "Mark {name} as paid",
+        "markUnpaid": "Mark {name} as not paid",
+        "noMatches": "No expenses match these filters.",
+        "clear": "Clear filters",
+        "shownTotal": "Total of the {shown, number} shown, of {total, number}",
+        "allTotal": "{total, plural, one {Total of # expense} other {Total of all # expenses}}",
+        "columns": {
+          "what": "Expense",
+          "status": "Status",
+          "amount": "Amount",
+          "converted": "In {currency}",
+          "total": "Total"
+        },
+        "filters": {
+          "search": "Search expenses",
+          "status": "Paid status",
+          "category": "Category",
+          "allCategories": "All categories",
+          "statuses": {
+            "all": "All",
+            "paid": "Paid",
+            "toPay": "Not paid"
+          }
+        },
+        "sort": {
+          "label": "Order",
+          "category": "By category",
+          "amount": "Most expensive first",
+          "name": "By name"
+        },
+        "bar": "Budget total",
+        "shownLabel": "Shown"
       }
     },
     "planMode": {

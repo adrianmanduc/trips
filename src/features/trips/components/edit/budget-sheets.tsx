@@ -9,6 +9,7 @@ import {
   budgetSettingsChanges, budgetSettingsProblem, budgetSettingsValuesOf, expenseChanges, expenseProblem, expenseValuesOf
 } from "../../domain/edit/budget-changes";
 import { useTripContext } from "../shell/trip-context";
+import { EXPENSE_CATEGORY_ICONS } from "../views/guides/budget-icons";
 
 import { useDeleteRecord } from "./delete-record-dialog";
 import { SelectField, SwitchRow, TextField } from "./fields";
@@ -99,7 +100,11 @@ export function ExpenseSheet({ expenseId, onClose }: { expenseId: string | null,
               </div>
               <SelectField
                 label={t("category")}
-                options={EXPENSE_CATEGORIES.map((category) => ({ label: tCategories(category), value: category }))}
+                options={EXPENSE_CATEGORIES.map((category) => {
+                  const Icon = EXPENSE_CATEGORY_ICONS[category];
+
+                  return { label: tCategories(category), leading: <Icon aria-hidden="true" className="size-4 text-muted-foreground" />, value: category };
+                })}
                 value={values.category}
                 onChange={(value) => set("category", value as ExpenseValues["category"])}
               />

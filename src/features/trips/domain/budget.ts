@@ -145,3 +145,46 @@ export function getBudget(trip: Pick<TripDocument, "sensitive" | "accommodations
     total: sum(entries),
   };
 }
+
+/** What the budget's list is narrowed to. */
+export type BudgetFilter = {
+  /** Words every shown cost must contain, in its title, label or note. */
+  query: string,
+  category: ExpenseCategory | null,
+  status: "all" | "paid" | "toPay"
+};
+
+export const NO_BUDGET_FILTER: BudgetFilter = { category: null, query: "", status: "all" };
+
+export type BudgetSort = "category" | "amount" | "name";
+
+/** The entries the filter keeps, in the order given. */
+export function filterEntries(entries: readonly BudgetEntry[], filter: BudgetFilter): BudgetEntry[] {
+  const words = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
+
+  return entries.filter((entry) => {
+    const text = `${entry.title} ${entry.detail ?? ""} ${entry.note ?? ""}`.toLowerCase();
+
+    return (filter.category === null || entry.category === filter.category)
+      && (filter.status === "all" || entry.paid === (filter.status === "paid"))
+      && words.every((word) => text.includes(word));
+  });
+}
+
+/**
+ * `amount`: dearest first, by the home-currency amount (costs without one
+ * last). `name`: by title. `category` keeps the stored order: the page then
+ * lists the entries under their categories.
+ */
+export function sortEntries(entries: readonly BudgetEntry[], sort: BudgetSort): BudgetEntry[] {
+  if (sort === "amount") {
+    return [...entries].sort((a, b) => (b.converted ?? -1) - (a.converted ?? -1));
+  }
+
+  return sort === "name" ? [...entries].sort((a, b) => a.title.localeCompare(b.title)) : [...entries];
+}
+
+/** The home-currency sum of the entries that have one. */
+export function sumEntries(entries: readonly BudgetEntry[]): number {
+  return round(entries.reduce((total, entry) => total + (entry.converted ?? 0), 0));
+}
