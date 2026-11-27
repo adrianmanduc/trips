@@ -31,10 +31,11 @@ export type MapOpening =
  * so it is asked once and kept for as long as the page is open: moving
  * between a trip's pages does not ask again, a reload does.
  */
-export function useOpenMap(): { opening: MapOpening, open: () => void } {
+export function useOpenMap({ onDemand }: { onDemand?: boolean } = {}): { opening: MapOpening, open: () => void } {
   const settings = useMapSettings();
   const [asked, setAsked] = useState(false);
-  const wanted = settings !== null && (asked || !settings.onDemand);
+  // A map that is a side panel always waits to be asked for, whatever the page's own rule is.
+  const wanted = settings !== null && (asked || !(onDemand ?? settings.onDemand));
   const {
     data, error, isError, isFetching, refetch,
   } = useQuery({ ...mapQueries.access(settings?.accessPath ?? ""), enabled: wanted });

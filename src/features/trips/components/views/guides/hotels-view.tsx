@@ -16,6 +16,7 @@ import { DayStay } from "../day/day-stay";
 import { DayBadge } from "../day-badge";
 import { useDayLabel } from "../use-day-label";
 
+import { GuideWithMap, ShowOnMapButton } from "./guide-map";
 import {
   GuideAddButton, GuideEmpty, GuidePage, useScrollToHash
 } from "./guide-page";
@@ -69,65 +70,68 @@ export function HotelsView() {
     >
       {editing && <HotelSheet hotelId={editing.hotelId} onClose={() => setEditing(null)} />}
       {hotels.length === 0 && <GuideEmpty>{t("empty")}</GuideEmpty>}
-      {hotels.map((hotel) => {
-        const staysOn = new Set(sections.filter((section) => section.accommodationId === hotel.id).map((section) => section.id));
-        const hotelDays = days.filter((day) => staysOn.has(day.sectionId));
-        const nights = hotel.checkIn && hotel.checkOut ? daysBetween(hotel.checkIn, hotel.checkOut) : null;
-        const when = [
+      <GuideWithMap guide="hotels">
+        {hotels.map((hotel) => {
+          const staysOn = new Set(sections.filter((section) => section.accommodationId === hotel.id).map((section) => section.id));
+          const hotelDays = days.filter((day) => staysOn.has(day.sectionId));
+          const nights = hotel.checkIn && hotel.checkOut ? daysBetween(hotel.checkIn, hotel.checkOut) : null;
+          const when = [
           // No year: the trip's dates already give it, and the row stays on one line on a phone.
-          hotel.checkIn && hotel.checkOut ? dates.range(hotel.checkIn, hotel.checkOut, { year: false }) : null,
-          nights !== null && nights > 0 ? t("nights", { count: nights }) : null,
-          hotel.area,
-        ].filter(Boolean).join(" · ");
-        const isTonight = layout === "travel" && hotel.id === tonight;
+            hotel.checkIn && hotel.checkOut ? dates.range(hotel.checkIn, hotel.checkOut, { year: false }) : null,
+            nights !== null && nights > 0 ? t("nights", { count: nights }) : null,
+            hotel.area,
+          ].filter(Boolean).join(" · ");
+          const isTonight = layout === "travel" && hotel.id === tonight;
 
-        return (
-          <DaySection
-            key={hotel.id}
-            wrapAside
-            aside={(when || isTonight) && (
-              <>
-                {isTonight && <span className="font-semibold text-brand-text">{t("tonight")}</span>}
-                {isTonight && when && " · "}
-                {when}
-              </>
-            )}
-            className="scroll-mt-24"
-            editLabel={tEdit("editHotel", { name: hotel.name })}
-            icon={BedDoubleIcon}
-            id={`hotel-${hotel.id}`}
-            open={open.has(hotel.id)}
-            title={hotel.name}
-            onEdit={canEdit ? () => setEditing({ hotelId: hotel.id }) : undefined}
-            onOpenChange={(isOpen) => setHotelOpen(hotel.id, isOpen)}
-          >
-            <div className="flex flex-col gap-4">
-              <DayStay showHotelLink={false} showNameAndArea={false} stay={hotel} />
-              {hotelDays.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs text-muted-foreground">{t("days")}</p>
-                  <ul className="flex flex-wrap gap-2">
-                    {hotelDays.map((day) => (
-                      <li key={day.sectionId}>
-                        <Link
-                          className={`
+          return (
+            <DaySection
+              key={hotel.id}
+              wrapAside
+              aside={(when || isTonight) && (
+                <>
+                  {isTonight && <span className="font-semibold text-brand-text">{t("tonight")}</span>}
+                  {isTonight && when && " · "}
+                  {when}
+                </>
+              )}
+              className="scroll-mt-24"
+              editLabel={tEdit("editHotel", { name: hotel.name })}
+              icon={BedDoubleIcon}
+              id={`hotel-${hotel.id}`}
+              open={open.has(hotel.id)}
+              title={hotel.name}
+              onEdit={canEdit ? () => setEditing({ hotelId: hotel.id }) : undefined}
+              onOpenChange={(isOpen) => setHotelOpen(hotel.id, isOpen)}
+            >
+              <div className="flex flex-col gap-4">
+                <DayStay showHotelLink={false} showNameAndArea={false} stay={hotel} />
+                <ShowOnMapButton name={hotel.name} placeId={hotel.placeId} />
+                {hotelDays.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-xs text-muted-foreground">{t("days")}</p>
+                    <ul className="flex flex-wrap gap-2">
+                      {hotelDays.map((day) => (
+                        <li key={day.sectionId}>
+                          <Link
+                            className={`
                             inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background/60 py-1 ps-1 pe-3 text-sm
                             outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9
                           `}
-                          href={href(`days/${day.sectionId}`)}
-                        >
-                          <DayBadge className="size-7 text-xs" isToday={day.isToday} number={day.dayNumber} />
-                          <span className="max-w-48 truncate">{labelOf(day).title}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </DaySection>
-        );
-      })}
+                            href={href(`days/${day.sectionId}`)}
+                          >
+                            <DayBadge className="size-7 text-xs" isToday={day.isToday} number={day.dayNumber} />
+                            <span className="max-w-48 truncate">{labelOf(day).title}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </DaySection>
+          );
+        })}
+      </GuideWithMap>
     </GuidePage>
   );
 }

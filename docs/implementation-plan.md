@@ -1247,9 +1247,12 @@ is therefore slice 3, straight after the first map, not the last step.
   are passed through, not visited: they carry no number. On the whole-trip map an airport only flights use is drawn
   but left out of the frame (`MapMarker.frame`, `MapCanvasMarker.fit`), so the view frames the trip on the ground; a
   day's map frames everything. Routes carry `kind` and `id` (`toCanvasRoutes` maps them for every map).
-- **M3-4b Map everywhere (next).** A sticky map panel beside the
-  list on desktop and on the Hotels, Driving and Restaurants guides; "Show on map" on the remaining
-  entries (hotels, drives, restaurants) and list-to-marker highlighting. Drives stay dashed straight lines between their
+- **M3-4b Maps beside the lists (done).** Hotels, Driving and Restaurants each carry their places on a map
+  (`GuideWithMap`): beside the list and sticky from `xl`, above it on narrower screens, absent when nothing on the
+  page has a location. It always waits for "Show map" (one counted load) unless a map was already opened in the
+  visit. A pin opens its row: a hotel's or a drive's section through the address (`useScrollToHash` now follows
+  `hashchange`), a restaurant's row by scrolling. A hotel's section and a restaurant's row have "Show on map",
+  which selects the pin and moves the map to it; drives have no per-stop button. Drives stay dashed straight lines between their
   stops: road routes (Google's Routes API, stored in `route_polyline`) were dropped on 2026-11-27 as not needed
   for now. If they come back: 10 intermediate stops at most per request keeps it in the cheapest tier, and Google's
   policy page does not clearly allow storing a computed route, so check the terms first.

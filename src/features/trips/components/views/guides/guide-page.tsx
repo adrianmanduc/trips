@@ -50,19 +50,30 @@ export function GuideEditButton({ className, label, onClick }: { label: string, 
  */
 export function useScrollToHash(onTarget?: (id: string) => void) {
   useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    let frame = 0;
+    const go = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
 
-    if (!id) {
-      return undefined;
-    }
+      if (!id) {
+        return;
+      }
 
-    const frame = requestAnimationFrame(() => {
-      onTarget?.(id);
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
-    });
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        onTarget?.(id);
+        requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+      });
+    };
 
-    return () => cancelAnimationFrame(frame);
-    // Once, on arrival.
+    go();
+    // And when the page itself names another target (a pin on the page's map does).
+    window.addEventListener("hashchange", go);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", go);
+    };
+    // The handler reads the address when called; subscribing once is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

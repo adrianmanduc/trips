@@ -473,7 +473,10 @@
           "opening": "Loading the map…",
           "limit": "The map has reached today's limit.",
           "limitHint": "It will be back tomorrow. Everything else in the trip still works."
-        }
+        },
+        "panel": "Map of these places",
+        "showOnMap": "Show on map",
+        "showNamed": "Show {name} on the map"
       },
       "budget": {
         "title": "Budget",
