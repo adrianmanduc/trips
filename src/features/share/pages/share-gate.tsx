@@ -22,15 +22,30 @@ import type { UnlockFailure } from "../server/unlock";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+/**
+ * The share link's own preview image (public/share-preview.png): the logo
+ * centred, so the square crop chat apps show on desktop still holds it. It has
+ * to be named here: an `openGraph` block replaces the one the root layout
+ * inherits, image included, and without one WhatsApp falls back to the 16px
+ * favicon.
+ */
+const SHARE_PREVIEW_IMAGE = { height: 630, url: "/share-preview.png", width: 1200 } as const;
+
 /** Generic on purpose: nothing about the trip, the link or whether it exists. */
 export async function shareMetadata(): Promise<Metadata> {
   const t = await getText("trips.viewer");
 
   return {
     description: t("metaDescription"),
-    openGraph: { description: t("metaDescription"), title: t("metaTitle") },
+    openGraph: {
+      description: t("metaDescription"),
+      images: [{ ...SHARE_PREVIEW_IMAGE, alt: t("previewAlt") }],
+      title: t("metaTitle"),
+      type: "website",
+    },
     robots: { follow: false, index: false },
     title: t("metaTitle"),
+    twitter: { card: "summary_large_image", images: [SHARE_PREVIEW_IMAGE.url] },
   };
 }
 

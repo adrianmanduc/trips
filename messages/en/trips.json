@@ -1271,6 +1271,7 @@
   },
   "viewer": {
     "metaTitle": "Shared trip",
+    "previewAlt": "The TRIPS logo: a dotted route on a dot grid",
     "metaDescription": "A trip shared with you. Enter its password to open it.",
     "gate": {
       "title": "A trip shared with you",
