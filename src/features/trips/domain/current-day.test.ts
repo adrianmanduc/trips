@@ -111,6 +111,21 @@ describe("a trip on several clocks", () => {
     expect(tripClockZone(travels, new Date("2027-01-22T20:00:00Z"))).toBe("Pacific/Auckland");
   });
 
+  it("moves on to the next day when a day ends before the next starts on its own clock (flying west)", () => {
+    // Home from Auckland: the last day is on Bucharest's clock, eleven hours behind.
+    const home = {
+      ...travels,
+      endDate: "2027-01-24",
+      sections: [...travels.sections, { date: "2027-01-24", id: "home", timeZone: "Europe/Bucharest" }],
+    };
+
+    // 02:00 in Auckland on the 24th: Te Anau's day is over, though it is still the 23rd in Bucharest.
+    expect(resolveTripDay(home, new Date("2027-01-23T13:00:00Z"))).toMatchObject({
+      dayNumber: 6, exactMatch: true, sectionId: "home", state: "during", today: "2027-01-24",
+    });
+    expect(tripClockZone(home, new Date("2027-01-23T13:00:00Z"))).toBe("Europe/Bucharest");
+  });
+
   it("ends the trip when its last day ends on that day's clock", () => {
     // New Zealand is UTC+13 in January: 23:30 on the last day, then 00:30 the day after.
     expect(at("2027-01-23T10:30:00Z")).toMatchObject({ state: "during", today: "2027-01-23" });

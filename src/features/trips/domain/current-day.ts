@@ -102,6 +102,24 @@ function resolveWithClock(trip: TripDayInput, now: Date): TripDayState & { timeZ
 
   // A date between planned days: the nearest earlier day, read on its clock.
   const nearest = dated.findLast((section) => compareDates(section.date, localDateAt(now, zoneOf(section))) <= 0) ?? null;
+  const nearestToday = nearest ? localDateAt(now, zoneOf(nearest)) : null;
+  // Flying west, a day can end on its clock before the next one starts on its own (Auckland's midnight comes
+  // eleven hours before Bucharest's): the next planned day up to that date is already the one you are on.
+  const next = nearest && nearestToday
+    ? dated.find((section) => compareDates(section.date, nearest.date) > 0 && compareDates(section.date, nearestToday) <= 0)
+    : undefined;
+
+  if (next) {
+    return {
+      dayNumber: daysBetween(trip.startDate, next.date) + 1,
+      exactMatch: true,
+      sectionId: next.id,
+      state: "during",
+      timeZone: zoneOf(next),
+      today: next.date,
+    };
+  }
+
   const zone = nearest ? zoneOf(nearest) : trip.timeZone;
   const today = localDateAt(now, zone);
 
