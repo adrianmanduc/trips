@@ -58,7 +58,7 @@ async function PasswordGate({ error, linkId }: { linkId: string, error: UnlockFa
 
   return (
     <>
-      {/* The logo's splash greets a first visit; back after a wrong password, the form shows at once. */}
+      {/* The logo's splash plays whenever the gate opens without an error; after a wrong password the form shows at once. */}
       {!error && <GateSplash />}
       <GateFrame
         description={t("description")}

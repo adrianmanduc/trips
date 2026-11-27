@@ -30,7 +30,8 @@ export function GateSplash() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background px-8 motion-safe:animate-splash-out motion-reduce:hidden"
+      // Hidden unless motion is allowed: a browser that can't run the fade-out never gets the cover.
+      className="fixed inset-0 z-50 hidden items-center justify-center bg-background px-8 motion-safe:flex motion-safe:animate-splash-out"
       role="presentation"
       onPointerDown={() => setLifted(true)}
     >
