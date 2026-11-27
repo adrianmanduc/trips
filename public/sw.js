@@ -36,6 +36,12 @@ const ACCOUNT_KEY = "/__trips-offline-account";
 const CLEAR = "clear";
 /** A page kept this recently isn't fetched again for `keep`. */
 const KEEP_FRESH_MS = 60_000;
+/**
+ * How long a Travel page with a kept copy waits for the network before the
+ * copy is shown: on a connection that is up but stalled (one bar in a valley),
+ * the browser's own timeout would leave the screen blank for a minute or more.
+ */
+const NETWORK_WAIT_MS = 4_000;
 /** Build versions whose files stay cached: this one and the one before. */
 const STATIC_VERSIONS_KEPT = 2;
 
@@ -142,22 +148,46 @@ async function offlineFallback() {
   return (await caches.match(OFFLINE_URL)) || Response.error();
 }
 
-/** The page streams to the browser at once; a copy is kept (or not) in the background. */
+/**
+ * The page streams to the browser at once; a copy is kept (or not) in the
+ * background. A Travel page with a kept copy waits at most `NETWORK_WAIT_MS`
+ * for the network, then shows the copy; a late answer still refreshes the
+ * copy for next time.
+ */
 async function networkFirst(event) {
   const { request } = event;
   const key = pageKey(request.url);
   const started = generation;
-
-  try {
-    const response = await fetch(request);
-
+  const network = fetch(request).then((response) => {
     event.waitUntil(settlePage(key, response.clone(), started).catch(() => false));
 
     return response;
-  } catch {
-    const kept = isTripPage(new URL(request.url).pathname) ? await (await caches.open(PAGES)).match(key) : undefined;
+  });
+  const kept = isTripPage(new URL(request.url).pathname) ? await (await caches.open(PAGES)).match(key) : undefined;
 
-    return kept || offlineFallback();
+  if (kept) {
+    let timer;
+    const waited = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), NETWORK_WAIT_MS);
+    });
+    const first = await Promise.race([network.catch(() => null), waited]);
+
+    clearTimeout(timer);
+
+    if (first) {
+      return first;
+    }
+
+    // Offline, or too slow: the copy now, and let a late answer still keep a fresh copy.
+    event.waitUntil(network.catch(() => null));
+
+    return kept;
+  }
+
+  try {
+    return await network;
+  } catch {
+    return offlineFallback();
   }
 }
 

@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
-vi.mock("@/features/auth/server/context", () => ({ getMemberAccess: mocks.access }));
+vi.mock("@/features/auth/server/context", () => ({ getRequestMemberAccess: mocks.access }));
 vi.mock("@/features/trips/server/context", () => ({
   createTripsContext: async () => ({ service: { getToday: mocks.getToday, getTrip: mocks.getTrip }, viewer: mocks.viewer() as Viewer }),
 }));

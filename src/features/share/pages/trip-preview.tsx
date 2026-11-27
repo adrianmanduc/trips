@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { authorize } from "@/features/access/authorize";
 import { NoAccessPage } from "@/features/auth/pages/no-access";
-import { getMemberAccess } from "@/features/auth/server/context";
+import { getRequestMemberAccess } from "@/features/auth/server/context";
 import { MapSettingsProvider } from "@/features/trips/components/map/map-settings";
 import { NAV_ITEM_CLASS } from "@/features/trips/components/shell/nav-styles";
 import { TripFrameProvider } from "@/features/trips/components/shell/trip-frame";
@@ -15,7 +15,6 @@ import { todayPath } from "@/features/trips/pages/trip-today";
 import { createTripsContext } from "@/features/trips/server/context";
 import { isTripNotFound } from "@/features/trips/server/errors";
 import { getMapSettings } from "@/features/trips/server/map-settings";
-import { createClient } from "@/lib/supabase/server";
 import { routes } from "@/utils/routes";
 import { cn } from "@/utils/styles";
 
@@ -74,7 +73,7 @@ async function previewViewer(tripId: string, level: ShareAccessLevel) {
  */
 export async function TripPreviewLayout({ accessLevel, children, tripId }: { tripId: string, accessLevel: string, children: ReactNode }) {
   const level = levelOf(accessLevel);
-  const access = await getMemberAccess(await createClient());
+  const access = await getRequestMemberAccess();
 
   if (access.status === "signed-out") {
     redirect(`${routes.signIn}?redirectTo=${encodeURIComponent(routes.tripPreview(tripId, level))}`);

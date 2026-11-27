@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { ApiError } from "@/lib/api/errors";
 import { HTTP_STATUS_CODES } from "@/lib/http";
 import { Logger } from "@/lib/logger";
@@ -90,6 +92,20 @@ function activeMembership(memberships: Membership[]): Membership | undefined {
   return memberships[0];
 }
 
+/**
+ * The request's signed-in user and workspace, looked up once per server
+ * render: a trip page's layout and the trip data it prefetches share one
+ * answer (two round trips to Auth and the database, not four). React's
+ * `cache` lasts one render and does nothing in route handlers, where every
+ * call looks up afresh. A 401 or 503 is remembered for the render too.
+ */
+const requestMember = cache(async () => {
+  const supabase = await createClient();
+  const user = await requireUser(supabase);
+
+  return { membership: activeMembership(await getMemberships(supabase)), supabase, user };
+});
+
 /** Resolves the signed-in member: 401 without a session, 403 for an account in no workspace. */
 export async function requireMember(supabase: ServerSupabaseClient) {
   const user = await requireUser(supabase);
@@ -107,8 +123,11 @@ export async function requireMember(supabase: ServerSupabaseClient) {
  * `routeHandler({ createContext: createMemberContext }, ...)`.
  */
 export async function createMemberContext() {
-  const supabase = await createClient();
-  const { membership, user } = await requireMember(supabase);
+  const { membership, supabase, user } = await requestMember();
+
+  if (!membership) {
+    throw ApiError.forbidden();
+  }
 
   return {
     role: membership.role,
@@ -141,8 +160,25 @@ export async function getMemberAccess(supabase: ServerSupabaseClient): Promise<M
     throw error;
   }
 
-  const membership = activeMembership(await getMemberships(supabase));
+  return accessOf(user, activeMembership(await getMemberships(supabase)));
+}
 
+/** `getMemberAccess` for the request's own session, shared with the rest of the render (see `requestMember`). */
+export async function getRequestMemberAccess(): Promise<MemberAccess> {
+  try {
+    const { membership, user } = await requestMember();
+
+    return accessOf(user, membership);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === HTTP_STATUS_CODES.UNAUTHORIZED) {
+      return { status: "signed-out" };
+    }
+
+    throw error;
+  }
+}
+
+function accessOf(user: { id: string, email?: string }, membership: Membership | undefined): MemberAccess {
   if (!membership) {
     return { email: user.email ?? "", status: "forbidden" };
   }

@@ -172,6 +172,34 @@ describe("offline worker", () => {
     expect(await (await worker.navigate("/trips/t1/travel/todos"))?.text()).toBe("<p>offline page /offline</p>");
   });
 
+  it("shows the kept copy when the connection stalls, and still keeps the late answer", async () => {
+    await worker.navigate("/trips/t1/travel/days/d1");
+    await worker.settle();
+
+    // Up but stalled: the answer comes long after anyone would wait.
+    let answerLate: () => void = () => undefined;
+    const stalled = loadWorker(() => new Promise<Response>((answer) => {
+      answerLate = () => answer(memberPage("/trips/t1/travel/days/d1 (fresh)"));
+    }), { caches: worker.caches });
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    try {
+      const pending = stalled.navigate("/trips/t1/travel/days/d1");
+
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await (await pending)?.text()).toContain("<h1>/trips/t1/travel/days/d1</h1>");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    answerLate();
+    await stalled.settle();
+
+    const refreshed = await worker.caches.match("https://trips.example/trips/t1/travel/days/d1");
+    expect(await refreshed?.text()).toContain("(fresh)");
+  });
+
   it("never keeps a page without the member marker (a failed load, an error, a skeleton)", async () => {
     await worker.navigate("/trips/t1/travel");
     await worker.settle();

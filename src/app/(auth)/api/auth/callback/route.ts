@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { getMemberAccess } from "@/features/auth/server/context";
@@ -14,6 +15,33 @@ import { routes } from "@/utils/routes";
 function isRefusedSignUp(searchParams: URLSearchParams): boolean {
   return searchParams.get("error_code") === "signup_disabled"
     || /signups? not allowed/i.test(searchParams.get("error_description") ?? "");
+}
+
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Ends the session this sign-in just created: through Supabase, and if that
+ * fails (a network error leaves the session in place), by dropping its
+ * cookies, so an account that wasn't let in never keeps one.
+ */
+async function endSession(supabase: ServerClient) {
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+
+    if (!error) {
+      return;
+    }
+  } catch {
+    // Falls through to removing the cookies.
+  }
+
+  const store = await cookies();
+
+  for (const { name } of store.getAll()) {
+    if (name.startsWith("sb-")) {
+      store.delete(name);
+    }
+  }
 }
 
 /**
@@ -33,6 +61,8 @@ export async function GET(request: Request) {
     return backHome(isRefusedSignUp(searchParams) ? "no_access" : "auth_callback");
   }
 
+  let session: ServerClient | null = null;
+
   try {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -41,6 +71,8 @@ export async function GET(request: Request) {
       return backHome("auth_callback");
     }
 
+    session = supabase;
+
     const access = await getMemberAccess(supabase);
 
     if (access.status === "member") {
@@ -48,13 +80,18 @@ export async function GET(request: Request) {
     }
 
     // Not one of the trip's people: end the session this sign-in just created. No address is logged.
-    await supabase.auth.signOut({ scope: "local" });
+    await endSession(supabase);
     Logger.warn("Turned away a sign-in from an account with no workspace");
 
     return backHome("no_access");
   } catch (exchangeError) {
     // A network or provider failure must end on a real page, not a raw 500.
     Logger.error("Failed to exchange auth code for a session", { data: { error: exchangeError } });
+
+    // Membership couldn't be checked: whoever this is, they leave without a session.
+    if (session) {
+      await endSession(session).catch(() => undefined);
+    }
 
     return backHome("auth_callback");
   }

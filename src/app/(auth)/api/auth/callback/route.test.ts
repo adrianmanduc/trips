@@ -6,8 +6,14 @@ import { GET } from "./route";
 
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
+  cookies: [] as { name: string }[],
+  deleted: [] as string[],
   exchange: vi.fn(),
-  signOut: vi.fn(),
+  signOut: vi.fn(async () => ({ error: null })),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ delete: (name: string) => mocks.deleted.push(name), getAll: () => mocks.cookies }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -20,7 +26,11 @@ const origin = "https://trips.example.test";
 const callback = (query: string) => GET(new Request(`${origin}/api/auth/callback?${query}`));
 const location = async (query: string) => (await callback(query)).headers.get("location");
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  mocks.cookies = [];
+  mocks.deleted = [];
+});
 
 describe("the sign-in callback", () => {
   it("lets a workspace member in, to the page they asked for", async () => {
@@ -36,6 +46,24 @@ describe("the sign-in callback", () => {
     mocks.access.mockResolvedValueOnce({ email: "someone@example.test", status: "forbidden" });
 
     expect(await location("code=abc&redirectTo=%2Ftrips%2Fx%2Fplan")).toBe(`${origin}/?error=no_access`);
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("drops the session cookies itself when signing the account out fails", async () => {
+    mocks.exchange.mockResolvedValueOnce({ error: null });
+    mocks.access.mockResolvedValueOnce({ email: "someone@example.test", status: "forbidden" });
+    mocks.signOut.mockResolvedValueOnce({ error: new Error("network") } as never);
+    mocks.cookies = [{ name: "sb-project-auth-token" }, { name: "sb-project-auth-token.1" }, { name: "theme" }];
+
+    expect(await location("code=abc")).toBe(`${origin}/?error=no_access`);
+    expect(mocks.deleted).toEqual(["sb-project-auth-token", "sb-project-auth-token.1"]);
+  });
+
+  it("signs the account out when its membership can't be checked", async () => {
+    mocks.exchange.mockResolvedValueOnce({ error: null });
+    mocks.access.mockRejectedValueOnce(new Error("workspaces unavailable"));
+
+    expect(await location("code=abc")).toBe(`${origin}/?error=auth_callback`);
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 

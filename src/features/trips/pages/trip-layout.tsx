@@ -5,10 +5,9 @@ import { z } from "zod";
 import { appConfig } from "@/config";
 import { AccountMenu } from "@/features/auth/components/account-menu";
 import { NoAccessPage } from "@/features/auth/pages/no-access";
-import { getMemberAccess } from "@/features/auth/server/context";
+import { getRequestMemberAccess } from "@/features/auth/server/context";
 import { offlineAccountTag } from "@/lib/offline-account";
 import { PrefetchBoundary } from "@/lib/react-query-server";
-import { createClient } from "@/lib/supabase/server";
 import { routes } from "@/utils/routes";
 
 import { tripQueries } from "../api/queries";
@@ -41,7 +40,7 @@ type TripLayoutProps = {
  * is a 404.
  */
 export async function TripLayout({ children, layout, tripId }: TripLayoutProps) {
-  const access = await getMemberAccess(await createClient());
+  const access = await getRequestMemberAccess();
 
   if (access.status === "signed-out") {
     redirect(`${routes.signIn}?redirectTo=${encodeURIComponent(routes.tripPage(tripId, layout))}`);
