@@ -117,9 +117,10 @@ export function itemMinutes(item: Item, date: string | undefined): number | null
 /**
  * A day's timeline with its car events placed among the items. A timed event
  * goes after the last item that starts no later than it (or before the first
- * timed item when all start later); one without a time goes after the day's
- * opening flights (pick-up) or before its closing flights (drop-off), so
- * "land, then collect the car" reads in order.
+ * timed item when all start later). One without a time goes after the day's
+ * last flight (pick-up: land, then collect the car) or before its first flight
+ * (drop-off: return the car, then fly); on a day without flights, a pick-up
+ * opens the day and a drop-off closes it.
  */
 export function timelineRows(detail: Pick<DayDetail, "timeline" | "carEvents" | "section">): DayTimelineRow[] {
   const rows: DayTimelineRow[] = detail.timeline.map((entry) => ({ row: "item", ...entry }));
@@ -134,17 +135,16 @@ export function timelineRows(detail: Pick<DayDetail, "timeline" | "carEvents" | 
       const earlier = timed.filter((row) => (row.minutes as number) <= minutes).at(-1);
 
       index = earlier ? earlier.position + 1 : timed[0]?.position ?? rows.length;
-    } else if (event.kind === "pickUp") {
-      const afterFlights = rows.findIndex((row) => row.row !== "item" || row.item.type !== "flight");
-      index = afterFlights === -1 ? rows.length : afterFlights;
     } else {
-      let trailing = rows.length;
+      const isFlight = (row: DayTimelineRow) => row.row === "item" && row.item.type === "flight";
 
-      while (trailing > 0 && rows[trailing - 1].row === "item" && (rows[trailing - 1] as { item: Item }).item.type === "flight") {
-        trailing -= 1;
-      }
+      index = event.kind === "pickUp"
+        ? rows.findLastIndex(isFlight) + 1
+        : (() => {
+          const first = rows.findIndex(isFlight);
 
-      index = trailing;
+          return first === -1 ? rows.length : first;
+        })();
     }
 
     rows.splice(index, 0, { row: "car", ...event });

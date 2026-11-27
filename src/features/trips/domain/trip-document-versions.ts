@@ -78,6 +78,8 @@ export const TRIP_DOCUMENT_UPGRADES: readonly TripDocumentUpgrade[] = [
   // v5 added the budget: a price's optional `expenseCategory` and `paid`, and the `budget_settings` private
   // detail. All optional, so a v4 document is already a v5 one.
   { from: 4, upgrade: (document) => document },
+  // v6 added a day's optional `timeZone`. A v5 document is already a v6 one.
+  { from: 5, upgrade: (document) => document },
 ];
 
 export type UpgradeResult =

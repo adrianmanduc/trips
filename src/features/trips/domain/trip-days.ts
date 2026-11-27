@@ -50,7 +50,8 @@ export function describeTripDays(trip: TripView, today: TripDayState): TripDay[]
       datedIndex += 1;
     }
 
-    const newStay = Boolean(section.accommodationId && previousStay !== undefined && section.accommodationId !== previousStay);
+    // The trip's first hotel is new too: arriving after a travel day is a check-in like any other.
+    const newStay = Boolean(section.accommodationId && section.accommodationId !== previousStay);
 
     if (section.accommodationId) {
       previousStay = section.accommodationId;

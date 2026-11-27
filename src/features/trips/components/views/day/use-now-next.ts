@@ -28,7 +28,8 @@ export function useNowAndNext(detail: DayDetail, rows: DayTimelineRow[]): NowAnd
     return null;
   }
 
-  return nowAndNext(rows, { date, now, timeZone: trip.model.trip.timeZone });
+  // The day's own clock: a Sydney day's "10:55" is 10:55 in Sydney.
+  return nowAndNext(rows, { date, now, timeZone: detail.section.timeZone ?? trip.model.trip.timeZone });
 }
 
 /** Scrolls a timeline entry into view and moves focus to it, gently unless motion is reduced. */

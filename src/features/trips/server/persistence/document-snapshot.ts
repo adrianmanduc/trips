@@ -259,6 +259,7 @@ export function documentToSnapshot(document: TripDocument): TripSnapshot {
       start_text: orNull(section.start),
       summary: orNull(section.summary),
       theme_tag: orNull(section.themeTag),
+      time_zone: orNull(section.timeZone),
       title: section.title,
       travel_text: orNull(section.travel),
     });
@@ -482,6 +483,7 @@ export function snapshotToDocument(snapshot: TripSnapshot): TripDocument {
       start: optional(row.start_text),
       summary: optional(row.summary),
       themeTag: optional(row.theme_tag),
+      timeZone: optional(row.time_zone),
       title: row.title,
       travel: optional(row.travel_text),
       weatherPlaceIds: (weatherPlacesBySection.get(row.id) ?? []).map((link) => link.place_id),

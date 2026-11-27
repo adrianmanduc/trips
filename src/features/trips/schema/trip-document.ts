@@ -275,6 +275,12 @@ export const sectionSchema = z.strictObject({
   pace: paceSchema.optional(),
   rhythmNote: text(500).optional(),
   themeTag: text(60).optional(),
+  /**
+   * The day's own IANA time zone, when it differs from the trip's (v6): a day
+   * in Sydney on a New Zealand trip. "Today", Now / Next and the day's times
+   * are read on it; without one, on the trip's zone.
+   */
+  timeZone: timeZoneSchema.optional(),
   overnight: z.strictObject({
     kind: overnightKindSchema,
     label: text(TEXT_LIMITS.title).optional(),
@@ -393,7 +399,7 @@ export const sensitiveSchema = z.discriminatedUnion("category", [
 // ---------------------------------------------------------------------------
 
 /** See `domain/trip-document-versions.ts` before changing: every bump needs an upgrade step. */
-export const TRIP_SCHEMA_VERSION = 5;
+export const TRIP_SCHEMA_VERSION = 6;
 
 /** ISO 3166-1 alpha-2, e.g. "NZ". */
 export const countryCodeSchema = z.enum(COUNTRY_CODES);

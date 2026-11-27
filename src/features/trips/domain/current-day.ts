@@ -7,8 +7,8 @@ export type TripDayInput = {
   /** Exact trip dates; null for a month-only or open window. */
   startDate: string | null,
   endDate: string | null,
-  /** Days in display order; `date` is null for undated sections. */
-  sections: readonly { id: string, date: string | null }[]
+  /** Days in display order; `date` is null for undated sections, `timeZone` null on the trip's clock. */
+  sections: readonly { id: string, date: string | null, timeZone?: string | null }[]
 };
 
 export type TripDayState =
@@ -26,55 +26,91 @@ export type TripDayState =
 export function tripDayInput(trip: {
   timeZone: string,
   travelWindow?: { month: number, year?: number } | { startDate: string, endDate: string },
-  sections: readonly { id: string, date?: string }[]
+  sections: readonly { id: string, date?: string, timeZone?: string }[]
 }): TripDayInput {
   const window = trip.travelWindow && "startDate" in trip.travelWindow ? trip.travelWindow : null;
 
   return {
     endDate: window?.endDate ?? null,
-    sections: trip.sections.map((section) => ({ date: section.date ?? null, id: section.id })),
+    sections: trip.sections.map((section) => ({ date: section.date ?? null, id: section.id, timeZone: section.timeZone ?? null })),
     startDate: window?.startDate ?? null,
     timeZone: trip.timeZone,
   };
 }
 
 /**
- * Where "today" falls in a trip. "Today" is the calendar date in the trip's
- * own time zone, never the device's, so it is right before you land and the
- * same for every viewer, the web app and MCP.
+ * Where "today" falls in a trip. Each day is read on its own clock (its time
+ * zone, else the trip's), never the device's, so it is right before you land
+ * and the same for every viewer, the web app and MCP.
+ *
+ * Today is the earliest day whose date is today on its own clock. Where two
+ * overlap (a Bucharest day still running while it is already the next morning
+ * in Sydney), the earlier one holds until it ends where it is: you are still
+ * on that day's journey. Before the trip the first day's clock counts, after
+ * it the last day's.
  */
 export function resolveTripDay(trip: TripDayInput, now: Date): TripDayState {
+  const { timeZone: _clock, ...state } = resolveWithClock(trip, now);
+
+  return state as TripDayState;
+}
+
+/**
+ * The clock the travellers are on now: today's day's time zone (before the
+ * trip the first day's, after it the last day's, the trip's when undated).
+ * For anything else that needs "today", such as due to-dos.
+ */
+export function tripClockZone(trip: TripDayInput, now: Date): string {
+  return resolveWithClock(trip, now).timeZone;
+}
+
+function resolveWithClock(trip: TripDayInput, now: Date): TripDayState & { timeZone: string } {
   if (!trip.startDate || !trip.endDate) {
-    return { state: "undated" };
+    return { state: "undated", timeZone: trip.timeZone };
   }
 
-  const today = localDateAt(now, trip.timeZone);
+  const zoneOf = (section: { timeZone?: string | null }) => section.timeZone ?? trip.timeZone;
+  const dated = trip.sections
+    .filter((section): section is { id: string, date: string, timeZone?: string | null } => section.date !== null)
+    .toSorted((a, b) => compareDates(a.date, b.date));
+  const onItsClock = dated.find((section) => localDateAt(now, zoneOf(section)) === section.date);
 
-  if (compareDates(today, trip.startDate) < 0) {
-    return { daysUntilStart: daysBetween(today, trip.startDate), state: "before", today };
+  if (onItsClock && compareDates(onItsClock.date, trip.startDate) >= 0 && compareDates(onItsClock.date, trip.endDate) <= 0) {
+    return {
+      dayNumber: daysBetween(trip.startDate, onItsClock.date) + 1,
+      exactMatch: true,
+      sectionId: onItsClock.id,
+      state: "during",
+      timeZone: zoneOf(onItsClock),
+      today: onItsClock.date,
+    };
   }
 
-  if (compareDates(today, trip.endDate) > 0) {
-    return { state: "after", today };
+  const startZone = zoneOf(dated.find((section) => section.date === trip.startDate) ?? dated[0] ?? { timeZone: null });
+  const endZone = zoneOf(dated.findLast((section) => section.date === trip.endDate) ?? dated.at(-1) ?? { timeZone: null });
+  const todayAtStart = localDateAt(now, startZone);
+
+  if (compareDates(todayAtStart, trip.startDate) < 0) {
+    return { daysUntilStart: daysBetween(todayAtStart, trip.startDate), state: "before", timeZone: startZone, today: todayAtStart };
   }
 
-  let nearest: { id: string, date: string } | null = null;
+  const todayAtEnd = localDateAt(now, endZone);
 
-  for (const section of trip.sections) {
-    if (!section.date || compareDates(section.date, today) > 0) {
-      continue;
-    }
-
-    if (!nearest || compareDates(section.date, nearest.date) > 0) {
-      nearest = { date: section.date, id: section.id };
-    }
+  if (compareDates(todayAtEnd, trip.endDate) > 0) {
+    return { state: "after", timeZone: endZone, today: todayAtEnd };
   }
+
+  // A date between planned days: the nearest earlier day, read on its clock.
+  const nearest = dated.findLast((section) => compareDates(section.date, localDateAt(now, zoneOf(section))) <= 0) ?? null;
+  const zone = nearest ? zoneOf(nearest) : trip.timeZone;
+  const today = localDateAt(now, zone);
 
   return {
     dayNumber: daysBetween(trip.startDate, today) + 1,
-    exactMatch: nearest?.date === today,
+    exactMatch: false,
     sectionId: nearest?.id ?? null,
     state: "during",
+    timeZone: zone,
     today,
   };
 }

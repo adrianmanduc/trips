@@ -690,6 +690,8 @@
       "travelHint": "e.g. 3–4h",
       "notSet": "Not set",
       "rhythmNote": "Timing note",
+      "timeZone": "Time zone",
+      "timeZoneHint": "Where you are on this day, if not {tripZone}. \"Today\" and the day's times follow it.",
       "night": "The night",
       "hotel": "Hotel",
       "hotelHint": "Pick one of the trip's hotels, or add a new one.",

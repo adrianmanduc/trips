@@ -26,7 +26,7 @@ describe("describeTripDays", () => {
     expect(days[2].overnight).not.toBeNull();
   });
 
-  it("marks a change of stay, not the first stay", () => {
+  it("marks the first stay and every change of stay", () => {
     const other = { ...trip.accommodations[0], id: "50000000-0000-4000-8000-000000000099", name: "Hill hut" };
     const moved = {
       ...trip,
@@ -34,7 +34,7 @@ describe("describeTripDays", () => {
       sections: trip.sections.map((section) => (section.id === ids.day3 ? { ...section, accommodationId: other.id } : section)),
     };
 
-    expect(describeTripDays(moved, { state: "undated" }).map((day) => day.newStay)).toEqual([false, false, false, true]);
+    expect(describeTripDays(moved, { state: "undated" }).map((day) => day.newStay)).toEqual([false, true, false, true]);
   });
 
   it("marks today only when a day is planned for it", () => {

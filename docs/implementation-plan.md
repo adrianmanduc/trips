@@ -36,7 +36,7 @@ implementation agent as one prompt. Each WP lists scope, files, dependencies and
 | Modes are views, not permissions | **Plan** and **Travel** are two layouts of the same trip. Every viewer (admins and both link levels) can switch between them. What a person can do comes only from their access level, never from the mode: admins edit in Plan mode (edit controls appear only there) and **tick to-dos in either mode**; link viewers are read-only in both. | Handoff tied Plan to admins and made Travel fully read-only. |
 | **Mobile first** | The phone is the **primary** device, for Travel mode and for quick Plan edits on the go. Every screen is designed and accepted at 375px width first, then scaled up. See [Mobile-first principles](#mobile-first-principles). | The handoff asked for "mobile-friendly"; this makes mobile the acceptance baseline for every UI work package. |
 | To-do completion | Admins can mark to-dos done or not done **in both Plan and Travel mode** (status only; adding, editing, moving and deleting are Plan-mode editing). Link viewers cannot change to-dos at any access level in v1; a future access level can allow it. | Handoff said every to-do control is read-only in Travel. |
-| Travel opens on today | When the trip is in progress (today in the trip's time zone falls on a dated day), opening Travel mode (admins and link viewers alike) lands on **today's day**, with a "Today" marker in the day list. Before or after the trip, or for an undated trip, it opens the Summary. A "Today" button stays available while the trip is in progress. Share links open in Travel mode by default. | Makes the handoff's "surface the current day" the default landing behaviour. |
+| Travel opens on today | When the trip is in progress, opening Travel mode (admins and link viewers alike) lands on **today's day**, with a "Today" marker in the day list. Before or after the trip, or for an undated trip, it opens the Summary. A "Today" button stays available while the trip is in progress. Share links open in Travel mode by default. Each day is read on its own clock: its time zone (v6) or the trip's. Today is the earliest dated day whose date is today on its own clock, so an overnight flight stays on its travel day until that day ends where it started; before the trip the first day's clock counts, after it the last day's. Now / Next reads a day's times on its zone, and due to-dos follow the travellers' current clock. | Makes the handoff's "surface the current day" the default landing behaviour. |
 | MCP parity | Every capability is built as a trip-service use-case plus a typed change operation, never as UI-only logic, so the MCP milestone can expose it. In particular, to-do completion and "today's day" must be reachable from MCP. | Extends `06-CHATGPT-MCP.md`. |
 
 Left out of v1 unless requested (present in the HTML): expense tracker, South/North region grouping
@@ -955,7 +955,7 @@ A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs
 
 ### WP12 — Deployment and real trip (needs live access; after WP11)
 1. Supabase project: run migrations (`SUPABASE_TARGET=remote pnpm db:migrate`; applied up to
-   `20261127090000` on 2026-11-27, so only later ones remain), Google provider
+   `20261127100000` on 2026-11-27, so only later ones remain), Google provider
    (Google Cloud OAuth client: authorised redirect = Supabase callback), Site URL and redirect URLs
    for `https://trips.adrianmanduc.com`.
 2. Vercel project: env vars (`NEXT_PUBLIC_SITE_URL`, Supabase URL + publishable key,
@@ -1034,7 +1034,7 @@ A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs
 linked maps (M3-4a), maps beside Hotels, Driving and Restaurants (M3-4b) and clusters. Drives are straight
 dotted lines between their pinned points; road routes were dropped. Left: M3-5 (on the road), M3-6 (with the
 MCP milestone) and the Playwright and real-phone checks under Verification. The hosted database has every
-migration up to `20261127090000`.
+migration up to `20261127100000`.
 
 Moved ahead of WP11 and the MCP milestone (decided 2026-11-26). The map is a central part of the
 trip: every objective and the day-by-day plan on one map, linked both ways with days, hotels,

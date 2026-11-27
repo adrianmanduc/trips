@@ -2,6 +2,7 @@
 
 import { useClientNow } from "@/hooks/use-client-now";
 
+import { tripClockZone, tripDayInput } from "../../domain/current-day";
 import { localDateAt } from "../../domain/local-time";
 import { useTripContext } from "../shell/trip-context";
 
@@ -9,7 +10,8 @@ import { useTripContext } from "../shell/trip-context";
 const STEP_MS = 60_000;
 
 /**
- * Today's date (`YYYY-MM-DD`) on the trip's clock, for due and overdue
+ * Today's date (`YYYY-MM-DD`) on the clock the travellers are on (at home
+ * before the trip, the current day's during it), for due and overdue
  * to-dos. The first render uses the server's date (`model.today`), so it
  * matches the page's HTML; then the browser's clock takes over, so a page
  * saved for offline days ago, or left open past midnight, moves on. Null for
@@ -20,7 +22,7 @@ export function useTodoDate(): string | null {
   const now = useClientNow(STEP_MS);
 
   if (now) {
-    return localDateAt(now, model.trip.timeZone);
+    return localDateAt(now, tripClockZone(tripDayInput(model.trip), now));
   }
 
   return "today" in model.today ? model.today.today : null;

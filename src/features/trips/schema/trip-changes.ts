@@ -160,6 +160,7 @@ export const TRIP_CHANGE_ENTITIES = {
       start: optionalText(TEXT_LIMITS.title),
       summary: optionalText(TEXT_LIMITS.note),
       themeTag: optionalText(60),
+      timeZone: timeZoneSchema.nullable(),
       title: nonBlank(TEXT_LIMITS.title),
       travel: optionalText(TEXT_LIMITS.title),
     },

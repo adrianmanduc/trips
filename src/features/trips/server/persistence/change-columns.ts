@@ -138,6 +138,7 @@ export const ENTITY_COLUMNS = {
       start: "start_text",
       summary: "summary",
       themeTag: "theme_tag",
+      timeZone: "time_zone",
       title: "title",
       travel: "travel_text",
     },

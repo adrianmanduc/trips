@@ -3,6 +3,8 @@
 import { PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+import { FormField } from "@/components/common/form-field";
+import { TimeZonePicker } from "@/components/common/time-zone-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCalendarDates } from "@/hooks/use-calendar-dates";
@@ -98,8 +100,9 @@ function OverviewSheet({ onClose, section }: DaySheetProps) {
   const t = useText("trips.edit.day");
   const tDay = useText("trips.trip.day");
   const router = useRouter();
-  const { layout, tripId } = useTripContext();
+  const { layout, model, tripId } = useTripContext();
   const update = useDaySave(section);
+  const tripZone = model.trip.timeZone;
   const remove = useDeleteRecord("section", section.id, () => {
     onClose();
     router.push(routes.tripPage(tripId, layout));
@@ -110,6 +113,8 @@ function OverviewSheet({ onClose, section }: DaySheetProps) {
     start: section.start ?? "",
     summary: section.summary ?? "",
     themeTag: section.themeTag ?? "",
+    // Empty: the day keeps the trip's time zone.
+    timeZone: section.timeZone ?? "",
     title: section.title,
     travel: section.travel ?? "",
   };
@@ -151,6 +156,17 @@ function OverviewSheet({ onClose, section }: DaySheetProps) {
               />
               <TextField multiline label={t("rhythmNote")} rows={2} value={values.rhythmNote} onChange={(value) => set("rhythmNote", value)} />
             </FieldGroup>
+            {section.date && (
+              <FormField hint={t("timeZoneHint", { tripZone })} label={t("timeZone")}>
+                {(control) => (
+                  <TimeZonePicker
+                    {...control}
+                    value={values.timeZone || tripZone}
+                    onChange={(zone) => set("timeZone", zone === tripZone ? "" : zone)}
+                  />
+                )}
+              </FormField>
+            )}
           </>
         )}
       </RecordSheet>

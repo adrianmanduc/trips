@@ -53,6 +53,17 @@ describe("describeDayDetail", () => {
 });
 
 describe("timelineRows", () => {
+  /** The fixture's lunch entry, to copy as another non-flight entry. */
+  const lunchEntry = () => {
+    const entry = trip.sections.flatMap((section) => section.items).find((item) => item.id === ids.lunchSlot);
+
+    if (!entry) {
+      throw new Error("The fixture has no lunch entry");
+    }
+
+    return entry;
+  };
+
   const rowsOf = (sectionId: string, source = trip) => {
     const day = describeDayDetail(source, sectionId);
 
@@ -74,6 +85,31 @@ describe("timelineRows", () => {
     };
 
     expect(rowsOf(ids.day3, withoutTime)).toEqual(["dropOff", "10000000-0000-4000-8000-0000000000f1"]);
+  });
+
+  it("puts a pick-up without a time after the day's last flight, even when the day doesn't open with it", () => {
+    // Check out of the hotel, fly, then collect the car.
+    const checkout = { ...lunchEntry(), id: "10000000-0000-4000-8000-0000000000f2" };
+    const untimed = {
+      ...trip,
+      carRentals: trip.carRentals.map((rental) => ({ ...rental, pickUp: { ...rental.pickUp, time: undefined } })),
+      sections: trip.sections.map((section) => (section.id === ids.day1 ? { ...section, items: [checkout, ...section.items] } : section)),
+    };
+
+    expect(rowsOf(ids.day1, untimed)).toEqual([checkout.id, ids.flight, "pickUp", ids.lunchSlot, ids.drive]);
+  });
+
+  it("puts a drop-off without a time before the day's first flight, even when the day goes on after it", () => {
+    // Return the car, fly, then dinner where the flight lands.
+    const flight = { ...trip.sections[1].items[0], id: "10000000-0000-4000-8000-0000000000f1" };
+    const dinner = { ...lunchEntry(), id: "10000000-0000-4000-8000-0000000000f3" };
+    const untimed = {
+      ...trip,
+      carRentals: trip.carRentals.map((rental) => ({ ...rental, dropOff: { ...rental.dropOff, time: undefined } })),
+      sections: trip.sections.map((section) => (section.id === ids.day3 ? { ...section, items: [flight, dinner] } : section)),
+    };
+
+    expect(rowsOf(ids.day3, untimed)).toEqual(["dropOff", flight.id, dinner.id]);
   });
 
   it("shows no car events, drives or parking for a trip without a rental car", () => {
