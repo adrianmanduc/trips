@@ -10,8 +10,9 @@ Require an active admin session on every admin page, data request, mutation, and
 
 | Route | Contract |
 | --- | --- |
-| `/sign-in` | Generic sign-in and required Auth callbacks. Exposes no trip data or sign-up action. |
-| `/` | Shared admin trip list with create and import actions. Signed-out users go to sign-in. |
+| `/sign-in` | Generic sign-in for a signed-out visit to a member page. Exposes no trip data or sign-up action. |
+| `/api/auth/callback` | Ends Google sign-in: a workspace member goes on; any other account is signed out and sent to `/?error=no_access` ("Not authorized"), a failed sign-in to `/?error=auth_callback`. |
+| `/` | Shared admin trip list with create and import actions. Signed out: the branded home page with "Continue with Google", and "Not authorized" after an account that isn't a member tried. |
 | `/trips/<tripid>/plan` | Authorized admin editor and trip management. |
 | `/trips/<tripid>/travel` | Authorized admin read-only view. |
 | `/trips/<tripid>/export` | Authorized canonical JSON download. |
@@ -28,7 +29,7 @@ Bound password input and throttle attempts: first per source across the site, th
 
 Link viewers read the trip through the server-side projection (`src/features/trips/domain/project-trip.ts`). Highlights is built from an explicit field allowlist, after the database's own filtered read: notes and to-dos are filtered by visibility before any page derives from them, and hotels, rentals and booking items keep only shareable fields. Prices, booking references and details, reservation links, booking notes, personal details, private notes and to-dos, and resources never reach a Highlights page, payload or download. Full trip shows everything, read-only. Viewers never see a level name or any sign that something was left out. The trip is loaded on the server and handed to the shell, so nothing goes into the browser's query cache. Trip snapshots (saved versions in Settings) hold the whole trip, private details included: only members who may edit the trip reach them, and link viewers of either level never do. Pages kept for offline reading are members' only too: the service worker never stores a share-link page, so nothing a viewer sees stays on their device.
 
-Use generic titles and previews for the gate. Every `/share/*` response sends `X-Robots-Tag: noindex, nofollow` and `Cache-Control: private, no-store`, and share URLs stay out of sitemaps. Crawlers may fetch the gate to see the directive; the gate still requires the password before any trip data is served. Integration tests (`src/features/share/server/share.int.test.ts`) unlock real links against the local database and check that a Highlights download holds no private sentinel value while a Full trip one holds them all.
+Use generic titles and previews for the gate. Every `/share/*` response sends `Cache-Control: private, no-store`. Like every page of the site, it also sends `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`, and `robots.txt` asks all crawlers to fetch nothing; there is no sitemap. The gate requires the password before any trip data is served. Integration tests (`src/features/share/server/share.int.test.ts`) unlock real links against the local database and check that a Highlights download holds no private sentinel value while a Full trip one holds them all.
 
 - [Google Search Central on noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
 - [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)

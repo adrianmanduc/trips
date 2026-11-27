@@ -21,6 +21,13 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: brand.name,
     description: t("description"),
     metadataBase: new URL(appConfig.site.url),
+    // A private site: no page is for search engines (see robots.ts and the X-Robots-Tag header).
+    robots: {
+      follow: false,
+      googleBot: { follow: false, index: false, noimageindex: true },
+      index: false,
+      nocache: true,
+    },
     openGraph: {
       description: t("description"),
       siteName: brand.siteName,

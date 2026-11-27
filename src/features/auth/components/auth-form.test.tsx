@@ -118,9 +118,22 @@ describe("auth form", () => {
     expect(screen.getByText("Sign-in didn't complete")).not.toBeNull();
   });
 
-  it("shows no warning on a normal visit", () => {
+  it("says an account that isn't one of the trip's people is not authorized", () => {
+    authMocks.searchParams = new URLSearchParams("error=no_access");
+
+    renderAuthForm();
+
+    expect(screen.getByRole("alert").textContent).toContain("Not authorized");
+  });
+
+  it("shows no warning on a normal visit, or for an error it doesn't know", () => {
     renderAuthForm();
 
     expect(screen.queryByText("Sign-in didn't complete")).toBeNull();
+
+    authMocks.searchParams = new URLSearchParams("error=<script>");
+    renderAuthForm();
+
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

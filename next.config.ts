@@ -33,10 +33,12 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   headers: async () => [
     {
-      // Every page and API response: never framed by another site (clickjacking on Settings or
-      // the share gate), no MIME sniffing, only the origin sent to other sites, HTTPS only, and
-      // no camera, microphone, location or payment access.
+      // Every page and API response: never indexed, followed or archived by a search engine or
+      // AI crawler (robots.txt asks them to fetch nothing; this covers bots that ignore it), never
+      // framed by another site (clickjacking on Settings or the share gate), no MIME sniffing, only
+      // the origin sent to other sites, HTTPS only, and no camera, microphone, location or payment access.
       headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex" },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         { key: "X-Content-Type-Options", value: "nosniff" },
@@ -47,9 +49,8 @@ const nextConfig: NextConfig = {
       source: "/:path*",
     },
     {
-      // Shared trips and their gate are never indexed or cached (handlers set the same headers).
+      // Shared trips and their gate are never cached (handlers set the same header).
       headers: [
-        { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Cache-Control", value: "private, no-store" },
       ],
       source: "/share/:path*",
