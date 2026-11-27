@@ -1,3 +1,18 @@
+/**
+ * The site's public origin, for full addresses such as the link preview image
+ * (chat apps can't fetch a relative one). `NEXT_PUBLIC_SITE_URL` when set;
+ * otherwise, on Vercel, the project's production domain, which Vercel
+ * provides on every build (`NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL`, or
+ * `VERCEL_PROJECT_PRODUCTION_URL` on the server), so a missing setting never
+ * puts `localhost` into a live page; locally, the dev server.
+ */
+export function siteUrlFrom(env: Record<string, string | undefined>): string {
+  const vercelDomain = env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url = env.NEXT_PUBLIC_SITE_URL || (vercelDomain ? `https://${vercelDomain}` : "http://localhost:3090");
+
+  return url.trim().replace(/\/+$/, "");
+}
+
 export const appConfig: AppConfig = {
   supabase: {
     url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -11,7 +26,12 @@ export const appConfig: AppConfig = {
     retries: 1,
   },
   site: {
-    url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3090").replace(/\/+$/, ""),
+    // Named one by one: Next.js only builds in `process.env` values it can see by name.
+    url: siteUrlFrom({
+      NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+      NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
+      VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    }),
   },
   // The trip map's provider; see src/features/trips/components/map/map-canvas.ts. Its key is not
   // here: this file is part of the public build (see src/features/trips/server/map-settings.ts).
