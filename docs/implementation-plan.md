@@ -877,7 +877,8 @@ browser (described under WP7).
 **Slice 3 (done): offline reading** for members. A hand-written service worker (`public/sw.js`, no
 dependency, registered per build as `/sw.js?v=<build id>` in production from the member trip shell)
 fetches the trip list (`/`) and Travel pages network-first: the page streams to the browser as
-usual and a copy is kept in the background; with no connection it serves the kept copy, or
+usual and a copy is kept in the background (once someone has stayed on the page for 3 seconds, and not with Data
+Saver on or on a 2G-class connection); with no connection, or none within 4 seconds, it serves the kept copy, or
 `/offline` (a static public page) for a page never kept. A page is kept only if it carries the
 member's account marker (`OfflineMarker`, rendered once the trip or list has loaded, with a hashed
 account tag), so failed loads, error screens and skeletons are never kept, and one account's pages

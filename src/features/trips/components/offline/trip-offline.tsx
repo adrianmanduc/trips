@@ -27,6 +27,18 @@ import type { SaveProgress } from "@/lib/offline";
 
 const SAVED_EVENT = "trips:offline-saved";
 
+/** How long someone stays on a Travel page before a copy of it is kept for offline. */
+const KEEP_AFTER_MS = 3_000;
+
+/**
+ * Data Saver on, or a 2G-class connection: pages aren't kept in the background
+ * then (Save for offline in Settings still keeps them all, on request).
+ */
+function isSlowOrSaving(): boolean {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection;
+
+  return Boolean(connection?.saveData) || /2g/.test(connection?.effectiveType ?? "");
+}
 function subscribeToSaves(onChange: () => void) {
   window.addEventListener(SAVED_EVENT, onChange);
   window.addEventListener("storage", onChange);
@@ -64,15 +76,19 @@ export function TripOfflineSupport() {
 
   useEffect(() => {
     const keepThisPage = () => {
-      if (navigator.onLine) {
+      if (navigator.onLine && !isSlowOrSaving()) {
         keepPage(window.location.pathname);
       }
     };
-
-    keepThisPage();
-
+    // Kept once someone stays on a page, not for every day flicked past: each copy is the whole page again.
+    const timer = window.setTimeout(keepThisPage, KEEP_AFTER_MS);
     // On a first visit the worker takes over only once installed: keep this page then.
-    return onWorkerControl(keepThisPage);
+    const stopWatching = onWorkerControl(keepThisPage);
+
+    return () => {
+      window.clearTimeout(timer);
+      stopWatching();
+    };
   }, [pathname]);
 
   if (isOnline) {

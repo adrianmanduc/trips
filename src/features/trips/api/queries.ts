@@ -19,8 +19,10 @@ export const tripQueries = {
     queryOptions({
       queryFn: () => getTrip(tripId),
       queryKey: [...tripQueries.all(), "detail", tripId] as const,
+      // Another member's edits show when the tab comes back, but not on every switch back from Maps or
+      // WhatsApp on a phone: the whole trip is downloaded again only when it is two minutes old.
       refetchOnWindowFocus: true,
-      staleTime: 30_000,
+      staleTime: 120_000,
     }),
   /**
    * The trip's saved versions, for Settings. Keyed under the trip, so every

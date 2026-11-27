@@ -251,18 +251,20 @@ export function useSetTodoStatus() {
 
       return { previous };
     },
+    // A failed tick reloads the trip, so it shows what the server holds. A tick that worked needs no reload:
+    // the answer carries the task's state and version, and a tick leaves the trip's revision alone.
     onError: (_error, { todoId, tripId }, context) => {
       const previous = (context as TodoStatusContext | undefined)?.previous;
 
       if (previous) {
         update(tripId, todoId, previous);
       }
+
+      void queryClient.invalidateQueries({ queryKey: tripQueries.detail(tripId).queryKey });
     },
     onSuccess: (result, { tripId }) => {
       update(tripId, result.id, result);
     },
-    onSettled: (_data, _error, { tripId }) =>
-      queryClient.invalidateQueries({ queryKey: tripQueries.detail(tripId).queryKey }),
   });
 }
 

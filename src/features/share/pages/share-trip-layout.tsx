@@ -19,6 +19,7 @@ import { ViewerDownloadLink } from "../components/viewer-download-link";
 import { canonicalLinkId, resolveLinkViewer } from "../server/link-access";
 
 import type { LinkViewer } from "../server/link-access";
+import type { ShareLinkState } from "../server/link-session";
 import type { TripLayout } from "@/features/trips/components/shell/use-trip-page";
 import type { ReactNode } from "react";
 
@@ -99,13 +100,23 @@ export async function ShareTripLayout({ children, layout, linkId: rawLinkId }: {
   );
 }
 
+/** Where a viewer's trip opens: today's day while the trip is in progress, else the Summary. */
+export async function viewerTodayPath(viewer: LinkViewer): Promise<string> {
+  return todayPath({
+    base: routes.shareBase(viewer.linkId), service: createTripServiceFor(viewer.workspaceId), tripId: viewer.tripId, viewer,
+  });
+}
+
+/** Where a just-unlocked link opens, straight to today's day (one redirect, not two). */
+export function unlockedLinkLanding(link: ShareLinkState): Promise<string> {
+  return viewerTodayPath({
+    accessLevel: link.accessLevel, kind: "link", linkId: link.linkId, tripId: link.tripId, workspaceId: link.workspaceId,
+  });
+}
+
 /** `/share/<linkId>/travel/today`: today's day while the trip is in progress, else the Summary. */
 export async function redirectViewerToToday(rawLinkId: string): Promise<never> {
-  const viewer = await requireViewer(rawLinkId);
-
-  redirect(await todayPath({
-    base: routes.shareBase(viewer.linkId), service: createTripServiceFor(viewer.workspaceId), tripId: viewer.tripId, viewer,
-  }));
+  redirect(await viewerTodayPath(await requireViewer(rawLinkId)));
 }
 
 /**

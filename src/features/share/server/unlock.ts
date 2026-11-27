@@ -19,6 +19,7 @@ import { verifySharePassword } from "./password";
 import { allowLinkAttempt, allowSource } from "./throttle";
 
 import type { ShareAccessRepository } from "./access-repository";
+import type { ShareLinkState } from "./link-session";
 
 /** Why the gate is shown again; the gate words each one. */
 export type UnlockFailure = "password" | "throttled";
@@ -53,11 +54,14 @@ const sessionCookie = (linkId: string) => ({
  * counted per link and source, per link and site-wide, the password is
  * checked with argon2id, and on success this link's signed session cookie is
  * set (7 days, scoped to its path), "last opened" recorded and the trip opened.
+ * `landingOf` names the page to open (the route passes today's day, saving a
+ * redirect); by default the link's "today" address, which works that out.
  */
 export async function unlockShareLink(
   request: Request,
   rawLinkId: string,
   repository: Pick<ShareAccessRepository, "hit" | "lookup" | "touch"> = createShareAccessRepository(createAdminClient()),
+  landingOf: (link: ShareLinkState) => Promise<string> = async (link) => routes.shareTravel(link.linkId),
 ): Promise<NextResponse> {
   if (!isSameOriginRequest(request)) {
     return refuseCrossSite();
@@ -97,7 +101,7 @@ export async function unlockShareLink(
     return backToGate(request, linkId, "password");
   }
 
-  const response = redirectTo(request, routes.shareTravel(linkId));
+  const response = redirectTo(request, await landingOf(link).catch(() => routes.shareTravel(linkId)));
   response.cookies.set(SHARE_SESSION_COOKIE, signShareSession(claimsFor(link), secret), {
     ...sessionCookie(linkId), maxAge: SHARE_SESSION_SECONDS,
   });

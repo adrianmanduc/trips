@@ -84,6 +84,22 @@ describe("unlocking a share link", () => {
     expect(repository.touch).toHaveBeenCalledWith(linkId);
   });
 
+  it("opens straight on the landing page it is given, and on the today address if that can't be worked out", async () => {
+    const open = (landingOf: () => Promise<string>) => {
+      const body = new FormData();
+
+      body.set("password", "kiwi-harbour-sunset-fern-42");
+      mocks.verify.mockResolvedValueOnce(true);
+
+      return unlockShareLink(post(`/share/${linkId}/unlock`, body, "same-origin"), linkId, repository, landingOf);
+    };
+
+    expect((await open(async () => `/share/${linkId}/travel/days/day-3`)).headers.get("location"))
+      .toBe(`https://trips.test/share/${linkId}/travel/days/day-3`);
+    expect((await open(async () => Promise.reject(new Error("database")))).headers.get("location"))
+      .toBe(`https://trips.test/share/${linkId}/travel/today`);
+  });
+
   it("counts the source first, then the link per source, per link and site-wide", async () => {
     mocks.verify.mockResolvedValueOnce(true);
     await unlock("kiwi-harbour-sunset-fern-42");

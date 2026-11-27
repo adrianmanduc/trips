@@ -73,10 +73,16 @@ describe("the share gate page", () => {
     expect(mocks.lookupLink).not.toHaveBeenCalled();
   });
 
-  it("opens the trip straight away for a viewer with a valid session", async () => {
+  it("opens the trip straight away for a viewer with a valid session, on today's day during the trip", async () => {
     mocks.resolveLinkViewer.mockResolvedValueOnce(viewer());
+    mocks.getToday.mockResolvedValueOnce({ section: null });
 
-    await expect(gate(linkId)).rejects.toThrow(`REDIRECT /share/${linkId}/travel/today`);
+    await expect(gate(linkId)).rejects.toThrow(`REDIRECT /share/${linkId}/travel`);
+
+    mocks.resolveLinkViewer.mockResolvedValueOnce(viewer());
+    mocks.getToday.mockResolvedValueOnce({ section: { id: "day-3" } });
+
+    await expect(gate(linkId)).rejects.toThrow(`REDIRECT /share/${linkId}/travel/days/day-3`);
   });
 });
 
