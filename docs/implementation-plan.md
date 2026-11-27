@@ -861,7 +861,7 @@ so, and deleting the snapshot removes them. Listing, saving and deleting need `t
 `trip.delete`. Verified by `06_snapshots.test.sql`, the use-case and card tests and a restore round
 trip in `trips.int.test.ts`.
 
-### On the road (in progress, before WP11)
+### On the road (done, before WP11)
 Four slices from the UI/UX review, for using the app during the trip. **Slice 1 (done): To-dos.**
 Trip To-dos opens with "N of M to-dos done" and a progress bar, a "Hide done" switch remembered on
 this device (`useStoredFlag`, LocalStorage `todosHideDone`), and a "Due soon" card listing open tasks
@@ -949,11 +949,13 @@ A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs
 - Record results in `docs/verification.md`, separating local passes from live-only checks.
 
 ### WP12 — Deployment and real trip (needs live access; after WP11)
-1. Supabase project: run migrations (`SUPABASE_TARGET=remote pnpm db:migrate`), Google provider
+1. Supabase project: run migrations (`SUPABASE_TARGET=remote pnpm db:migrate`; applied up to
+   `20261127090000` on 2026-11-27, so only later ones remain), Google provider
    (Google Cloud OAuth client: authorised redirect = Supabase callback), Site URL and redirect URLs
    for `https://trips.adrianmanduc.com`.
 2. Vercel project: env vars (`NEXT_PUBLIC_SITE_URL`, Supabase URL + publishable key,
-   `SUPABASE_SECRET_KEY`, `SHARE_LINK_SECRET`), Node runtime, domain + DNS. Preview deployments:
+   `SUPABASE_SECRET_KEY`, `SHARE_LINK_SECRET`, and for maps `GOOGLE_MAPS_BROWSER_KEY`, `GOOGLE_MAP_ID` and
+   `GOOGLE_MAPS_PLACES_SERVER_KEY`, whose keys already allow the final domain), Node runtime, domain + DNS. Preview deployments:
    protected and never pointed at the production database.
 3. Both of you sign in with Google → `create_workspace` for Adrian and a `workspace_members` row for
    the second member (README) → **disable sign-ups** in
@@ -969,6 +971,12 @@ A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs
 7. Convert the HTML guide to canonical Trip JSON (kept out of git), validate against the schema,
    import privately, review against the HTML in both themes. Strip the leftovers the HTML still
    contains (one unredacted price) into private details.
+   **Done locally (2026-11-27):** the New Zealand and Sydney trip is in the local database, checked against the
+   unredacted HTML (days, hotels, drives, flights, places and the budget, whose total matched the HTML's), with
+   prices and personal details as private details. Its Resources hold only the Google Drive folder: the HTML's
+   expenses tracker and hand-made trip map links were removed, since Budget and Map replace them. The checked
+   export is kept in the git-ignored `backups/` folder. What remains of this step is importing that file into
+   the hosted database once the app is deployed.
 
 ## Milestone 2 — ChatGPT MCP (after M1 is live)
 
@@ -1014,7 +1022,14 @@ A guide page, `/{plan,travel}/budget`, that lists and totals what the trip costs
   ticked through MCP showing as done in the web app (and the reverse). Then connect in ChatGPT
   against **synthetic trips** before real data (live-only).
 
-## Milestone 3 — Maps (in progress; before WP11 and M2)
+## Milestone 3 — Maps (slices 1 to 4 done; before WP11 and M2)
+
+**Where it stands (2026-11-27).** Done and running on the live Google keys: the map data (M3-1), the Map page
+(M3-2), placing by hand, by search and in bulk with the 30-day expiry and the usage caps (M3-3a to M3-3d),
+linked maps (M3-4a), maps beside Hotels, Driving and Restaurants (M3-4b) and clusters. Drives are straight
+dotted lines between their pinned points; road routes were dropped. Left: M3-5 (on the road), M3-6 (with the
+MCP milestone) and the Playwright and real-phone checks under Verification. The hosted database has every
+migration up to `20261127090000`.
 
 Moved ahead of WP11 and the MCP milestone (decided 2026-11-26). The map is a central part of the
 trip: every objective and the day-by-day plan on one map, linked both ways with days, hotels,
@@ -1036,7 +1051,9 @@ that are typed, pasted, imported or dragged are the trip's own data.
 **Starting point.** The schema is ready, the data is not: the real trip has 47 places, none with
 coordinates (their Maps links are search links), and its sights (timeline entries with only a
 location text), driving stops and hotels are not linked to places at all. Placing things on the map
-is therefore slice 3, straight after the first map, not the last step.
+is therefore slice 3, straight after the first map, not the last step. (Since done for the real trip in the local
+database: every place has coordinates, and hotels, drives, stops, flights and rentals are linked to places. Two
+stops are left unpinned on purpose.)
 
 - **M3-1 Map data (done).** `getMapFeatures(trip, scope, options)` in `domain/map-features.ts`, a
   pure selector on the `TripView` (so each viewer's map holds only what their trip holds). Scope: the
@@ -1056,7 +1073,7 @@ is therefore slice 3, straight after the first map, not the last step.
   place only used for weather is not on the map. Unused restaurants and cafés show for everyone
   (as on the Restaurants page); other unused places only with `includeUnusedPlaces` (planners).
   Without a rental car, drives, parking and rentals are left out.
-- **M3-2 The map page (built; the live map awaits the key).** A `map` page under `plan`, `travel`
+- **M3-2 The map page (done; live with the key since 2026-11-26).** A `map` page under `plan`, `travel`
   and both share trees (`MapView`, `components/views/guides/map-view.tsx`), listed with the guides in
   the sidebar. On phones **Map** took the To-dos tab and To-dos moved into More. The page shows a day
   legend (chips with each day's colour disc; tapping one shows only that day, again shows all), the
@@ -1100,6 +1117,9 @@ is therefore slice 3, straight after the first map, not the last step.
     can't be edited during the Google Cloud free trial, which never bills; set them right after
     upgrading. A map load is counted when a map is created: once per page load, since the map
     instance is reused between pages (`reuseMaps`); a theme switch creates another.
+    The keys in use are already set up for the final domain (`https://trips.adrianmanduc.com`) as well as
+    local development (confirmed 2026-11-27), so deployment only copies the three Google variables into the
+    host's environment; no new key and no change in Google Cloud.
   - **Who receives the key.** A map key has to reach the browser that draws the map, but only an
     authorised one, only when a map is about to be shown, and only after the load was counted
     (see M3-3d). The two variables are not `NEXT_PUBLIC_`, so the build copies them into no script
@@ -1282,5 +1302,9 @@ is therefore slice 3, straight after the first map, not the last step.
 ## Open items that need Adrian
 
 - Google Cloud OAuth client and Supabase/Vercel/DNS access at WP12.
+- Google Cloud: the daily quota caps under M3-2 Set-up and M3-3d can't be set during the free trial; set them
+  right after upgrading the billing account. Until then the app's own usage caps are the only limit.
+- The repository has no git remote, and the real trip exists only in the local database and `backups/`. Both
+  need an off-machine copy (a private remote; the hosted import in WP12 step 7).
 - M2-1 outcome decides the OAuth approach for MCP, and whether to-do ticks may skip the preview step
   (M2-4b).

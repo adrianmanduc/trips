@@ -6,7 +6,7 @@ Use strict, versioned Zod schemas as the authority and generate JSON Schema for 
 
 | Field | Contract |
 | --- | --- |
-| `schemaVersion` | The current version (`4`). Older versions are upgraded on import; newer, missing or malformed versions are reported explicitly (see Versioning below). Legacy normalisation was dropped (DECISIONS.md). |
+| `schemaVersion` | The current version (`5`). Older versions are upgraded on import; newer, missing or malformed versions are reported explicitly (see Versioning below). Legacy normalisation was dropped (DECISIONS.md). |
 | `id`, `slug`, `title` | Document UUID, portable slug, and nonempty title. Slugs are metadata. The share path uses the database trip UUID. |
 | `status`, `summary` | Draft, planned, or archived, plus an optional plain-text summary. |
 | `travelWindow` | Optional month with optional year, or an inclusive start and end date. Use local calendar dates. |
@@ -17,7 +17,7 @@ Use strict, versioned Zod schemas as the authority and generate JSON Schema for 
 | `places`, `accommodations`, `drivingPlans` | Reusable trip records with stable IDs. Add these collections as optional inputs for v1 compatibility. |
 | `carRentals` | Up to 20 rental cars, in display order (v4). Each has an ID, `company`, an optional `vehicle` (e.g. "Toyota RAV4 or similar"), `pickUp` and `dropOff` (each a required `date`, an optional `time`, `location` text and same-trip `placeId`), an optional booking `status` and `notes`, shareable `links`, and a private `reservationUrl` (members and Full trip only). The drop-off date is on or after the pick-up date; on the same day with both times, the drop-off time is later. Highlights shows the company, vehicle, pick-up, drop-off and links only. |
 | `todos` | Trip-wide and day-linked tasks, each with an ID, title, optional details, status, order, visibility, and optional section ID. An omitted section ID means trip-wide. |
-| `sensitive` | Optional prices, personal details, booking references, and private notes attached by target ID (a section, item, accommodation, booking item, place, driving plan or car rental) or scoped to the trip. |
+| `sensitive` | Optional prices, personal details, booking references, and private notes attached by target ID (a section, item, accommodation, booking item, place, driving plan or car rental) or scoped to the trip. A price may carry an `expenseCategory` (flights, accommodation, car_rental, experiences, food, transport, other) and `paid` (v5); the Budget page lists and totals prices. One trip-wide `budget_settings` entry (v5) holds the home currency and the planning rates for other currencies; it is never attached to a record. |
 
 Items have stable IDs, type, title, and state (idea, tentative, or confirmed). Types include flight, drive, lodging, activity, venue, and note. Optional descriptions, location, local timestamps, and same-trip references to places, accommodations, and driving plans support the timeline and guides. An item may carry the Google Maps place ID of its location (`googlePlaceId`, at most 300 characters, v4), like a place. A day's weather can reference up to 10 places, in display order. Import legacy inline lodging, drive, and venue details into compatible linked records while preserving item data and order. Preserve existing v1 fields and default older entries safely. Local timestamps use ISO dates, 24-hour time, and IANA time zones. Compare complete timestamps by instant and report ambiguous or nonexistent local times for correction. Allow lodging to span dates and flights to cross zones.
 
@@ -61,4 +61,5 @@ wrongly. The rules live in `src/features/trips/domain/trip-document-versions.ts`
 | 2 | `countries`: ISO 3166-1 alpha-2 codes of the countries the trip visits, in visiting order (at most 30, no repeats). | Adds `countries: []`. |
 | 3 | `sections[].weatherPlaceIds`: up to 10 ordered weather places per day (no repeats), replacing `weatherPlaceId`. | `weatherPlaceId: x` becomes `weatherPlaceIds: [x]`; a day without one gets `[]`. |
 | 4 | `rentsCar` (whether the trip rents a car), `carRentals` (up to 20 rental cars with pick-up and drop-off), a `carRental` private-detail target, and `sections[].items[].googlePlaceId`. | Sets `rentsCar` to whether the trip has any driving plans and `carRentals: []`; stray values of either are replaced. |
+| 5 | Budget: optional `expenseCategory` and `paid` on a price private detail, and the `budget_settings` private-detail category (home currency and planning rates, at most one per trip, trip-wide only). | Only the version changes: a v4 file is already a valid v5 one. |
 
