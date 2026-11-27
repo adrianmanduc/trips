@@ -4,12 +4,12 @@ import { OFFLINE_CLEAR, OfflineMarker } from "@/components/common/offline-marker
 import { ThemeMenu } from "@/components/common/theme-menu";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { Button } from "@/components/ui/button";
+import { RouteReveal } from "@/components/ui/route-reveal";
 import { getText } from "@/i18n/get-text";
 import { brand } from "@/utils/brand";
 import { routes } from "@/utils/routes";
 
 import { HomeSignIn } from "../components/home-sign-in";
-import { RouteReveal } from "../components/route-reveal";
 
 const FIELD_MASK = "radial-gradient(ellipse 70% 60% at 50% 45%, black 20%, transparent 75%)";
 

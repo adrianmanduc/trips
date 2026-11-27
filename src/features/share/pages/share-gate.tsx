@@ -11,6 +11,7 @@ import { AuthShell } from "@/features/auth/components/auth-shell";
 import { getText } from "@/i18n/get-text";
 import { routes } from "@/utils/routes";
 
+import { GateSplash } from "../components/gate-splash";
 import { SHARE_PASSWORD_LIMITS } from "../schema/requests";
 import { canonicalLinkId, lookupLink, resolveLinkViewer } from "../server/link-access";
 import { isLinkOpen } from "../server/link-session";
@@ -56,43 +57,47 @@ async function PasswordGate({ error, linkId }: { linkId: string, error: UnlockFa
   const t = await getText("trips.viewer.gate");
 
   return (
-    <GateFrame
-      description={t("description")}
-      icon={(
-        <span className="mb-4 flex size-11 items-center justify-center rounded-full bg-brand-subtle text-brand-text">
-          <LockKeyholeIcon aria-hidden="true" className="size-5" />
-        </span>
-      )}
-      title={t("title")}
-    >
-      {error && (
-        <Alert className="mt-6" role="alert" variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertDescription>{t(`errors.${error}`)}</AlertDescription>
-        </Alert>
-      )}
-      {/* A plain form post: the gate works without JavaScript, and the password never lands in a URL. */}
-      <form action={routes.shareUnlock(linkId)} className="mt-8 flex flex-col gap-4" method="post">
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium" htmlFor={PASSWORD_FIELD_ID}>{t("password")}</label>
-          <Input
-            autoFocus
-            required
-            aria-invalid={error === "password" || undefined}
-            autoCapitalize="off"
-            autoComplete="current-password"
-            autoCorrect="off"
-            className="text-base"
-            id={PASSWORD_FIELD_ID}
-            maxLength={SHARE_PASSWORD_LIMITS.max}
-            name="password"
-            spellCheck={false}
-            type="password"
-          />
-        </div>
-        <Button fullWidth size="lg" type="submit">{t("submit")}</Button>
-      </form>
-    </GateFrame>
+    <>
+      {/* The logo's splash greets a first visit; back after a wrong password, the form shows at once. */}
+      {!error && <GateSplash />}
+      <GateFrame
+        description={t("description")}
+        icon={(
+          <span className="mb-4 flex size-11 items-center justify-center rounded-full bg-brand-subtle text-brand-text">
+            <LockKeyholeIcon aria-hidden="true" className="size-5" />
+          </span>
+        )}
+        title={t("title")}
+      >
+        {error && (
+          <Alert className="mt-6" role="alert" variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{t(`errors.${error}`)}</AlertDescription>
+          </Alert>
+        )}
+        {/* A plain form post: the gate works without JavaScript, and the password never lands in a URL. */}
+        <form action={routes.shareUnlock(linkId)} className="mt-8 flex flex-col gap-4" method="post">
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-medium" htmlFor={PASSWORD_FIELD_ID}>{t("password")}</label>
+            <Input
+              autoFocus
+              required
+              aria-invalid={error === "password" || undefined}
+              autoCapitalize="off"
+              autoComplete="current-password"
+              autoCorrect="off"
+              className="text-base"
+              id={PASSWORD_FIELD_ID}
+              maxLength={SHARE_PASSWORD_LIMITS.max}
+              name="password"
+              spellCheck={false}
+              type="password"
+            />
+          </div>
+          <Button fullWidth size="lg" type="submit">{t("submit")}</Button>
+        </form>
+      </GateFrame>
+    </>
   );
 }
 
