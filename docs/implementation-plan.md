@@ -1191,7 +1191,13 @@ stops are left unpinned on purpose.)
       it is not part of the trip: never exported, imported, snapshotted or edited. A place with
       no record has an unknown age and is treated as old. A trigger drops the record when the
       place's coordinates or their source change; `applyChanges` records the fetch
-      (`trip_places_mark_fetched`) for every place it saves as `google_places`.
+      (`trip_places_mark_fetched`) for every place it saves as `google_places`. A duplicate
+      carries the original's dates to the copy's places (`trip_place_fetch_dates`, then
+      `trip_places_keep_fetched`, which never writes a date later than now or later than one
+      already there; migration `20261127100000`); before that, a copy lost its pins on the first
+      night. An imported file still arrives without dates, and saved versions hold no Google
+      coordinates, so a restore needs none. When the real trip was imported into the hosted
+      database (2026-11-27), its 131 Google places were given their local fetch dates by hand.
     - **Refresh (trips in use).** When a planner opens the map in Plan, the page calls
       `POST /api/trips/{id}/places/refresh` (`refreshPlaces`): places fetched more than 21 days
       ago (`trip_places_stale`) are fetched again by id, 20 a request, until none are due. A place

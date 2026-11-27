@@ -642,6 +642,38 @@ describe("trip service against the database", () => {
     expect(JSON.stringify(await exportOf(tripId))).not.toContain(ids.lodge);
   });
 
+  it("gives a duplicate's Google places the original's fetch dates, so its pins outlive the night", async () => {
+    const tripId = await importRichTrip();
+    const cafe = (await service.getTrip(member, tripId)).trip.places.find((place) => place.name === "Blue Door Cafe");
+    const fetchedAt = async (trip: string, placeId: string) => (await client.from("trip_place_fetches")
+      .select("fetched_at").eq("trip_id", trip)
+      .eq("place_id", placeId)
+      .maybeSingle()).data?.fetched_at;
+
+    if (!cafe) {
+      throw new Error("The fixture has no Blue Door Cafe");
+    }
+
+    await service.applyChanges(member, tripId, {
+      changes: [{
+        entity: "place", fields: { coordinateSource: "google_places", googlePlaceId: "ChIJtestPlaceId0002", lat: -44.7, lng: 169.1 }, id: cafe.id, op: "update",
+      }],
+      expectedRevision: null,
+    });
+    await client.from("trip_place_fetches").update({ fetched_at: "2026-01-02T03:04:05+00:00" }).eq("trip_id", tripId)
+      .eq("place_id", cafe.id);
+
+    const { tripId: copy } = await service.duplicateTrip(member, tripId, { operationKey: operationKey(), title: "Copy with pins" });
+    createdTrips.add(copy);
+    const copiedCafe = (await service.getTrip(member, copy)).trip.places.find((place) => place.name === "Blue Door Cafe");
+
+    expect(copiedCafe).toMatchObject({ coordinateSource: "google_places", coordinates: { lat: -44.7, lng: 169.1 } });
+    expect(new Date(await fetchedAt(copy, copiedCafe?.id ?? "") ?? 0).toISOString()).toBe("2026-01-02T03:04:05.000Z");
+
+    // As old as the original's, not of unknown age: what the nightly job removes is only what this lists.
+    expect(await repository.stalePlaces(copy, new Date("2026-01-01T00:00:00Z"), 10)).toEqual([]);
+  });
+
   it("keeps Google coordinates inside their 30 days: recorded on save, refreshed when old, out of saved versions", async () => {
     const tripId = await importRichTrip();
     const cafe = (await service.getTrip(member, tripId)).trip.places.find((place) => place.name === "Blue Door Cafe");

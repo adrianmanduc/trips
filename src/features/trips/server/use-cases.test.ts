@@ -59,7 +59,9 @@ function fakeRepository(overrides: Partial<TripsRepository> = {}) {
     getHighlightsSnapshot: vi.fn(async () => documentToSnapshot(document)),
     getSnapshot: vi.fn(async (tripId: string) => (tripId === document.id ? snapshot : null)),
     listTrips: vi.fn(async () => []),
+    keepPlaceFetches: vi.fn(async () => undefined),
     markPlacesFetched: vi.fn(async () => undefined),
+    placeFetchDates: vi.fn(async () => new Map<string, string>()),
     mutableColumns: vi.fn(async () => null),
     stalePlaces: vi.fn(async () => [] as { id: string, googlePlaceId: string | null }[]),
     setTodoStatus: vi.fn(async () => ({ completedAt: null, id: ids.visaTodo, status: "open" as const, version: 2 })),
@@ -174,6 +176,29 @@ describe("trip service", () => {
     expect(created[0].snapshot.trip).toMatchObject({ slug: "coast-and-lakes-copy", status: "draft", title: "Coast and Lakes copy" });
     expect(created[0].snapshot.trip.id).not.toBe(document.id);
     expect(created[0].snapshot.todos.find((todo) => todo.title === "Book the flights")?.status).toBe("done");
+  });
+
+  it("gives a copy's places the dates Google returned the original's coordinates", async () => {
+    const fetched = new Map([[ids.cafeA, "2030-01-02T00:00:00Z"], ["10000000-0000-4000-8000-000000009999", "2030-01-03T00:00:00Z"]]);
+    const { created, repository } = fakeRepository({ placeFetchDates: vi.fn(async () => fetched) });
+
+    await createTripService({ newId: sequentialIds(), repository })
+      .duplicateTrip(member, document.id, { operationKey: "40000000-0000-4000-8000-000000000002", title: "Copy" });
+
+    const copyOfCafe = created[0].snapshot.places.find((place) => place.name === "Blue Door Cafe")?.id;
+
+    expect(repository.placeFetchDates).toHaveBeenCalledWith(document.id);
+    // Only places the copy has; the copy's own ids.
+    expect(repository.keepPlaceFetches).toHaveBeenCalledWith(created[0].snapshot.trip.id, [{ fetchedAt: "2030-01-02T00:00:00Z", placeId: copyOfCafe }]);
+  });
+
+  it("gives an imported file's places no fetch dates: their age is unknown", async () => {
+    const { repository } = fakeRepository();
+
+    await createTripService({ newId: sequentialIds(), repository }).confirmImport(member, JSON.stringify(richTripDocument), "40000000-0000-4000-8000-000000000003");
+
+    expect(repository.placeFetchDates).not.toHaveBeenCalled();
+    expect(repository.keepPlaceFetches).toHaveBeenCalledWith(expect.any(String), []);
   });
 
   it("creates a dated trip with one empty day per date", async () => {

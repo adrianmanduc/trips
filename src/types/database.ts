@@ -741,8 +741,15 @@ export type Database = {
       { Args: { p_trip_id: string, p_workspace_id: string }, Returns: number },
       trip_mutable_columns:
       { Args: { p_table: string }, Returns: (string)[] },
+      trip_place_fetch_dates:
+      { Args: { p_trip_id: string, p_workspace_id: string },
+        Returns: {
+          fetched_at: string, place_id: string
+        }[] },
       trip_places_expire_coordinates:
       { Args: { p_before: string }, Returns: number },
+      trip_places_keep_fetched:
+      { Args: { p_fetches: Json, p_trip_id: string, p_workspace_id: string }, Returns: undefined },
       trip_places_mark_fetched:
       { Args: { p_place_ids: (string)[], p_trip_id: string, p_workspace_id: string }, Returns: undefined },
       trip_places_stale:

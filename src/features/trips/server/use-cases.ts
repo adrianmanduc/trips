@@ -271,16 +271,28 @@ export function createTripService({
       : { audience: "viewer", content: "shareable", today: todayOf(projected.trip), trip: projected.trip };
   }
 
+  /**
+   * A new trip from a document, with new ids. `fetched` (place id in the
+   * document → when Google returned its coordinates) carries those dates over
+   * to the new places, so a copy's pins expire when the original's do.
+   */
   async function createFromDocument(
     viewer: Viewer,
     document: TripDocument,
     operationKey: string,
     kind: "create" | "import" | "duplicate",
+    fetched: ReadonlyMap<string, string> = new Map(),
   ) {
-    const { document: fresh } = remapTripIds(document, newId);
+    const { document: fresh, idMap } = remapTripIds(document, newId);
     const snapshot = documentToSnapshot(fresh);
     assertSnapshotConstraints(snapshot);
     const tripId = await repository.createFromSnapshot(snapshot, operationKey, kind, actorOf(viewer));
+
+    await repository.keepPlaceFetches(tripId, [...fetched].flatMap(([placeId, fetchedAt]) => {
+      const copy = idMap.get(placeId);
+
+      return copy ? [{ fetchedAt, placeId: copy }] : [];
+    }));
 
     return { tripId };
   }
@@ -492,7 +504,7 @@ export function createTripService({
       const document = snapshotToDocument(await loadSnapshot(tripId));
       const copy: TripDocument = { ...document, slug: slugify(input.title), status: "draft", title: input.title };
 
-      return createFromDocument(viewer, copy, input.operationKey, "duplicate");
+      return createFromDocument(viewer, copy, input.operationKey, "duplicate", await repository.placeFetchDates(tripId));
     },
 
     async applyChanges(viewer: Viewer, tripId: string, changeSet: TripChangeSet) {

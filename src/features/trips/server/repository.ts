@@ -334,6 +334,29 @@ export function createTripsRepository(client: SupabaseClient<Database>, workspac
       unwrap(await client.rpc("trip_places_mark_fetched", { p_place_ids: placeIds, p_trip_id: tripId, p_workspace_id: workspaceId }));
     },
 
+    /** When each place's Google coordinates were last fetched, by place id (read before a duplicate or restore). */
+    async placeFetchDates(tripId: string): Promise<Map<string, string>> {
+      const rows = unwrap(await client.rpc("trip_place_fetch_dates", { p_trip_id: tripId, p_workspace_id: workspaceId }));
+
+      return new Map((rows ?? []).map((row) => [row.place_id, row.fetched_at]));
+    },
+
+    /**
+     * Writes back fetch dates read with `placeFetchDates`, for places whose coordinates are still Google's.
+     * The database never stores one later than now or later than a date already there.
+     */
+    async keepPlaceFetches(tripId: string, fetches: { placeId: string, fetchedAt: string }[]): Promise<void> {
+      if (fetches.length === 0) {
+        return;
+      }
+
+      unwrap(await client.rpc("trip_places_keep_fetched", {
+        p_fetches: fetches.map(({ fetchedAt, placeId }) => ({ fetched_at: fetchedAt, place_id: placeId })),
+        p_trip_id: tripId,
+        p_workspace_id: workspaceId,
+      }));
+    },
+
     /** Places whose Google coordinates were fetched before `before`, or at an unknown time; oldest first. */
     async stalePlaces(tripId: string, before: Date, limit: number): Promise<{ id: string, googlePlaceId: string | null }[]> {
       const rows = unwrap(await client.rpc("trip_places_stale", {
