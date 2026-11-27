@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 
 import { RouteReveal } from "@/components/ui/route-reveal";
 
+/** The drawing at a bit over half the home page's pace; `splash-out` (components.css) lifts it right after. */
+const SPLASH_PACE = 0.55;
+
 /**
  * What someone opening a share link sees first: the TRIPS logo drawing itself
  * on the brand backdrop, as on the home page, then lifting off the password
@@ -36,7 +39,7 @@ export function GateSplash() {
       onPointerDown={() => setLifted(true)}
     >
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_50%,var(--brand-subtle)_0%,transparent_70%)]" />
-      <RouteReveal className="relative max-w-80 sm:max-w-lg" />
+      <RouteReveal className="relative max-w-80 sm:max-w-lg" pace={SPLASH_PACE} />
     </div>
   );
 }

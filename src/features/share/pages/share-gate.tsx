@@ -4,7 +4,6 @@ import { AlertCircle, LockKeyholeIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Logo } from "@/components/ui/logo";
 import { AuthShell } from "@/features/auth/components/auth-shell";
@@ -12,9 +11,12 @@ import { getText } from "@/i18n/get-text";
 import { routes } from "@/utils/routes";
 
 import { GateSplash } from "../components/gate-splash";
+import { UnlockButton } from "../components/unlock-button";
 import { SHARE_PASSWORD_LIMITS } from "../schema/requests";
 import { canonicalLinkId, lookupLink, resolveLinkViewer } from "../server/link-access";
 import { isLinkOpen } from "../server/link-session";
+
+import { viewerTodayPath } from "./share-trip-layout";
 
 import type { UnlockFailure } from "../server/unlock";
 import type { Metadata } from "next";
@@ -94,7 +96,7 @@ async function PasswordGate({ error, linkId }: { linkId: string, error: UnlockFa
               type="password"
             />
           </div>
-          <Button fullWidth size="lg" type="submit">{t("submit")}</Button>
+          <UnlockButton label={t("submit")} />
         </form>
       </GateFrame>
     </>
@@ -130,8 +132,11 @@ export async function ShareGatePage({ params, searchParams }: PageProps<"/share/
     redirect(`${routes.shareGate(linkId)}${error ? `?error=${error}` : ""}`);
   }
 
-  if (await resolveLinkViewer(linkId)) {
-    redirect(routes.shareTravel(linkId));
+  const viewer = await resolveLinkViewer(linkId);
+
+  if (viewer) {
+    // Straight to today's day (or the Summary), not through the "today" address.
+    redirect(await viewerTodayPath(viewer));
   }
 
   return isLinkOpen(await lookupLink(linkId)) ? <PasswordGate error={error} linkId={linkId} /> : <Unavailable />;

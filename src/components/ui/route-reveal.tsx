@@ -43,8 +43,10 @@ const letterOf = ([x]: Dot) => Math.floor((x - textDots[0][0]) / LETTER_SPAN);
  * The TRIPS lockup drawing itself: the route lights up dot by dot from origin
  * to destination, then the lettering fades in. Pure CSS; with reduced motion
  * it renders in its final state. Decorative: the page provides the heading.
+ * `pace` scales the delays: below 1 the drawing plays faster (the share
+ * link's splash, which stands between someone and their trip).
  */
-export function RouteReveal({ className }: { className?: string }) {
+export function RouteReveal({ className, pace = 1 }: { className?: string, pace?: number }) {
   return (
     <svg aria-hidden="true" className={cn("h-auto w-full", className)} viewBox={viewBox}>
       {/* Opacity on the outer group: the fade-in animation ends at opacity 1. */}
@@ -64,7 +66,7 @@ export function RouteReveal({ className }: { className?: string }) {
             cx={cx}
             cy={cy}
             r={markRadius}
-            style={{ animationDelay: `${START_MS + index * STEP_MS}ms` }}
+            style={{ animationDelay: `${(START_MS + index * STEP_MS) * pace}ms` }}
           />
         ))}
       </g>
@@ -76,7 +78,7 @@ export function RouteReveal({ className }: { className?: string }) {
             cx={dot[0]}
             cy={dot[1]}
             r={textRadius}
-            style={{ animationDelay: `${WORDMARK_MS + letterOf(dot) * LETTER_STEP_MS}ms` }}
+            style={{ animationDelay: `${(WORDMARK_MS + letterOf(dot) * LETTER_STEP_MS) * pace}ms` }}
           />
         ))}
       </g>
