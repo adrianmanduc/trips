@@ -30,6 +30,8 @@ export type MapCanvasMarker = {
   content: ReactNode,
   /** The person can drag it; where they drop it is reported by `onMarkerDragEnd`. */
   draggable?: boolean,
+  /** The day colours the pin wears; a cluster of pins of one colour wears it too. */
+  colors?: number[],
   /** False: drawn, but left out when the view is fitted (unless every marker is). Default true. */
   fit?: boolean
 };
@@ -58,6 +60,10 @@ export type MapUnavailableReason = "failed" | "refused";
 export type MapCanvasProps = {
   /** Names this map among several on one page (the trip map, a day's map); one map needs none. */
   mapKey?: string,
+  /**
+   * Zoomed out, markers that would cover one another are drawn as one cluster with their count; a click zooms in
+   * until they part. The chosen marker and a draggable one always stand alone.
+   */
   markers: MapCanvasMarker[],
   routes: MapCanvasRoute[],
   theme: "light" | "dark",

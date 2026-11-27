@@ -31,6 +31,7 @@ export function useMapPins(markers: MapMarker[], selectedId: string | null): Map
       : pin.label === null ? marker.place.name : t("marker.numbered", { name: marker.place.name, number: pin.label });
 
     return {
+      colors: pin.colors,
       content: <MapPinView kind={marker.place.kind} pin={pin} selected={isSelected} />,
       fit: marker.frame,
       id: marker.id,

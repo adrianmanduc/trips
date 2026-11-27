@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /** Fired on the window when this hook changes the address, so every reader of it re-reads. */
 const CHANGED = "trips:search-param";
@@ -23,11 +23,18 @@ function subscribe(onChange: () => void) {
  * removes the parameter. It is null while the page is rendered on the server.
  */
 export function useSearchParam(name: string): [string | null, (value: string | null) => void] {
-  const value = useSyncExternalStore(
-    subscribe,
-    () => new URLSearchParams(window.location.search).get(name),
-    () => null,
-  );
+  // Read after the page is on screen, not while it is hydrated: the server knows no address, and a value that
+  // only differs on the client must still reach the page on a full load.
+  const [value, setValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    const read = () => setValue(new URLSearchParams(window.location.search).get(name));
+
+    read();
+
+    return subscribe(read);
+  }, [name]);
+
   const set = useCallback((next: string | null) => {
     const url = new URL(window.location.href);
 

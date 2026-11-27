@@ -186,11 +186,11 @@ apply to **every** UI work package (WP6–WP10) and are part of its definition o
 | --- | --- |
 | `/` | Signed-out: blank branded page. Admin: trip list (create, import, duplicate). Non-admin: no-access page. Replaces `/dashboard`. |
 | `/sign-in` | Google button only. |
-| `/trips/[tripId]/plan/…` | Admin, Plan layout with edit controls. Sub-pages: summary (index), `itinerary`, `days/[sectionId]`, `accommodations`, `driving`, `restaurants`, `todos`, `resources`, `settings` (trip settings, share links, date range, delete), `preview/[accessLevel]` (what a Full trip or Highlights viewer sees). |
-| `/trips/[tripId]/travel/…` | Admin, Travel layout. Same content sub-pages; to-do ticks only, no edit controls. |
+| `/trips/[tripId]/plan/…` | Admin, Plan layout with edit controls. Sub-pages: summary (index), `itinerary`, `days/[sectionId]`, `accommodations`, `driving`, `restaurants`, `todos`, `settings` (Resources, Save for offline, trip settings, share links, date range, delete; `resources` redirects here), `preview/[accessLevel]` (what a Full trip or Highlights viewer sees). |
+| `/trips/[tripId]/travel/…` | Admin, Travel layout. Same content sub-pages; to-do ticks only, no edit controls. `settings` holds only Resources (read-only) and Save for offline. |
 | `/trips/[tripId]/export` | Route handler: canonical JSON attachment. |
 | `/share/[linkId]` | Generic password gate. After unlock it redirects into the viewer's Travel layout. `unlock` and `lock` POST handlers nested here. |
-| `/share/[linkId]/travel/…`, `/share/[linkId]/plan/…` | Link viewer, both layouts, read-only, content projected for the link's access level. Same content sub-pages as admins (no `settings`, no `preview`). |
+| `/share/[linkId]/travel/…`, `/share/[linkId]/plan/…` | Link viewer, both layouts, read-only, content projected for the link's access level. Same content sub-pages as admins (no `settings`, no `preview`); Full trip links keep `resources` as its own page. |
 | `/api/trips…` | `GET/POST /api/trips`; `import/preview`, `import/confirm`; `[tripId]` (GET, PATCH, DELETE); `[tripId]/changes` (typed change set); `[tripId]/todos/[todoId]/status` (PUT, done/open; used from both modes); `[tripId]/duplicate`; `[tripId]/date-range/preview|confirm`; `[tripId]/share-links` (GET, POST) and `[tripId]/share-links/[linkId]` (PATCH name/level/enabled, POST `rotate`, DELETE). |
 
 The same page components render both route trees: admins and link viewers differ only in the
@@ -1256,6 +1256,12 @@ is therefore slice 3, straight after the first map, not the last step.
   stops: road routes (Google's Routes API, stored in `route_polyline`) were dropped on 2026-11-27 as not needed
   for now. If they come back: 10 intermediate stops at most per request keeps it in the cheapest tier, and Google's
   policy page does not clearly allow storing a computed route, so check the terms first.
+- **Clusters (done).** Zoomed out, markers that would cover one another are one pill with their count, in the
+  day's colour when they share one; a click zooms in until they part. Worked out from positions and the zoom alone
+  (`worldPoint`, `clusterPoints` in `map-geometry.ts`), on every map, with no added library. The chosen marker and
+  the one being placed never join a cluster, and from zoom 14 nothing is clustered, so pins still on one spot are
+  the place card's "Also at this spot". The address state (`useSearchParam`) is read after the page is on screen, so
+  a link naming a day or a place takes effect on a full page load too.
 - **M3-5 On the road.** Today's Now / Next entries pulse on the map, past days dim, an optional "my
   location" dot, and a plain list of the day's places when offline (Google maps aren't kept offline).
 - **M3-6 MCP** (with M2). Read tools include place coordinates and IDs (as the terms allow), and the

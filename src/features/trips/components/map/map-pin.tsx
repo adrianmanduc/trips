@@ -1,5 +1,5 @@
 import {
-  BedDoubleIcon, CloudSunIcon, CoffeeIcon, LandmarkIcon, MapPinIcon, PlaneIcon, SquareParkingIcon, StarIcon, UtensilsIcon
+  BedDoubleIcon, CloudSunIcon, CoffeeIcon, LandmarkIcon, LayersIcon, MapPinIcon, PlaneIcon, SquareParkingIcon, StarIcon, UtensilsIcon
 } from "lucide-react";
 
 import { cn } from "@/utils/styles";
@@ -58,6 +58,29 @@ export function DayColorDisc({ className, color, number }: { color: number | nul
 }
 
 /** The pin of something being placed: larger than any other and in the brand colour, so it reads as the one to drag. */
+/**
+ * Several pins too close to tell apart at this zoom, as one: a pill with how
+ * many, in the day's colour when they all wear the same one. It is the
+ * inverse of a stop (white with a coloured edge, not filled) and carries a
+ * stack icon, so its count is never read as a visiting number.
+ */
+export function MapClusterView({ color, count }: { count: number, color: number | null }) {
+  return (
+    <span aria-hidden="true" className="flex p-1.5">
+      <span
+        className={cn(
+          "flex h-8 items-center gap-1 rounded-full border-[3px] bg-white ps-2 pe-2.5 text-sm font-bold tabular-nums shadow-md",
+          color === null && "border-neutral-700 text-neutral-800",
+        )}
+        style={color === null ? undefined : { borderColor: dayColor(color), color: dayColor(color) }}
+      >
+        <LayersIcon className="size-3.5" />
+        {count}
+      </span>
+    </span>
+  );
+}
+
 export function PlacingPinView() {
   return (
     <span aria-hidden="true" className="flex cursor-grab p-1 active:cursor-grabbing">

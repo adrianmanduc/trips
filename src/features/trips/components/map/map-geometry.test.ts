@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { centreOf, moveClearOf, stackedWith } from "./map-geometry";
+import {
+  centreOf, clusterPoints, moveClearOf, stackedWith, worldPoint
+} from "./map-geometry";
 
 import type { ScreenBox, ScreenPoint } from "./map-geometry";
 
@@ -74,5 +76,50 @@ describe("moveClearOf", () => {
 describe("centreOf", () => {
   it("is the middle of the box", () => {
     expect(centreOf(box(10, 20, 44, 44))).toEqual({ x: 32, y: 42 });
+  });
+});
+
+describe("worldPoint", () => {
+  it("puts the equator and the prime meridian at the centre, and doubles with each zoom", () => {
+    expect(worldPoint({ lat: 0, lng: 0 }, 0)).toEqual({ x: 128, y: 128 });
+    expect(worldPoint({ lat: 0, lng: 0 }, 3)).toEqual({ x: 1024, y: 1024 });
+    expect(worldPoint({ lat: 0, lng: 180 }, 0).x).toBe(256);
+  });
+
+  it("puts the south below the north, further apart as the map zooms in", () => {
+    const queenstown = { lat: -45.03, lng: 168.66 };
+    const auckland = { lat: -36.85, lng: 174.76 };
+    const apart = (zoom: number) => worldPoint(queenstown, zoom).y - worldPoint(auckland, zoom).y;
+
+    expect(apart(5)).toBeGreaterThan(0);
+    expect(apart(6)).toBeCloseTo(apart(5) * 2);
+  });
+});
+
+describe("clusterPoints", () => {
+  const at = (id: string, x: number, y = 0) => ({ id, x, y });
+
+  it("groups points near the first one of a group, in the order given", () => {
+    expect(clusterPoints([at("a", 0), at("b", 20), at("c", 200), at("d", 30), at("e", 210)], { distance: 36 })).toEqual([
+      ["a", "b", "d"], ["c", "e"],
+    ]);
+  });
+
+  it("measures from the group's first point, so a chain does not swallow the whole map", () => {
+    // b is near a, c is near b but not near a.
+    expect(clusterPoints([at("a", 0), at("b", 30), at("c", 60)], { distance: 36 })).toEqual([["a", "b"], ["c"]]);
+  });
+
+  it("never groups the points that must stand alone, and lets nothing join them", () => {
+    expect(clusterPoints([at("chosen", 0), at("b", 5), at("c", 10)], { alone: new Set(["chosen"]), distance: 36 })).toEqual([
+      ["chosen"], ["b", "c"],
+    ]);
+  });
+
+  it("keeps every point exactly once", () => {
+    const points = Array.from({ length: 40 }, (_unused, index) => at(`p${index}`, (index * 17) % 300, (index * 31) % 200));
+
+    expect(clusterPoints(points).flat().sort()).toEqual(points.map((point) => point.id).sort());
+    expect(clusterPoints([])).toEqual([]);
   });
 });

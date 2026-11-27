@@ -49,3 +49,51 @@ export function moveClearOf(pin: ScreenBox, cover: ScreenBox, frame: ScreenBox, 
 
   return roomBeside && (!roomBelow || sideways < down) ? { x: sideways, y: 0 } : { x: 0, y: down };
 }
+
+/** Pins whose centres are closer than this at the current zoom are drawn as one cluster. */
+export const CLUSTER_DISTANCE = 36;
+
+/** From this zoom in, nothing is clustered: pins still on one spot are the place card's "Also at this spot". */
+export const CLUSTER_MAX_ZOOM = 14;
+
+/**
+ * Where a position is on the world map at `zoom`, in pixels (Web Mercator,
+ * 256px tiles). Distances between two of these are distances on screen,
+ * wherever the map is panned to.
+ */
+export function worldPoint(position: { lat: number, lng: number }, zoom: number): ScreenPoint {
+  const scale = 256 * 2 ** zoom;
+  const sine = Math.min(Math.max(Math.sin((position.lat * Math.PI) / 180), -0.9999), 0.9999);
+
+  return {
+    x: scale * (0.5 + position.lng / 360),
+    y: scale * (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)),
+  };
+}
+
+/**
+ * Groups points that sit within `distance` of a group's first point. Points
+ * are taken in the order given, so the caller puts the ones that should name
+ * a cluster (the topmost pins) first. `alone` are never grouped: they come
+ * back as groups of one. Every id is in exactly one group.
+ */
+export function clusterPoints(
+  points: readonly ({ id: string } & ScreenPoint)[],
+  { alone = new Set<string>(), distance = CLUSTER_DISTANCE }: { alone?: ReadonlySet<string>, distance?: number } = {},
+): string[][] {
+  const groups: { anchor: ScreenPoint | null, ids: string[] }[] = [];
+
+  for (const point of points) {
+    const group = alone.has(point.id)
+      ? undefined
+      : groups.find(({ anchor }) => anchor && Math.hypot(anchor.x - point.x, anchor.y - point.y) < distance);
+
+    if (group) {
+      group.ids.push(point.id);
+    } else {
+      groups.push({ anchor: alone.has(point.id) ? null : point, ids: [point.id] });
+    }
+  }
+
+  return groups.map((group) => group.ids);
+}

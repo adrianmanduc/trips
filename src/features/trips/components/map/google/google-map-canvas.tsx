@@ -4,13 +4,18 @@ import {
   APILoadingStatus, APIProvider, AdvancedMarker, Map, Polyline, useApiLoadingStatus, useMap, useMapsLibrary
 } from "@vis.gl/react-google-maps";
 import {
-  useCallback, useEffect, useMemo, useRef
+  useCallback, useEffect, useMemo, useRef, useState
 } from "react";
 
-import { centreOf, moveClearOf, stackedWith } from "../map-geometry";
+import { useText } from "@/hooks/use-text";
+
+import {
+  CLUSTER_MAX_ZOOM, centreOf, clusterPoints, moveClearOf, stackedWith, worldPoint
+} from "../map-geometry";
+import { MapClusterView } from "../map-pin";
 import { useMapAccess } from "../map-settings";
 
-import type { MapCanvasProps, MapCanvasRoute } from "../map-canvas";
+import type { MapCanvasMarker, MapCanvasProps, MapCanvasRoute } from "../map-canvas";
 import type { AdvancedMarkerRef } from "@vis.gl/react-google-maps";
 import type { RefObject } from "react";
 
@@ -255,6 +260,137 @@ function Route({ route }: { route: MapCanvasRoute }) {
     );
 }
 
+type Cluster = { id: string, members: MapCanvasMarker[], position: { lat: number, lng: number }, color: number | null };
+
+/**
+ * The markers as drawn at the map's zoom: the ones that stand alone, and
+ * clusters of those that would cover one another. Only the zoom matters, not
+ * where the map is panned to, so it is worked out again when a zoom settles.
+ */
+function useClusters(markers: MapCanvasMarker[], selectedId: string | null): { single: MapCanvasMarker[], clusters: Cluster[], zoomInto: (cluster: Cluster) => void } {
+  const map = useMap();
+  const core = useMapsLibrary("core");
+  const [zoom, setZoom] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!map || !core) {
+      return undefined;
+    }
+
+    const read = () => setZoom(Math.round(map.getZoom() ?? 0));
+
+    read();
+
+    const listener = core.event.addListener(map, "idle", read);
+
+    return () => listener.remove();
+  }, [map, core]);
+
+  return useMemo(() => {
+    const zoomInto = (cluster: Cluster) => {
+      if (!map || !core) {
+        return;
+      }
+
+      const bounds = new core.LatLngBounds();
+
+      cluster.members.forEach((member) => bounds.extend(member.position));
+      map.fitBounds(bounds, FIT_PADDING);
+    };
+
+    // Until the zoom is known, and close up, every marker is its own.
+    if (zoom === null || zoom >= CLUSTER_MAX_ZOOM) {
+      return { clusters: [], single: markers, zoomInto };
+    }
+
+    const byId = new globalThis.Map(markers.map((marker) => [marker.id, marker]));
+    // The topmost pin of a group anchors it, so a cluster sits where its most important pin was.
+    const ordered = [...markers].sort((a, b) => b.zIndex - a.zIndex);
+    const alone = new Set(markers.filter((marker) => marker.id === selectedId || marker.draggable).map((marker) => marker.id));
+    const groups = clusterPoints(ordered.map((marker) => ({ id: marker.id, ...worldPoint(marker.position, zoom) })), { alone });
+    const single: MapCanvasMarker[] = [];
+    const clusters: Cluster[] = [];
+
+    for (const ids of groups) {
+      const members = ids.flatMap((id) => byId.get(id) ?? []);
+
+      if (members.length === 1) {
+        single.push(members[0]);
+      } else {
+        const colors = new Set(members.flatMap((member) => member.colors ?? []));
+
+        clusters.push({
+          color: colors.size === 1 && members.every((member) => (member.colors ?? []).length === 1) ? [...colors][0] : null,
+          id: `cluster:${members[0].id}`,
+          members,
+          position: {
+            lat: members.reduce((sum, member) => sum + member.position.lat, 0) / members.length,
+            lng: members.reduce((sum, member) => sum + member.position.lng, 0) / members.length,
+          },
+        });
+      }
+    }
+
+    return { clusters, single, zoomInto };
+  }, [core, map, markers, selectedId, zoom]);
+}
+
+/** The markers and clusters of the map; a child of the map, so it can read the zoom. */
+function Markers({
+  elements, markers, onMarkerClick, onMarkerDragEnd, selectedId,
+}: Pick<MapCanvasProps, "markers" | "onMarkerClick" | "onMarkerDragEnd" | "selectedId"> & { elements: RefObject<MarkerElements> }) {
+  const t = useText("trips.trip.guides.map");
+  const { clusters, single, zoomInto } = useClusters(markers, selectedId);
+
+  return (
+    <>
+      {clusters.map((cluster) => (
+        <AdvancedMarker
+          key={cluster.id}
+          anchorLeft="-50%"
+          anchorTop="-50%"
+          draggable={false}
+          position={cluster.position}
+          title={t("cluster", { count: cluster.members.length })}
+          zIndex={Math.max(...cluster.members.map((member) => member.zIndex))}
+          onClick={() => zoomInto(cluster)}
+        >
+          <MapClusterView color={cluster.color} count={cluster.members.length} />
+        </AdvancedMarker>
+      ))}
+      {single.map((marker) => (
+        <AdvancedMarker
+          key={marker.id}
+          ref={(element) => {
+            if (element) {
+              elements.current.set(marker.id, element);
+            } else {
+              elements.current.delete(marker.id);
+            }
+          }}
+          anchorLeft="-50%"
+          anchorTop="-50%"
+          // Said outright: given a drag handler and no `draggable`, the library makes every marker draggable.
+          draggable={marker.draggable === true}
+          position={marker.position}
+          title={marker.label}
+          zIndex={marker.zIndex}
+          onClick={() => onMarkerClick(marker.id, stackedWith(marker.id, pinCentres(elements.current)))}
+          onDragEnd={(event) => {
+            const position = event.latLng?.toJSON();
+
+            if (position) {
+              onMarkerDragEnd?.(marker.id, position);
+            }
+          }}
+        >
+          {marker.content}
+        </AdvancedMarker>
+      ))}
+    </>
+  );
+}
+
 export function GoogleMapCanvas({
   fitKey, focus, mapKey, markers, onBackgroundClick, onMarkerClick, onMarkerDragEnd, onUnavailable, overlay, routes, selectedId, theme,
 }: MapCanvasProps) {
@@ -302,35 +438,7 @@ export function GoogleMapCanvas({
         <ShowFocus focus={focus} />
         <KeepSelectedClear elements={elements} overlay={overlay} selectedId={selectedId} />
         {routes.map((route) => <Route key={route.id} route={route} />)}
-        {markers.map((marker) => (
-          <AdvancedMarker
-            key={marker.id}
-            ref={(element) => {
-              if (element) {
-                elements.current.set(marker.id, element);
-              } else {
-                elements.current.delete(marker.id);
-              }
-            }}
-            anchorLeft="-50%"
-            anchorTop="-50%"
-            // Said outright: given a drag handler and no `draggable`, the library makes every marker draggable.
-            draggable={marker.draggable === true}
-            position={marker.position}
-            title={marker.label}
-            zIndex={marker.zIndex}
-            onClick={() => onMarkerClick(marker.id, stackedWith(marker.id, pinCentres(elements.current)))}
-            onDragEnd={(event) => {
-              const position = event.latLng?.toJSON();
-
-              if (position) {
-                onMarkerDragEnd?.(marker.id, position);
-              }
-            }}
-          >
-            {marker.content}
-          </AdvancedMarker>
-        ))}
+        <Markers elements={elements} markers={markers} selectedId={selectedId} onMarkerClick={onMarkerClick} onMarkerDragEnd={onMarkerDragEnd} />
       </Map>
     </APIProvider>
   );

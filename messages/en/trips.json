@@ -453,6 +453,7 @@
           "numbered": "{number, number}. {name}",
           "hotel": "Hotel: {name}"
         },
+        "cluster": "{count, number} places close together. Zoom in to see them.",
         "card": {
           "close": "Close",
           "openInMaps": "Open in Google Maps",
@@ -590,7 +591,8 @@
     },
     "trip": {
       "settingsTitle": "Trip settings",
-      "settingsDescription": "The trip's details and dates, its file to export or import, saved versions to go back to, and deleting it.",
+      "settingsDescription": "The trip's details and dates, its resources, saving it for offline, its file to export or import, saved versions to go back to, and deleting it.",
+      "settingsTravelDescription": "The trip's resources, and saving it to open without a signal.",
       "readOnly": "Only people who plan this trip can change its settings.",
       "title": "Trip details",
       "editDetails": "Edit details",
