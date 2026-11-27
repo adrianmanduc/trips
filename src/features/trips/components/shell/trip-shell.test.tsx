@@ -115,13 +115,6 @@ describe("ModeSwitch", () => {
     expect(screen.getByRole("link", { name: "Plan" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("opens the Travel summary from a Plan-only page", () => {
-    mocks.pathname = `/trips/${tripId}/plan/preview/full`;
-    renderWith(<ModeSwitch layout="plan" tripId={tripId} />);
-
-    expect(screen.getByRole("link", { name: "Travel" }).getAttribute("href")).toBe(`/trips/${tripId}/travel`);
-  });
-
   it("keeps Settings when switching layout: both layouts have it", () => {
     mocks.pathname = `/trips/${tripId}/plan/settings`;
     renderWith(<ModeSwitch layout="plan" tripId={tripId} />);

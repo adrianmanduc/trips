@@ -14,6 +14,8 @@ type TripChromeProps = {
   accountActions: ReactNode,
   /** Where the logo leads (home for members, the shared trip for its viewers). */
   logoHref?: string,
+  /** A strip above the header in place of the Plan mode strip (a preview's notice). */
+  banner?: ReactNode,
   children: ReactNode
 };
 
@@ -24,13 +26,14 @@ type TripChromeProps = {
  * sticky, no switch). The caller decides who may see the trip.
  */
 export function TripChrome({
-  accountActions, children, layout, logoHref, tripId,
+  accountActions, banner, children, layout, logoHref, tripId,
 }: TripChromeProps) {
   return (
     <MemberShell
       accountActions={accountActions}
-      actions={<ModeSwitch layout={layout} tripId={tripId} />}
-      banner={layout === "plan" ? <PlanModeStrip tripId={tripId} /> : undefined}
+      // Plan on a phone: the strip above already leads to Travel, so the switch joins from `sm`.
+      actions={<div className={layout === "plan" ? "max-sm:hidden" : undefined}><ModeSwitch layout={layout} tripId={tripId} /></div>}
+      banner={banner ?? (layout === "plan" ? <PlanModeStrip tripId={tripId} /> : undefined)}
       logoHref={logoHref}
       mobileActions={<TripBottomBar layout={layout} tripId={tripId} />}
       // Travel on a phone: the header scrolls away and the Plan/Travel switch lives in More.

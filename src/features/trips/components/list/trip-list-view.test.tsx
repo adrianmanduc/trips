@@ -222,12 +222,14 @@ describe("trip card", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Coast was deleted", type: "success" }));
   });
 
-  it("offers sharing as coming soon", async () => {
-    renderList([trip({ title: "Coast" })]);
+  it("leads to the trip's share links, in its Settings", async () => {
+    const coast = trip({ title: "Coast" });
+
+    renderList([coast]);
     fireEvent.click(screen.getByRole("button", { name: "Actions for Coast" }));
 
-    const share = await screen.findByRole("menuitem", { name: /Share/ });
-    expect(share.getAttribute("aria-disabled")).toBe("true");
+    const share = await screen.findByRole("menuitem", { name: "Share links" });
+    expect(share.getAttribute("href")).toBe(`/trips/${coast.id}/plan/settings`);
   });
 });
 

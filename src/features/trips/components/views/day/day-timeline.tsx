@@ -118,7 +118,7 @@ function TimelineEntry({
 
   return (
     <li
-      className={cn("relative ps-6 pb-6 transition-opacity last:pb-1 motion-reduce:transition-none", dim && mark !== "now" && "opacity-60", mark && MARKABLE)}
+      className={cn("relative ps-6 pb-6 transition-[opacity,filter] last:pb-1 motion-reduce:transition-none", dim && mark !== "now" && FADED, mark && MARKABLE)}
       {...markProps(item.id, mark)}
     >
       <span aria-hidden="true" className={cn("absolute inset-s-[-7px] top-1 size-3 rounded-full ring-4 ring-card", mark === "now" ? NOW_DOT : dotClass(item))} />
@@ -247,6 +247,12 @@ function CarEntry({ event, mark }: { event: CarEvent, mark?: Mark }) {
 
 /** The id of a meal option's row on the Restaurants page (one row per meal slot and place). */
 export const mealOptionAnchor = (itemId: string, placeId: string) => `meal-${itemId}-${placeId}`;
+
+/**
+ * How a faded entry looks: pale and without colour, so must-sees are the only coloured rows. It comes back
+ * in full under the pointer or keyboard focus, so it stays readable and its controls stay usable.
+ */
+const FADED = "opacity-40 grayscale hover:opacity-100 hover:grayscale-0 focus-within:opacity-100 focus-within:grayscale-0";
 
 /** Entries that "Highlight must-sees" fades: flexible and optional ones. */
 const FADED_PRIORITIES = new Set(["flexible", "optional"]);

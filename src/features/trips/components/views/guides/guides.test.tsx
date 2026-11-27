@@ -278,7 +278,7 @@ describe("DrivingView", () => {
     fireEvent.click(drive);
     expect(guide.getByText("Cliff lookout")).not.toBeNull();
     expect(guide.getByText("Small car park, arrive early")).not.toBeNull();
-    expect(guide.getByRole("link", { name: /Open in Google Maps/ }).getAttribute("href")).toContain("/maps/dir/");
+    expect(guide.getByRole("link", { name: /Directions in Google Maps/ }).getAttribute("href")).toContain("/maps/dir/");
   });
 
   it("keeps the rental's private details from a shareable viewer", () => {

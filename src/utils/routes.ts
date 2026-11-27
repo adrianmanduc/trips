@@ -41,7 +41,9 @@ export const routes = {
   /** The trip's canonical Trip JSON, as a download. */
   tripExport: (tripId: string) => `/trips/${tripId}/export`,
   /** A trip as a share-link viewer at this access level sees it (planners only). */
-  tripPreview: (tripId: string, accessLevel: "full" | "highlights") => `/trips/${tripId}/plan/preview/${accessLevel}`,
+  tripPreview: (tripId: string, accessLevel: "full" | "highlights") => routes.pageUnder(routes.tripPreviewBase(tripId, accessLevel), "travel", "today"),
+  /** Where a preview's pages live: the same pages as under `/share/<linkId>`, in Travel as viewers open them. */
+  tripPreviewBase: (tripId: string, accessLevel: "full" | "highlights") => `/trips/${tripId}/preview/${accessLevel}`,
 } as const;
 
 /** Path prefixes used for route-group checks (proxy access rules). */

@@ -24,8 +24,7 @@
     },
     "menu": "Actions for {title}",
     "duplicate": "Duplicate",
-    "share": "Share",
-    "soon": "Soon",
+    "share": "Share links",
     "delete": "Delete trip",
     "length": "{count, plural, one {# day} other {# days}}",
     "download": "Export trip file",
@@ -218,7 +217,7 @@
       },
       "driveRoute": "{from} to {to}",
       "openDrivingGuide": "Driving guide",
-      "openInMaps": "Open in Maps",
+      "openInMaps": "Open in Google Maps",
       "directions": "Directions",
       "parking": "Parking",
       "bookingNote": "Booking note",
@@ -280,7 +279,7 @@
       },
       "overnightChip": "Overnight · {place}",
       "drivingPlanLink": "Today's drive",
-      "seeLocation": "See location",
+      "seeLocation": "Open in Google Maps",
       "stops": "{count, plural, one {# stop} other {# stops}}",
       "count": "{count, number}",
       "todosLeft": "{count, plural, =0 {All done} one {# to do} other {# to do}}",
@@ -303,7 +302,7 @@
         "dropOff": "Car drop-off",
         "pickUpTitle": "Pick up {what}",
         "dropOffTitle": "Drop off {what}",
-        "seeLocation": "See location"
+        "seeLocation": "Open in Google Maps"
       },
       "highlightMustSees": "Highlight must-sees",
       "map": {
@@ -358,7 +357,7 @@
         "description": "Where to eat, meal by meal, then other restaurants and cafés.",
         "empty": "No restaurants or cafés yet.",
         "otherPlaces": "More restaurants & cafés",
-        "seeLocation": "See location",
+        "seeLocation": "Open in Google Maps",
         "title": "Restaurants & cafés",
         "website": "Website"
       },
@@ -385,12 +384,12 @@
         "from": "From",
         "link": "Link",
         "noRentalCar": "This trip doesn't use a rental car. Turn on \"We're renting a car\" in the trip's settings to plan drives.",
-        "openDirections": "Open in Google Maps",
+        "openDirections": "Directions in Google Maps",
         "optional": "Optional",
         "otherDrives": "Other drives",
         "pickUp": "Pick-up",
         "rental": "Rental car",
-        "seeLocation": "See location",
+        "seeLocation": "Open in Google Maps",
         "thingsToKnow": "Things to know",
         "time": "Time",
         "title": "Driving",
@@ -924,7 +923,7 @@
       "distance": "Distance",
       "distanceHint": "e.g. \"170 km\"",
       "originPlace": "Start place",
-      "originPlaceHint": "Optional. With places, \"Open in Google Maps\" plans the route.",
+      "originPlaceHint": "Optional. With places, \"Directions in Google Maps\" plans the route.",
       "destinationPlace": "End place",
       "stops": "Stops",
       "noStops": "No stops yet.",
@@ -1262,9 +1261,10 @@
     "retry": "Try again",
     "previewBanner": {
       "title": "Preview: {level}.",
-      "highlights": "This is the trip as Highlights viewers see it: read-only, without prices, booking references, personal details, private notes or resources.",
-      "full": "This is the trip as Full trip viewers see it: read-only, with every private detail.",
-      "back": "Back to Settings"
+      "highlights": "Every page here is the trip as Highlights viewers see it: read-only, without prices, booking references, personal details, private notes, the budget or resources.",
+      "full": "Every page here is the trip as Full trip viewers see it: read-only, with every private detail.",
+      "marker": "Preview: {level}",
+      "exit": "Exit preview"
     }
   },
   "viewer": {

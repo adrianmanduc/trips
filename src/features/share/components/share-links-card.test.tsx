@@ -43,7 +43,7 @@ describe("ShareLinksCard", () => {
     expect(screen.getByText("Highlights")).not.toBeNull();
     expect(screen.getByText("Not opened yet")).not.toBeNull();
     const preview = screen.getByRole("link", { name: "Preview as Full trip" });
-    expect(preview.getAttribute("href")).toBe(`/trips/${tripId}/plan/preview/full`);
+    expect(preview.getAttribute("href")).toBe(`/trips/${tripId}/preview/full/travel/today`);
     expect(preview.getAttribute("target")).toBe("_blank");
   });
 

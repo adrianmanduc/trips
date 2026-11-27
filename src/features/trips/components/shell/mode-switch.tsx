@@ -11,18 +11,11 @@ import { useTripPage } from "./use-trip-page";
 
 import type { TripLayout } from "./use-trip-page";
 
-/** Pages that exist only in the Plan layout; switching from them opens the Travel summary. */
-const PLAN_ONLY = ["preview"];
-
-/**
- * Where switching to another layout leads: the same page, or the summary when
- * the page exists only in Plan.
- */
+/** Where switching to another layout leads: the same page, since both layouts have every page. */
 export function useLayoutSwitch(tripId: string, layout: TripLayout) {
   const { href, page } = useTripPage(tripId, layout);
-  const shared = PLAN_ONLY.some((planPage) => page === planPage || page.startsWith(`${planPage}/`)) ? "" : page;
 
-  return (target: TripLayout) => href(target === layout ? page : shared, target);
+  return (target: TripLayout) => href(page, target);
 }
 
 /**

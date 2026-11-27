@@ -37,7 +37,7 @@ const TAB = `
 const ACTIVE = "bg-brand-subtle text-foreground [&>svg]:text-brand";
 
 /** Pages reached from the More sheet. */
-const MORE_PAGES = ["todos", "budget", "resources", "settings", "preview"];
+const MORE_PAGES = ["todos", "budget", "resources", "settings"];
 
 /** Guides the bar already reaches (their own tab, or More), so the Guides sheet leaves them out. */
 const TABBED_GUIDES: readonly TripGuide[] = ["summary", "map", "todos", "budget", "resources"];

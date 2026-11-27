@@ -583,7 +583,7 @@ events. Each rental's pick-up and drop-off appears on its day's timeline, placed
 to today's day while the trip is in progress (trip time zone) and to the Summary otherwise.
 In Travel during the trip the phone bar's first tab is **Today** (Summary moves into the
 Guides sheet); outside the trip the Days sheet says why there is no today. A day's Timeline
-has a "Highlight must-sees" switch (remembered per browser) that fades flexible and optional
+has a "Highlight must-sees" switch (remembered per browser) that fades (pale and without colour, back in full under the pointer or focus) flexible and optional
 entries.
 
 **Now / Next (done, on the road slice 2):** on today's day in Travel (members and share-link
@@ -614,7 +614,7 @@ Today tab links straight to today's day; `/travel/today` stays for links from ou
   column that can later sit beside a map panel.
 - Day detail (order changed in the slice 2 review so the timeline leads): Intro (date, theme tag,
   title, summary, Start/Travel/Pace, rhythm note, overnight chip) → Timeline (time badge, priority
-  chip, "See location", links, meal slot options) → Hotel (dedicated section, labelled "Hotels" as a guide: status, check-in and
+  chip, "Open in Google Maps", links, meal slot options) → Hotel (dedicated section, labelled "Hotels" as a guide: status, check-in and
   out windows, address with Maps, breakfast, kitchen, parking, facilities) → Getting around (drive
   row linking the driving guide, parking row) → Bookings → To-dos → Notes & tips → Optional ideas
   → Plan B → Walks & trails → Weather. Empty optional sections hidden.
@@ -777,8 +777,8 @@ concurrent creates). Passwords are hashed with argon2id (`@node-rs/argon2`). Rou
 `…/<linkId>/password` (POST). Settings → Share links lists each link (name, level, on/off switch,
 last opened, Copy link, ⋯ Change level / New password / Delete with confirmations); New link suggests
 a readable passphrase (editable) and shows the link and password once. Preview as Full trip /
-Highlights (`plan/preview/<level>`) shows the Summary through the viewer projection inside the
-planner's frame.
+Highlights first showed only the Summary inside the planner's frame; since 2026-11-27 it is a full preview
+(see "Preview as viewer" below).
 **Slice 2 (done): the gate, viewer session and viewer pages.** `/share/<linkId>` asks for the password
 of an open link and shows one identical "unavailable" page for anything else (unknown, off, expired,
 deleted, malformed), with generic metadata. Link ids have one spelling (lower case): any other is
@@ -818,8 +818,13 @@ and moves to WP11's Playwright suite.
   form states plainly what each level reveals ("Full trip shows everything, including prices and
   booking references"). Rotating, disabling or changing the level bumps the link `revision` and ends
   its open sessions.
-- **Preview as viewer**: `/trips/[tripId]/plan/preview/[accessLevel]` renders the trip through
-  `projectTrip` for that level, so you can check what Full trip and Highlights viewers see.
+- **Preview as viewer**: `/trips/[tripId]/preview/[accessLevel]/travel/…` is every page a share link at that
+  level serves (Summary, days, Itinerary, Map, Hotels, Driving, Restaurants, To-dos, and Budget and Resources
+  for Full trip), in the Travel layout as viewers open it. `TripPreviewLayout` reads the trip as a synthetic link
+  viewer and hands it to the shell in a `TripFrame`, exactly as `ShareTripLayout` does, so every link stays inside
+  the preview and a Highlights preview's pages hold nothing private. A strip above the header says what the
+  preview is, and a marker that stays on screen ("Preview: Highlights · Exit preview") leads back to Settings.
+  Planners only (`trip.share.manage`); maps use the planner's own counted map access.
 - `/share/[linkId]`: generic gate (generic title and metadata; one identical "unavailable" page for
   unknown, disabled, expired and deleted links), `unlock` (bounded input, argon2id verify, throttle
   by link + source with a global ceiling, stored in `share_attempts`; source = Vercel's forwarded
@@ -895,7 +900,7 @@ and the page's `scroll-padding-top` drops to 1rem), so the day bar pins at the v
 Travel leaves out the trip download. Day sections add only the day bar's height to that scroll
 padding (`scroll-mt-32`), so a quick link lands its section under the bar and marks it. On today's
 day a **Now and next** card leads the page (`day-now-next-card.tsx`): each entry's time, a tap to
-it on the timeline (opening the section if folded) and "See location", for members and share-link
+it on the timeline (opening the section if folded) and "Open in Google Maps", for members and share-link
 viewers. Booking references, personal details and the hotel address get a copy button (`useCopy`,
 now in `src/hooks/`) for members and Full trip viewers only. Phone (`tel:`) links wait for a phone
 field in the trip schema.

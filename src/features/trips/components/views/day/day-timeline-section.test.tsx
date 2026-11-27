@@ -44,16 +44,16 @@ describe("DayTimelineSection", () => {
   it("fades flexible and optional entries while must-sees are highlighted, and remembers the choice", () => {
     renderTimeline();
 
-    expect(entry("Drive to Lake Town")?.className).not.toContain("opacity-60");
+    expect(entry("Drive to Lake Town")?.className).not.toContain("opacity-40");
 
     fireEvent.click(screen.getByRole("switch", { name: "Highlight must-sees" }));
 
-    expect(entry("Drive to Lake Town")?.className).toContain("opacity-60");
-    expect(entry("Flight to the coast")?.className).not.toContain("opacity-60");
+    expect(entry("Drive to Lake Town")?.className).toContain("opacity-40");
+    expect(entry("Flight to the coast")?.className).not.toContain("opacity-40");
     expect(window.localStorage.getItem("trips.highlightMustSees")).toBe("1");
 
     cleanup();
     renderTimeline();
-    expect(entry("Drive to Lake Town")?.className).toContain("opacity-60");
+    expect(entry("Drive to Lake Town")?.className).toContain("opacity-40");
   });
 });

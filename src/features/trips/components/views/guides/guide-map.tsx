@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { useText } from "@/hooks/use-text";
+import { cn } from "@/utils/styles";
 
 import { getMapFeatures } from "../../../domain/map-features";
 import { MapErrorBoundary } from "../../map/map-error-boundary";
@@ -111,6 +112,7 @@ export function GuideWithMap({ children, guide }: { guide: Guide, children: Reac
     element?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   }, [features.markers, guide]);
   const deselect = useCallback(() => setSelectedId(null), []);
+  const showsMap = opening.status === "open" || opening.status === "opening";
 
   if (features.markers.length === 0 || opening.status === "unconfigured") {
     return children;
@@ -121,7 +123,8 @@ export function GuideWithMap({ children, guide }: { guide: Guide, children: Reac
       <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] xl:items-start xl:gap-6">
         <div className="flex min-w-0 flex-col gap-4">{children}</div>
         <aside ref={panel} aria-label={t("panel")} className="order-first scroll-mt-24 xl:sticky xl:top-24 xl:order-last">
-          <div className="h-56 overflow-hidden rounded-2xl border border-border bg-muted sm:h-72 xl:h-[min(70svh,34rem)]">
+          {/* Above the list (below `xl`) the map takes its height only once it is asked for. */}
+          <div className={cn("overflow-hidden rounded-2xl border border-border bg-muted xl:h-[min(70svh,34rem)]", (showsMap || unavailable) && "h-56 sm:h-72")}>
             <MapErrorBoundary fallback={<p className="p-4 text-sm text-muted-foreground">{t("unavailable")}</p>}>
               {unavailable
                 ? <p className="p-4 text-sm text-muted-foreground">{t("unavailable")}</p>
@@ -143,7 +146,7 @@ export function GuideWithMap({ children, guide }: { guide: Guide, children: Reac
                       />
                     </MapAccessProvider>
                   )
-                  : <MapNotOpen status={opening.status} onOpen={open} />}
+                  : <MapNotOpen compactUntilXl status={opening.status} onOpen={open} />}
             </MapErrorBoundary>
           </div>
         </aside>

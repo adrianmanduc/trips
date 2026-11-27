@@ -50,11 +50,10 @@ function TripMenu({ trip }: { trip: TripListItem }) {
           <DownloadIcon aria-hidden="true" />
           {t("download")}
         </DropdownMenuItem>
-        {/* Share links arrive with WP10; shown now so the menu does not reshuffle later. */}
-        <DropdownMenuItem disabled>
+        {/* Share links are managed in the trip's Settings. */}
+        <DropdownMenuItem render={<Link href={routes.tripPage(trip.id, "plan", "settings")} />}>
           <Share2Icon aria-hidden="true" />
           {t("share")}
-          <span className="ms-auto ps-4 text-xs text-muted-foreground">{t("soon")}</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={() => openDelete(trip)}>
