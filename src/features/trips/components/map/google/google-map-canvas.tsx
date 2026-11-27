@@ -16,6 +16,7 @@ import type { RefObject } from "react";
 
 /* The Google Maps adapter of `MapCanvasProps`: the only place the Google library is imported. */
 
+/** The map's name in the library; a page with several maps gives each a `mapKey`. Children reach their own map through context. */
 const MAP_ID = "trip-map";
 
 /** A whole-world view until the markers are fitted. */
@@ -78,7 +79,7 @@ function routeColor(color: number | null): string {
 
 /** Fits the view to the markers when the set shown changes. */
 function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "markers">) {
-  const map = useMap(MAP_ID);
+  const map = useMap();
   const core = useMapsLibrary("core");
   // The filter the view was last fitted for. A map opened with nothing on it is not fitted yet,
   // so the first markers to arrive (a first place, a lookup of many) are brought into view.
@@ -117,7 +118,7 @@ function FitToMarkers({ fitKey, markers }: Pick<MapCanvasProps, "fitKey" | "mark
  * (the place card): down past it, or sideways when there is no room below.
  */
 function KeepSelectedClear({ elements, overlay, selectedId }: Pick<MapCanvasProps, "overlay" | "selectedId"> & { elements: RefObject<MarkerElements> }) {
-  const map = useMap(MAP_ID);
+  const map = useMap();
 
   useEffect(() => {
     const marker = selectedId ? elements.current.get(selectedId) : undefined;
@@ -143,7 +144,7 @@ const ERROR_BOX = ".gm-err-container";
 
 /** Brings `focus` into view, close up, each time it names another spot. */
 function ShowFocus({ focus }: Pick<MapCanvasProps, "focus">) {
-  const map = useMap(MAP_ID);
+  const map = useMap();
   const lat = focus?.lat;
   const lng = focus?.lng;
 
@@ -168,7 +169,7 @@ function ShowFocus({ focus }: Pick<MapCanvasProps, "focus">) {
  */
 function LoadWatcher({ onUnavailable }: Pick<MapCanvasProps, "onUnavailable">) {
   const status = useApiLoadingStatus();
-  const map = useMap(MAP_ID);
+  const map = useMap();
 
   useEffect(() => {
     if (status === APILoadingStatus.AUTH_FAILURE) {
@@ -234,7 +235,7 @@ function Route({ route }: { route: MapCanvasRoute }) {
 }
 
 export function GoogleMapCanvas({
-  fitKey, focus, markers, onBackgroundClick, onMarkerClick, onMarkerDragEnd, onUnavailable, overlay, routes, selectedId, theme,
+  fitKey, focus, mapKey, markers, onBackgroundClick, onMarkerClick, onMarkerDragEnd, onUnavailable, overlay, routes, selectedId, theme,
 }: MapCanvasProps) {
   const access = useMapAccess();
   const elements = useRef<MarkerElements>(new globalThis.Map());
@@ -267,7 +268,7 @@ export function GoogleMapCanvas({
         defaultCenter={DEFAULT_CENTER}
         defaultZoom={DEFAULT_ZOOM}
         gestureHandling="greedy"
-        id={MAP_ID}
+        id={mapKey ? `${MAP_ID}-${mapKey}` : MAP_ID}
         mapId={mapId}
         onClick={(event) => {
           if (event.detail.latLng) {

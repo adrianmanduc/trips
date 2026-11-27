@@ -52,6 +52,8 @@ export type MapCanvasRoute = {
 export type MapUnavailableReason = "failed" | "refused";
 
 export type MapCanvasProps = {
+  /** Names this map among several on one page (the trip map, a day's map); one map needs none. */
+  mapKey?: string,
   markers: MapCanvasMarker[],
   routes: MapCanvasRoute[],
   theme: "light" | "dark",

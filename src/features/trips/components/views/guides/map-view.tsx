@@ -3,26 +3,26 @@
 import { MapPinnedIcon, MoveIcon, XIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import {
-  useCallback, useMemo, useRef, useState
+  useCallback, useEffect, useMemo, useRef, useState
 } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useSearchParam } from "@/hooks/use-search-param";
 import { useText } from "@/hooks/use-text";
 import { cn } from "@/utils/styles";
 
 import { placeOnMapChanges } from "../../../domain/edit/place-on-map";
 import { getMapFeatures } from "../../../domain/map-features";
-import { describePin, markerLinks } from "../../../domain/map-pins";
+import { markerLinks } from "../../../domain/map-pins";
 import { mapsLinkFor } from "../../../domain/maps-url";
 import { useRecordVersion, useSaveTripChanges } from "../../edit/use-save-trip-changes";
 import { MapErrorBoundary } from "../../map/map-error-boundary";
-import {
-  DayColorDisc, MapPinView, PLACE_KIND_ICONS, PlacingPinView
-} from "../../map/map-pin";
+import { MapNotOpen } from "../../map/map-not-open";
+import { DayColorDisc, PLACE_KIND_ICONS, PlacingPinView } from "../../map/map-pin";
 import { MapAccessProvider, useMapSettings } from "../../map/map-settings";
 import { TripMapCanvas, useMapConfigured } from "../../map/trip-map-canvas";
+import { SELECTED_Z, useMapPins } from "../../map/use-map-pins";
 import { useOpenMap } from "../../map/use-open-map";
 import { canEdit, useCanEdit, useTripContext } from "../../shell/trip-context";
 import { useTripPage } from "../../shell/use-trip-page";
@@ -41,7 +41,6 @@ import type { TripDay, TripView } from "../../../domain/trip-days";
 import type { TripChange } from "../../../schema/trip-changes";
 import type { LocatedPlace } from "../../../types";
 import type { MapCanvasMarker, MapCanvasRoute, MapUnavailableReason } from "../../map/map-canvas";
-import type { MapOpening } from "../../map/use-open-map";
 
 const CHIP = `
   touch-target relative inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card py-1 ps-1.5 pe-3 text-sm
@@ -50,9 +49,6 @@ const CHIP = `
 `;
 
 const CHIP_ON = "border-transparent bg-brand-subtle text-foreground";
-
-/** Above every other pin, so the chosen one is never hidden. */
-const SELECTED_Z = 1000;
 
 /** How many changes one save of looked-up locations carries. */
 const SAVE_CHUNK = 200;
@@ -267,51 +263,6 @@ function MapUnavailable({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-/**
- * In the map's place until there is a map to draw: the "Show map" button
- * where the map waits to be asked for (every map shown is one counted load),
- * a placeholder while the server is asked, and the notice when the
- * application's daily cap on map loads is reached.
- */
-function MapNotOpen({ onOpen, status }: { status: Exclude<MapOpening["status"], "open" | "unconfigured">, onOpen: () => void }) {
-  const t = useText("trips.trip.guides.map");
-
-  if (status === "opening") {
-    return (
-      <>
-        <Skeleton className="size-full rounded-none" />
-        <span className="sr-only" role="status">{t("show.opening")}</span>
-      </>
-    );
-  }
-
-  return (
-    <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center">
-      {status === "waiting" && (
-        <>
-          <Button onClick={onOpen}>
-            <MapPinnedIcon aria-hidden="true" />
-            {t("show.button")}
-          </Button>
-          <p className="text-sm text-muted-foreground">{t("show.hint")}</p>
-        </>
-      )}
-      {status === "limit" && (
-        <p role="status">
-          <span className="block font-medium">{t("show.limit")}</span>
-          <span className="mt-1 block text-sm text-muted-foreground">{t("show.limitHint")}</span>
-        </p>
-      )}
-      {status === "failed" && (
-        <>
-          <p className="font-medium" role="status">{t("unavailable")}</p>
-          <Button color="secondary" size="sm" variant="outline" onClick={onOpen}>{t("tryAgain")}</Button>
-        </>
-      )}
-    </div>
-  );
-}
-
 /** While something is being placed, tapping another pin does nothing. */
 const ignoreMarker = () => undefined;
 
@@ -334,14 +285,29 @@ export function MapView() {
   // Planners also see places nothing uses yet, to place and use them.
   const includeUnusedPlaces = canEdit(model);
   const { resolvedTheme } = useTheme();
-  const [dayFilter, setDayFilter] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // In the address, so a link can open the map on a day or a place, and a reload or Back keeps the view.
+  const [dayFilter, setDayFilter] = useSearchParam("day");
+  const [selectedId, setSelectedId] = useSearchParam("place");
   // The pins drawn on one spot when one of them was tapped, the tapped one included.
   const [stackIds, setStackIds] = useState<string[]>([]);
   const cardRef = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState<MapUnavailableReason | null>(null);
   const configured = useMapConfigured();
   const { open: openMap, opening } = useOpenMap();
+  // Naming a place or a day (a "Show on the map" link, or the day chips) is asking for the map: no second button.
+  // An effect, not the first render: on a full page load the address is only read after the page is hydrated.
+  const askedFor = selectedId !== null || dayFilter !== null;
+  const openedForAsk = useRef(false);
+  // Where the place a link named is, so the map opens on it and not on the whole trip.
+  const [arrival, setArrival] = useState<MapPosition | null>(null);
+
+  useEffect(() => {
+    if (askedFor && !openedForAsk.current) {
+      openedForAsk.current = true;
+      openMap();
+      setArrival(getMapFeatures(trip, { kind: "trip" }, { includeUnusedPlaces: true }).markers.find((marker) => marker.id === selectedId)?.position ?? null);
+    }
+  }, [askedFor, openMap, selectedId, trip]);
   const canLookUp = useMapSettings()?.lookups === true;
 
   useKeepPlacesFresh(isEditing && canLookUp && trip.places.some((place) => place.coordinateSource === "google_places" && place.coordinates));
@@ -363,22 +329,7 @@ export function MapView() {
   const selected = placing ? null : shown.markers.find((marker) => marker.id === selectedId) ?? null;
   const stacked = shown.markers.filter((marker) => marker.id !== selectedId && stackIds.includes(marker.id));
 
-  const pins = useMemo<MapCanvasMarker[]>(() => shown.markers.map((marker, index) => {
-    const pin = describePin(marker);
-    const isSelected = marker.id === selectedId;
-    const label = pin.variant === "stay"
-      ? t("marker.hotel", { name: marker.place.name })
-      : pin.label === null ? marker.place.name : t("marker.numbered", { name: marker.place.name, number: pin.label });
-
-    return {
-      content: <MapPinView kind={marker.place.kind} pin={pin} selected={isSelected} />,
-      id: marker.id,
-      label,
-      position: marker.position,
-      // Earlier stops over later ones, numbered pins over the small unnumbered ones.
-      zIndex: isSelected ? SELECTED_Z : (pin.label === null ? 0 : shown.markers.length) + shown.markers.length - index,
-    };
-  }), [selectedId, shown, t]);
+  const pins = useMapPins(shown.markers, selectedId);
   // A pin being moved leaves its old spot; the spot picked so far wears the placing pin.
   const markers = useMemo<MapCanvasMarker[]>(() => (placing
     ? [
@@ -404,11 +355,11 @@ export function MapView() {
     path: route.path,
   })), [shown]);
 
-  const deselect = useCallback(() => setSelectedId(null), []);
+  const deselect = useCallback(() => setSelectedId(null), [setSelectedId]);
   const selectMarker = useCallback((id: string, stackedIds: string[]) => {
     setSelectedId(id);
     setStackIds([id, ...stackedIds]);
-  }, []);
+  }, [setSelectedId]);
   const missingCount = all.missing.length;
 
   const startPlacing = (target: PlacingTarget, position: MapPosition | null = null) => {
@@ -421,7 +372,7 @@ export function MapView() {
   const pickSpot = useCallback((position: MapPosition) => {
     setPlacing((current) => current && { ...current, found: null, position });
     setSelectedId(null);
-  }, []);
+  }, [setSelectedId]);
   const dropPin = useCallback((id: string, position: MapPosition) => {
     if (id === PLACING_ID) {
       setPlacing((current) => current && { ...current, found: null, position });
@@ -568,7 +519,7 @@ export function MapView() {
                           <TripMapCanvas
                             // The filter only: a place added or removed must not move the view (see `MapCanvasProps.fitKey`).
                             fitKey={activeDay ?? "all"}
-                            focus={placing?.found?.position ?? null}
+                            focus={placing?.found?.position ?? arrival}
                             markers={markers}
                             overlay={cardRef}
                             routes={routes}

@@ -6,6 +6,7 @@ import {
   afterEach, describe, expect, it, vi
 } from "vitest";
 
+import { getMapFeatures } from "../../../domain/map-features";
 import { projectShareable } from "../../../domain/project-trip";
 import { RICH_TRIP_IDS as ids } from "../../../fixtures/rich-trip";
 import {
@@ -104,6 +105,8 @@ function renderMap({ layout = "plan", model = member }: { layout?: "plan" | "tra
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // The chosen day and place live in the address.
+  window.history.replaceState(null, "", "/");
   mocks.configured = true;
   mocks.lookups = false;
   mocks.opening = "open";
@@ -708,6 +711,43 @@ describe("MapView", () => {
       await waitFor(() => expect(mocks.refreshPlaces).toHaveBeenCalledTimes(1));
       expect(within(page.getByTestId("canvas")).getAllByRole("button").length).toBeGreaterThan(0);
       expect(page.queryByText("The map can't be shown right now.")).toBeNull();
+    });
+  });
+
+  describe("the view lives in the address", () => {
+    it("opens on the day and the place a link names", () => {
+      const [dayTwoPlace] = getMapFeatures(pinned, { kind: "day", sectionId: ids.day2 }).markers;
+
+      window.history.replaceState(null, "", `/?day=${ids.day2}&place=${dayTwoPlace.id}`);
+
+      const page = renderMap();
+
+      expect(within(page.getByRole("group", { name: "Days on the map" })).getByRole("button", { name: "Day 2" }).getAttribute("aria-pressed")).toBe("true");
+      expect(mocks.props?.fitKey).toBe(ids.day2);
+      expect(mocks.props?.selectedId).toBe(dayTwoPlace.id);
+    });
+
+    it("writes the chosen day and place to the address, replacing the entry", () => {
+      const page = renderMap();
+      const entries = window.history.length;
+
+      fireEvent.click(within(page.getByRole("group", { name: "Days on the map" })).getByRole("button", { name: "Day 2" }));
+      expect(new URLSearchParams(window.location.search).get("day")).toBe(ids.day2);
+
+      fireEvent.click(within(page.getByTestId("canvas")).getAllByRole("button")[0]);
+      expect(new URLSearchParams(window.location.search).get("place")).toBe(mocks.props?.selectedId);
+      expect(window.history.length).toBe(entries);
+
+      fireEvent.click(within(page.getByRole("group", { name: "Days on the map" })).getByRole("button", { name: "All days" }));
+      expect(window.location.search).toBe("");
+    });
+
+    it("ignores a day or place the trip does not have", () => {
+      window.history.replaceState(null, "", "/?day=nope&place=nope");
+      renderMap();
+
+      expect(mocks.props?.fitKey).toBe("all");
+      expect(mocks.props?.selectedId).toBeNull();
     });
   });
 });

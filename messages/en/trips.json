@@ -213,7 +213,8 @@
         "ideas": "Optional ideas",
         "planB": "Plan B",
         "walks": "Walks & trails",
-        "weather": "Weather"
+        "weather": "Weather",
+        "map": "Map"
       },
       "driveRoute": "{from} to {to}",
       "openDrivingGuide": "Driving guide",
@@ -304,7 +305,13 @@
         "dropOffTitle": "Drop off {what}",
         "seeLocation": "See location"
       },
-      "highlightMustSees": "Highlight must-sees"
+      "highlightMustSees": "Highlight must-sees",
+      "map": {
+        "canvas": "Map of the day",
+        "places": "{count, plural, one {# place} other {# places}}",
+        "openTripMap": "Open this day on the trip map",
+        "showPlace": "Show {name} on the map"
+      }
     },
     "summary": {
       "daysTitle": "Day by day",

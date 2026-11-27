@@ -63,7 +63,7 @@ describe("DayView", () => {
 
     expect(day.getByRole("heading", { level: 1, name: "Arrival and drive" })).not.toBeNull();
     expect(sectionTitles(day)).toEqual([
-      "Timeline", "Hotel", "Getting around", "Bookings", "To-dos", "Notes & tips", "Optional ideas", "Plan B", "Walks & trails", "Weather",
+      "Timeline", "Map", "Hotel", "Getting around", "Bookings", "To-dos", "Notes & tips", "Optional ideas", "Plan B", "Walks & trails", "Weather",
     ]);
     // The rhythm strip, and the night's hotel linking to its card on the Hotels page.
     expect(day.getByText("Busy")).not.toBeNull();
@@ -131,7 +131,7 @@ describe("DayView", () => {
 
     // Section folds only: the "Add to this day" menu button also reports expanded=false.
     expect(day.queryAllByRole("button", { expanded: false }).filter((button) => !button.hasAttribute("aria-haspopup"))).toHaveLength(0);
-    expect(day.getAllByRole("button", { expanded: true })).toHaveLength(10);
+    expect(day.getAllByRole("button", { expanded: true })).toHaveLength(11);
   });
 
   it("links to every section from the day bar, opening a folded one", async () => {
@@ -139,7 +139,7 @@ describe("DayView", () => {
     const quickLinks = within(day.getByRole("navigation", { name: "Sections of this day" }));
 
     expect(quickLinks.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Timeline", "Hotel", "Getting around", "Bookings", "To-dos", "Notes & tips", "Optional ideas", "Plan B", "Walks & trails", "Weather",
+      "Timeline", "Map", "Hotel", "Getting around", "Bookings", "To-dos", "Notes & tips", "Optional ideas", "Plan B", "Walks & trails", "Weather",
     ]);
 
     fireEvent.click(quickLinks.getByRole("link", { name: "Hotel" }));

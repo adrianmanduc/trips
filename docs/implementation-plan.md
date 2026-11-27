@@ -1235,10 +1235,19 @@ is therefore slice 3, straight after the first map, not the last step.
     - **Still to do at Google when leaving the free trial** (the application's caps do not replace
       these, they back them up): per-day quotas on the Maps JavaScript API (300 map loads) and the
       Places API (New), and a budget alert. The app's route rate limiter is still a placeholder.
-- **M3-4 Map everywhere.** A collapsible map strip on the day view; a sticky map panel beside the
-  list on desktop and on the Hotels, Driving and Restaurants guides; "Show on map" on every entry
-  and list-to-marker highlighting. Drives fetch their road route once (Routes API) and store it in
-  `route_polyline`; until then stops are joined by dashed straight lines.
+- **M3-4a Linked maps (done).** The Map page's chosen day and place live in the address (`?day=`, `?place=`,
+  `useSearchParam`: replaces the history entry, follows Back), so a link opens the map on a day or a place; arriving
+  with either asks for the map at once and, for a place, opens on it. A page can hold several maps (`mapKey`; map
+  children reach their own map through context). Each day's page has a Map section (`DayMap`, the day's places,
+  hotel and drive; a pin opens that place on the trip map; one counted load, on demand in Plan), present only when
+  the day has something to draw. A timeline place with a location links to the trip map. Pins come from one hook
+  (`useMapPins`) and the "Show map" gate is shared (`MapNotOpen`).
+- **M3-4b Map everywhere (next).** A sticky map panel beside the
+  list on desktop and on the Hotels, Driving and Restaurants guides; "Show on map" on the remaining
+  entries (hotels, drives, restaurants) and list-to-marker highlighting. Drives stay dashed straight lines between their
+  stops: road routes (Google's Routes API, stored in `route_polyline`) were dropped on 2026-11-27 as not needed
+  for now. If they come back: 10 intermediate stops at most per request keeps it in the cheapest tier, and Google's
+  policy page does not clearly allow storing a computed route, so check the terms first.
 - **M3-5 On the road.** Today's Now / Next entries pulse on the map, past days dim, an optional "my
   location" dot, and a plain list of the day's places when offline (Google maps aren't kept offline).
 - **M3-6 MCP** (with M2). Read tools include place coordinates and IDs (as the terms allow), and the
